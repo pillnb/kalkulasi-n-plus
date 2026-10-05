@@ -1441,17 +1441,6 @@ var DEFAULT_BRANCH_MAP_ = {
 };
 
 /** Client-callable: current branch map as "RAW=TARGET" lines (uploaded map, else defaults). */
-function getBranchMapText() {
-  var ss = getDb_();
-  var rows = loadMasterData_(ss, 'BRANCH_MAP');
-  var map = {};
-  if (rows && rows.length) {
-    rows.forEach(function (r) { if (r && r[0] && r[1]) map[String(r[0]).trim()] = String(r[1]).trim(); });
-  } else {
-    map = DEFAULT_BRANCH_MAP_;
-  }
-  return Object.keys(map).map(function (k) { return k + '=' + map[k]; }).join('\n');
-}
 
 function ensureMasterDataSchema_(ss) {
   ensureSheetWithHeaders_(ss, SHEET_MASTER_DATA, MASTER_DATA_HEADERS);
@@ -1461,67 +1450,10 @@ function ensureMasterDataSchema_(ss) {
  * Saves one master data source (2D array from XLSX.utils.sheet_to_json(...,{header:1}))
  * replacing any previous version of the same key.
  */
-function saveMasterData(key, rows2D, userName) {
-  return withLock_(function () {
-    if (MASTER_DATA_KEYS.indexOf(key) === -1) {
-      throw new Error('Master data key tidak dikenal: ' + key + '. Harus salah satu dari: ' + MASTER_DATA_KEYS.join(', '));
-    }
-    var ss = getDb_();
-    ensureMasterDataSchema_(ss);
-    var sh = ss.getSheetByName(SHEET_MASTER_DATA);
-
-    // remove old chunks of this key
-    var last = sh.getLastRow();
-    if (last > 1) {
-      var keys = sh.getRange(2, 1, last - 1, 1).getValues();
-      for (var i = keys.length - 1; i >= 0; i--) {
-        if (keys[i][0] === key) sh.deleteRow(i + 2);
-      }
-    }
-
-    var payload = JSON.stringify(rows2D);
-    var now = nowIso_();
-    var user = getCurrentUser_(userName);
-    var out = [];
-    for (var pos = 0, idx = 0; pos < payload.length || idx === 0; pos += MASTER_CHUNK_SIZE_, idx++) {
-      out.push([key, idx, now, user, rows2D.length, payload.substr(pos, MASTER_CHUNK_SIZE_)]);
-      if (pos + MASTER_CHUNK_SIZE_ >= payload.length) break;
-    }
-    sh.getRange(sh.getLastRow() + 1, 1, out.length, MASTER_DATA_HEADERS.length).setValues(out);
-    return jsonSafeForClient_({ key: key, rowCount: rows2D.length, chunks: out.length, updatedAt: now });
-  });
-}
 
 /** Loads one master data source back as a 2D array, or null if never uploaded. */
-function loadMasterData_(ss, key) {
-  var sh = ss.getSheetByName(SHEET_MASTER_DATA);
-  if (!sh || sh.getLastRow() < 2) return null;
-  var data = sh.getRange(2, 1, sh.getLastRow() - 1, MASTER_DATA_HEADERS.length).getValues();
-  var chunks = data.filter(function (r) { return r[0] === key; })
-    .sort(function (a, b) { return Number(a[1]) - Number(b[1]); });
-  if (!chunks.length) return null;
-  try {
-    return JSON.parse(chunks.map(function (r) { return r[5]; }).join(''));
-  } catch (e) {
-    return null;
-  }
-}
 
 /** Client-callable: status of all master data sources (uploaded? when? how many rows?). */
-function getMasterDataStatus() {
-  var ss = getDb_();
-  ensureMasterDataSchema_(ss);
-  var sh = ss.getSheetByName(SHEET_MASTER_DATA);
-  var byKey = {};
-  if (sh.getLastRow() > 1) {
-    sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues().forEach(function (r) {
-      if (Number(r[1]) === 0) byKey[r[0]] = { updatedAt: r[2], updatedBy: r[3], rowCount: r[4] };
-    });
-  }
-  return jsonSafeForClient_(MASTER_DATA_KEYS.map(function (k) {
-    return { key: k, uploaded: !!byKey[k], info: byKey[k] || null };
-  }));
-}
 
 // =========================================================
 // PROJECT CALCULATION ENTRY POINT  (NEW — callable from Index.html)
@@ -1543,118 +1475,6 @@ function getMasterDataStatus() {
 // ingestRawFile_ itself).
 // =========================================================
 
-function runProjectCalculation(payload) {
-  // payload: { targetRows2D, rawFilesPayload, jenisPromo, promoStartDate }
-  var ss = getDb_();
-  var rekapTokoRows = loadMasterData_(ss, 'REKAP_TOKO');
-  var rekapItemRows = loadMasterData_(ss, 'REKAP_ITEM');
-  var adjustRows = loadMasterData_(ss, 'ADJUST_N_PLUS_FINAL');
-  var periodeRows = loadMasterData_(ss, 'PERIODE_N_PLUS');
-
-  var branchMapRows = loadMasterData_(ss, 'BRANCH_MAP');
-  var branchMap = {};
-  if (branchMapRows && branchMapRows.length) {
-    branchMapRows.forEach(function (r) {
-      if (r && r[0] && r[1]) branchMap[String(r[0]).trim()] = String(r[1]).trim();
-    });
-  } else {
-    Object.keys(DEFAULT_BRANCH_MAP_).forEach(function (k) { branchMap[k] = DEFAULT_BRANCH_MAP_[k]; });
-  }
-
-  var missingMaster = [];
-  if (!rekapTokoRows) missingMaster.push('REKAP TOKO');
-  if (!rekapItemRows) missingMaster.push('REKAP ITEM');
-  if (!adjustRows) missingMaster.push('ADJUST N+ FINAL');
-  if (!periodeRows) missingMaster.push('PERIODE N+');
-  if (missingMaster.length) {
-    throw new Error('Master data belum diupload: ' + missingMaster.join(', ') + '. Upload dulu dari halaman Data Preparation.');
-  }
-
-  // ---- Target ----
-  var targetHeaderRowIdx = payload.targetRows2D.findIndex(function (r) {
-    return r && r.some(function (c) { return String(c || '').trim().toUpperCase() === 'PLU'; });
-  });
-  if (targetHeaderRowIdx === -1) {
-    throw new Error('Header PLU tidak ditemukan di file Target.');
-  }
-  var targetHeader6 = payload.targetRows2D[targetHeaderRowIdx];
-  var targetHeader7 = payload.targetRows2D[targetHeaderRowIdx + 1];
-  var targetDataRows = payload.targetRows2D.slice(targetHeaderRowIdx + 2);
-  var targetParsed = parseTargetSheet_(targetHeader6, targetHeader7, targetDataRows);
-
-  // ---- REKAP ITEM ----
-  var rekapItemHeader = rekapItemRows[0];
-  var rekapItemData = rekapItemRows.slice(1);
-  var rekapItemMap = parseRekapItemSheet_(rekapItemHeader, rekapItemData);
-
-  // ---- REKAP TOKO ----
-  var rekapTokoHeader = rekapTokoRows[0];
-  var rekapTokoData = rekapTokoRows.slice(1);
-  var classificationMap = buildStoreClassificationMap_(rekapTokoData, rekapTokoHeader);
-
-  // ---- ADJUST N+ FINAL (3 independently-keyed blocks — see loadAdjustRuleSheet_) ----
-  // adjustRows layout confirmed: row0=['BUYER','KATEGORI','DIVISI','BATAS ATAS N+ FINAL', <jenisPromo cols...>, ..., 'TAG YANG TIDAK DISETTING N+', ..., 'JENIS PROMO','BATAS BAWAH N+ FINAL','PARAMETER 1','PARAMETER 2']
-  // row1 holds the per-jenis-promo sub-header for the BATAS ATAS group (D..H in the sample).
-  var adjustHeaderMain = adjustRows[0];
-  var adjustHeaderSub = adjustRows[1];
-  var idxBatasAtasStart = adjustHeaderMain.indexOf('BATAS ATAS N+ FINAL');
-  var idxTag = adjustHeaderMain.indexOf('TAG YANG TIDAK DISETTING N+');
-  var idxJenisPromoBlockC = adjustHeaderMain.indexOf('JENIS PROMO');
-  var idxBatasBawah = adjustHeaderMain.indexOf('BATAS BAWAH N+ FINAL');
-  var idxParam1 = adjustHeaderMain.indexOf('PARAMETER 1');
-  var idxParam2 = adjustHeaderMain.indexOf('PARAMETER 2');
-
-  if (idxBatasAtasStart === -1 || idxTag === -1 || idxJenisPromoBlockC === -1) {
-    throw new Error('Struktur sheet ADJUST N+ FINAL tidak sesuai yang diharapkan (kolom BATAS ATAS N+ FINAL / TAG YANG TIDAK DISETTING N+ / JENIS PROMO tidak ditemukan).');
-  }
-
-  // Jenis-promo sub-header for the BATAS ATAS group: contiguous non-empty
-  // cells in row1 starting at idxBatasAtasStart, until TAG column.
-  var jenisPromoCols = [];
-  for (var c = idxBatasAtasStart; c < idxTag; c++) {
-    var v = adjustHeaderSub[c];
-    if (v) jenisPromoCols.push(v);
-  }
-
-  var adjustDataRows = adjustRows.slice(2);
-  var blockA2D = adjustDataRows.map(function (row) {
-    return [row[0], row[1], row[2]].concat(jenisPromoCols.map(function (jp, i) { return row[idxBatasAtasStart + i]; }));
-  });
-  var blockBTag2D = adjustDataRows.map(function (row) { return [row[idxTag]]; });
-  var blockC2D = adjustDataRows.map(function (row) {
-    return [row[idxJenisPromoBlockC], row[idxBatasBawah], row[idxParam1], row[idxParam2]];
-  });
-
-  var ruleSet = loadAdjustRuleSheet_(blockA2D, jenisPromoCols, blockBTag2D, blockC2D);
-
-  // ---- RAW files ----
-  var ingestedFiles = payload.rawFilesPayload.map(function (f) {
-    if (f.rawHtmlText) {
-      return ingestRawFile_(f.rawHtmlText, f.fileName);
-    }
-    // rows2D path (already parsed client-side via SheetJS)
-    return ingestRawGrid_(f.rows2D, f.fileName);
-  });
-
-  var result = computeProjectRecords_({
-    rawIngestedFiles: ingestedFiles,
-    targetItems: targetParsed.items,
-    rekapItemMap: rekapItemMap,
-    classificationMap: classificationMap,
-    ruleSet: ruleSet,
-    branchMap: branchMap,
-    jenisPromo: payload.jenisPromo
-  });
-
-  return jsonSafeForClient_({
-    records: result.records,
-    warnings: result.warnings.concat(targetParsed.warnings),
-    duplicates: result.duplicates,
-    allPartials: result.allPartials,
-    allSummary: result.allSummary,
-    branches: targetParsed.branches
-  });
-}
 
 /**
  * Same grid-interpretation logic as ingestRawFile_, but for a 2D array
@@ -2422,163 +2242,11 @@ function readAuditLogForProject_(ss, projectId) {
 // for the manual-save workflow.
 // =========================================================
 
-function saveProjectSnapshot(projectId, records, auditEntries, userName) {
-  try {
-    if (!projectId) {
-      return { success: false, message: 'Project ID wajib diisi.' };
-    }
-    if (!Array.isArray(records) || !records.length) {
-      return { success: false, message: 'Tidak ada record untuk disimpan.' };
-    }
-
-    var lock = LockService.getScriptLock();
-    // Do not wait indefinitely. A manual save should fail fast and let the user retry.
-    if (!lock.tryLock(5000)) {
-      return { success: false, message: 'Spreadsheet sedang dipakai proses lain. Tunggu beberapa detik lalu klik Save lagi.' };
-    }
-
-    try {
-      var ss = getDb_();
-      var sh = ensureRecordSchema_(ss, projectId);
-
-      var user = getCurrentUser_(userName);
-      var now = nowIso_();
-
-      // Build the complete snapshot in memory first. No row-by-row writes.
-      var rows = records.map(function (record) {
-        var copy = Object.assign({}, record);
-        copy.updatedAt = now;
-        copy.updatedBy = user;
-        copy.formulaVersion = copy.formulaVersion || FORMULA_VERSION;
-        copy.ruleVersion = copy.ruleVersion || RULE_VERSION;
-        return recordObjectToRowArray_(copy);
-      });
-
-      // Replace the project's data body with ONE bulk write.
-      // This makes the spreadsheet operation deterministic: the sheet becomes
-      // an exact snapshot of what the user currently sees in the dashboard.
-      var oldDataRows = Math.max(0, sh.getLastRow() - 1);
-
-      // Write the new snapshot first. If this bulk write fails, the old data
-      // is left intact and the browser keeps the project dirty for retry.
-      sh.getRange(2, 1, rows.length, RECORD_HEADERS.length).setValues(rows);
-
-      // Only after the new snapshot is written, remove stale rows from a
-      // previous larger snapshot.
-      if (oldDataRows > rows.length) {
-        sh.getRange(2 + rows.length, 1, oldDataRows - rows.length, RECORD_HEADERS.length).clearContent();
-      }
-
-      // Make the write durable before returning success to the browser.
-      SpreadsheetApp.flush();
-
-      // Lightweight verification: the sheet must contain exactly the snapshot size.
-      var savedDataRows = Math.max(0, sh.getLastRow() - 1);
-      if (savedDataRows !== rows.length) {
-        throw new Error('Verifikasi snapshot gagal: jumlah record di sheet tidak sesuai.');
-      }
-
-      // Audit is appended only after the snapshot itself has been written.
-      if (Array.isArray(auditEntries) && auditEntries.length) {
-        var auditSh = ensureAuditSchema_(ss);
-
-        var auditRows = auditEntries.map(function (entry) {
-          return [
-            now,
-            projectId,
-            entry.recordId || '',
-            user,
-            entry.field || '',
-            entry.oldValue == null ? '' : entry.oldValue,
-            entry.newValue == null ? '' : entry.newValue,
-            entry.delta == null ? '' : entry.delta,
-            entry.action || '',
-            entry.reason || '',
-            entry.formulaVersion || FORMULA_VERSION,
-            entry.ruleVersion || RULE_VERSION,
-            entry.previousStatus || '',
-            entry.newStatus || ''
-          ];
-        });
-
-        auditSh.getRange(
-          auditSh.getLastRow() + 1,
-          1,
-          auditRows.length,
-          AUDIT_HEADERS.length
-        ).setValues(auditRows);
-      }
-
-      // Summary is intentionally calculated ONCE, after the snapshot is saved.
-      var summary = recomputeProjectSummary_(ss, projectId);
-      var updatedProject = updateProjectRow_(
-        ss,
-        projectId,
-        Object.assign({}, summary, { status: summary.derivedStatus }),
-        user
-      );
-
-      SpreadsheetApp.flush();
-
-      return {
-        success: true,
-        count: rows.length,
-        verifiedCount: savedDataRows,
-        lastUpdated: now,
-        // SpreadsheetApp can return Date objects from PROJECTS.
-        // google.script.run must receive JSON-safe values, so sanitize
-        // the response as well as the request payload.
-        project: jsonSafeForClient_(updatedProject)
-      };
-    } finally {
-      lock.releaseLock();
-    }
-  } catch (err) {
-    return friendlyError_('saveProjectSnapshot', err);
-  }
-}
 
 // =========================================================
 // RECORD-LEVEL SAVE (SINGLE) — used for interactive adjustments
 // =========================================================
 
-function saveProjectRecord(projectId, record, auditEntry, userName) {
-  try {
-    if (!projectId || !record || !record.recordId) {
-      return { success: false, message: 'Data record tidak lengkap.' };
-    }
-
-    return withLock_(function () {
-      var ss = getDb_();
-      var found = findProjectRow_(ss, projectId);
-      if (!found) {
-        return { success: false, message: 'Sheet project ' + projectId + ' tidak ditemukan.' };
-      }
-      var sh = ensureRecordSchema_(ss, projectId);
-
-      var user = getCurrentUser_(userName);
-      record.updatedAt = nowIso_();
-      record.updatedBy = user;
-      record.formulaVersion = record.formulaVersion || FORMULA_VERSION;
-      record.ruleVersion = record.ruleVersion || RULE_VERSION;
-
-      upsertRecordRow_(sh, record);
-
-      if (auditEntry) {
-        auditEntry.projectId = projectId;
-        auditEntry.user = user;
-        writeAuditRow_(ss, auditEntry);
-      }
-
-      var summary = recomputeProjectSummary_(ss, projectId);
-      updateProjectRow_(ss, projectId, summary, user);
-
-      return { success: true, updatedAt: record.updatedAt, summary: jsonSafeForClient_(summary) };
-    });
-  } catch (err) {
-    return friendlyError_('saveProjectRecord', err);
-  }
-}
 
 
 // =========================================================
@@ -2681,90 +2349,6 @@ function upsertRecordRow_(sh, record) {
 // PROJECT SUMMARY (recomputed from the project's data sheet)
 // =========================================================
 
-function recomputeProjectSummary_(ss, projectId) {
-  var sh = ss.getSheetByName(projectId);
-  var lastRow = sh ? sh.getLastRow() : 1;
-
-  var summary = {
-    totalRecords: 0, totalStore: 0, totalPLU: 0, totalBranch: 0,
-    normal: 0, needReview: 0, adjusted: 0, finalized: 0,
-    reviewProgress: 0, nPlusCalculated: 0, nPlusFinal: 0, nPlusChange: 0,
-    // --- additive (N+ workflow) ---
-    nationalRecords: 0, titipRecords: 0, unclassifiedRecords: 0,
-    finalizationProgress: 0
-  };
-
-  if (!sh || lastRow <= 1) {
-    summary.derivedStatus = 'DRAFT';
-    return summary;
-  }
-
-  var headerMap = headerIndexMap_(sh);
-  var values = sh.getRange(2, 1, lastRow - 1, sh.getLastColumn()).getValues();
-
-  var stores = {}, plus = {}, branches = {};
-  var distCol = headerMap['DistributionType'];
-  var sndMatchCol = headerMap['SndMatchStatus'];
-
-  values.forEach(function (r) {
-    var recordId = String(r[headerMap['RecordID']] || '');
-    if (!recordId) return;
-
-    summary.totalRecords++;
-
-    var branch = String(r[headerMap['Branch']] || '');
-    var kdStore = String(r[headerMap['KdStore']] || '');
-    var plu = String(r[headerMap['PLU']] || '');
-    var status = String(r[headerMap['Status']] || '');
-    var nCalc = Number(r[headerMap['NPlusCalculated']]) || 0;
-    var nFinal = Number(r[headerMap['NPlusFinal']]) || 0;
-
-    if (branch) branches[branch] = true;
-    if (branch || kdStore) stores[branch + '|' + kdStore] = true;
-    if (plu) plus[plu] = true;
-
-    if (status === 'NORMAL') summary.normal++;
-    else if (status === 'NEED REVIEW') summary.needReview++;
-    else if (status === 'ADJUSTED') summary.adjusted++;
-    else if (status === 'FINALIZED') summary.finalized++;
-
-    summary.nPlusCalculated += nCalc;
-    summary.nPlusFinal += nFinal;
-
-    // --- additive (N+ workflow): National/Titip classification counts ---
-    var dist = distCol === undefined ? '' : String(r[distCol] || '');
-    if (dist === DISTRIBUTION_NASIONAL) summary.nationalRecords++;
-    else if (dist === DISTRIBUTION_TITIP) summary.titipRecords++;
-    else summary.unclassifiedRecords++;
-  });
-
-  summary.totalStore = Object.keys(stores).length;
-  summary.totalPLU = Object.keys(plus).length;
-  summary.totalBranch = Object.keys(branches).length;
-  summary.nPlusChange = summary.nPlusFinal - summary.nPlusCalculated;
-
-  var resolved = summary.totalRecords - summary.needReview;
-  summary.reviewProgress = summary.totalRecords
-    ? Math.round((resolved / summary.totalRecords) * 1000) / 10
-    : 0;
-
-  summary.derivedStatus = deriveProjectStatus_(summary);
-
-  // --- additive: recompute Project Stage + SND rollup + Finalization Progress ---
-  var stageInfo = deriveProjectStage_(ss, projectId, summary);
-  summary.projectStage = stageInfo.projectStage;
-  summary.consolidationStatus = stageInfo.consolidationStatus;
-  summary.sndStatus = stageInfo.sndStatus;
-  summary.sndTotalFeedback = stageInfo.sndTotalFeedback;
-  summary.sndMatched = stageInfo.sndMatched;
-  summary.sndUnmatched = stageInfo.sndUnmatched;
-  summary.sndDuplicate = stageInfo.sndDuplicate;
-  summary.sndConflict = stageInfo.sndConflict;
-  summary.resumeStatus = stageInfo.resumeStatus;
-  summary.finalizationProgress = stageInfo.finalizationProgress;
-
-  return summary;
-}
 
 function deriveProjectStatus_(summary) {
   if (!summary.totalRecords) return 'DRAFT';
@@ -2788,30 +2372,6 @@ function deriveProjectStatus_(summary) {
 // every condition is a structural "is this stage's own output complete?"
 // check, not a new threshold or heuristic.
 
-function computeSndRollup_(ss, projectId) {
-  var sh = ss.getSheetByName(SHEET_SND_FEEDBACK);
-  var rollup = { total: 0, matched: 0, unmatched: 0, duplicate: 0, conflict: 0, processed: 0 };
-  if (!sh) return rollup;
-
-  var lastRow = sh.getLastRow();
-  if (lastRow <= 1) return rollup;
-
-  var headerMap = headerIndexMap_(sh);
-  var values = sh.getRange(2, 1, lastRow - 1, sh.getLastColumn()).getValues();
-
-  values.forEach(function (r) {
-    if (String(r[headerMap['ProjectID']] || '') !== String(projectId)) return;
-    rollup.total++;
-    var ms = String(r[headerMap['MatchStatus']] || '');
-    if (ms === SND_MATCH_MATCHED) rollup.matched++;
-    else if (ms === SND_MATCH_UNMATCHED) rollup.unmatched++;
-    else if (ms === SND_MATCH_DUPLICATE) rollup.duplicate++;
-    else if (ms === SND_MATCH_CONFLICT) rollup.conflict++;
-    else if (ms === SND_MATCH_PROCESSED) rollup.processed++;
-  });
-
-  return rollup;
-}
 
 // The single checklist used by BOTH the Overview/Finalization UI and the
 // backend finalize gate, so the two can never drift apart.
@@ -2884,67 +2444,11 @@ function deriveProjectStage_(ss, projectId, summary) {
 // finalizeProject() calls this itself; the frontend also calls it to show
 // live reasons, but neither can bypass this check.
 // =========================================================
-function canFinalizeProject_(ss, projectId) {
-  var found = findProjectRow_(ss, projectId);
-  if (!found) return { ok: false, reasons: ['Project tidak ditemukan.'], checklist: [] };
-
-  var summary = recomputeProjectSummary_(ss, projectId);
-  var sndRollup = computeSndRollup_(ss, projectId);
-  var checklist = computeFinalizationChecklist_(summary, found.data, sndRollup);
-  var unmet = checklist.filter(function (c) { return !c.met; });
-
-  var reasons = unmet.map(function (c) {
-    if (c.key === 'sndUnresolved' && !unmet.some(function (u) { return u.key === 'snd'; })) {
-      return 'Masih ada SND feedback yang Unmatched/Duplicate/Conflict (' +
-        sndRollup.unmatched + ' unmatched, ' + sndRollup.duplicate + ' duplicate, ' +
-        sndRollup.conflict + ' conflict). Selesaikan atau resolve manual sebelum finalize.';
-    }
-    if (c.key === 'split' && summary.unclassifiedRecords > 0) {
-      return 'Masih ada ' + summary.unclassifiedRecords + ' record belum terklasifikasi Nasional/Titip.';
-    }
-    if (c.key === 'review' && summary.needReview > 0) {
-      return 'Masih ada ' + summary.needReview + ' record berstatus NEED REVIEW.';
-    }
-    return 'Belum dapat final: ' + c.label + ' belum terpenuhi.';
-  });
-
-  return { ok: unmet.length === 0, reasons: reasons, checklist: checklist, summary: summary };
-}
 
 // Exposed to the client so the Finalization workspace can render the
 // checklist live without duplicating gate logic in JS.
-function getFinalizationStatus(projectId) {
-  try {
-    var ss = getDb_();
-    var gate = canFinalizeProject_(ss, projectId);
-    return { success: true, ok: gate.ok, reasons: gate.reasons, checklist: gate.checklist };
-  } catch (err) {
-    return friendlyError_('getFinalizationStatus', err);
-  }
-}
 
 
-function updateProjectRow_(ss, projectId, patch, user) {
-  var found = findProjectRow_(ss, projectId);
-  if (!found) return null;
-
-  var sh = found.sheet;
-  var current = found.data;
-
-  var merged = Object.assign({}, current, patch);
-  merged.lastUpdated = nowIso_();
-  merged.lastUpdatedBy = user || current.lastUpdatedBy;
-
-  if (patch.derivedStatus && !patch.status) {
-    merged.status = patch.derivedStatus;
-  }
-
-  var existingValues = sh.getRange(found.rowNum, 1, 1, sh.getLastColumn()).getValues()[0];
-  var rowArray = buildProjectRowForActualHeadersV2_(sh, merged, existingValues);
-  sh.getRange(found.rowNum, 1, 1, rowArray.length).setValues([rowArray]);
-
-  return merged;
-}
 
 function updateProjectMetadata(projectId, patch, userName) {
   try {
@@ -3373,39 +2877,6 @@ function projectOutputSheetNameV2_(prefix, projectId) {
   return name.substring(0, 100);
 }
 
-function writeConsolidationOutputsV2_(ss, projectId) {
-  var data = getProjectRecordsV2_(ss, projectId), rows = data.rows || [];
-  var allSummary = buildAllSummaryFromPersistedRecordsV2_(rows);
-  var all = rows.map(function(r){ return {
-    PLU:r.plu, Deskripsi:r.product, 'Range Sales':r.rangeSales, Jenis:r.jenis, Type:r.type,
-    SPD:r.spd, HK:r.hk, 'Tanggal Buka':r.tanggalBuka, 'Kd Branch':r.branch, 'Kd Store':r.kdStore,
-    'Nama Store':r.namaStore, ASQ:r.asq, 'CONT % ASQ':r.contAsqPct, 'Target Qty':r.targetQtyToko,
-    'Target OGM':r.targetOgm, C2:r.c2, 'N+ By Contrib':r.nPlusContrib, 'Matrix N+':r.matrixNPlus,
-    'N+ Calculated':r.nPlusCalculated, 'N+ Adjusted':r.nPlusAdjusted, 'N+ Final':r.nPlusFinal,
-    Distribution:r.distributionType, Status:r.status, Anomaly:r.anomaly, Rule:r.ruleMatched,
-    'Rule Explanation':r.ruleExplanation
-  }; });
-  var nas = all.filter(function(r){ return normV2_(r.Distribution)===DISTRIBUTION_NASIONAL; });
-  var titip = all.filter(function(r){ return normV2_(r.Distribution)===DISTRIBUTION_TITIP; });
-  function write(name, dataRows) {
-    var sh=findSheetV2_(ss,name)||ss.insertSheet(name);
-    var headers=dataRows.length?Object.keys(dataRows[0]):[];
-    var values=[headers].concat(dataRows.map(function(o){return headers.map(function(h){return o[h]===undefined?'':o[h];});}));
-    if(sh.getMaxRows()<Math.max(1,values.length))sh.insertRowsAfter(sh.getMaxRows(),Math.max(1,values.length)-sh.getMaxRows());
-    if(sh.getMaxColumns()<Math.max(1,headers.length))sh.insertColumnsAfter(sh.getMaxColumns(),Math.max(1,headers.length)-sh.getMaxColumns());
-    sh.clearContents();
-    if(values.length&&headers.length)sh.getRange(1,1,values.length,headers.length).setValues(values);
-    sh.setFrozenRows(1);
-    return sh.getName();
-  }
-  var names = {
-    all: write(projectOutputSheetNameV2_('ALL', projectId), all),
-    nas: write(projectOutputSheetNameV2_('NAS', projectId), nas),
-    titip: write(projectOutputSheetNameV2_('TITIP', projectId), titip),
-    summary: write(projectOutputSheetNameV2_('ALL_SUM', projectId), allSummary)
-  };
-  return {success:true,allCount:all.length,nationalCount:nas.length,titipCount:titip.length,summaryCount:allSummary.length,sheets:names};
-}
 
 function assertWorkflowV2_(ss, projectId, action) {
   var found=findProjectRow_(ss,projectId);
@@ -3509,481 +2980,40 @@ function consolidateProjectLegacy_(projectId, userName) {
 // before SND can count as resolved. SND is an override/decision input,
 // never a recalculation of the formula.
 
-function uploadSndFeedback(projectId, feedbackRows, userName) {
-  try {
-    if (!projectId) return { success: false, message: 'Project ID wajib diisi.' };
-    if (!Array.isArray(feedbackRows) || !feedbackRows.length) {
-      return { success: false, message: 'File feedback SND kosong atau tidak terbaca.' };
-    }
-
-    return withLock_(function () {
-      var ss = getDb_();
-      var user = getCurrentUser_(userName);
-      var sh = ensureSndFeedbackSchema_(ss);
-      var now = nowIso_();
-
-      var rows = feedbackRows.map(function (row, i) {
-        var action = String(row.sndAction || '').trim();
-        if (action !== SND_ACTION_SETTING && action !== SND_ACTION_ALOKASI_WH) action = '';
-        return [
-          projectId,
-          projectId + '_SND_' + now.replace(/[^0-9]/g, '') + '_' + i,
-          now,
-          String(row.branch || '').trim(),
-          String(row.store || '').trim(),
-          String(row.plu || '').trim(),
-          action,
-          row.rawValue === undefined ? '' : row.rawValue,
-          SND_MATCH_PENDING,
-          '', '', ''
-        ];
-      });
-
-      sh.getRange(sh.getLastRow() + 1, 1, rows.length, SND_FEEDBACK_HEADERS.length).setValues(rows);
-
-      writeAuditRow_(ss, {
-        projectId: projectId, recordId: '', user: user, field: 'SND_FEEDBACK',
-        oldValue: '', newValue: rows.length + ' rows uploaded',
-        action: 'SND_UPLOAD', reason: 'SND feedback file uploaded (' + rows.length + ' baris).'
-      });
-
-      var updated = updateProjectRow_(ss, projectId, { sndStatus: 'WAITING' }, user);
-      return { success: true, count: rows.length, project: jsonSafeForClient_(updated) };
-    });
-  } catch (err) {
-    return friendlyError_('uploadSndFeedback', err);
-  }
-}
 
 // MATCH DATA: Branch + Store + PLU against the project's record sheet.
 // Never auto-overwrites on unmatched/duplicate/conflict.
-function matchSndFeedback(projectId, userName) {
-  try {
-    if (!projectId) return { success: false, message: 'Project ID wajib diisi.' };
-
-    return withLock_(function () {
-      var ss = getDb_();
-      var user = getCurrentUser_(userName);
-      var recordSh = ensureRecordSchema_(ss, projectId);
-      var feedbackSh = ensureSndFeedbackSchema_(ss);
-
-      // Build Branch|Store|PLU -> RecordID index from the project sheet.
-      var recHeaderMap = headerIndexMap_(recordSh);
-      var recLastRow = recordSh.getLastRow();
-      var recordIndex = {};
-      if (recLastRow > 1) {
-        var recValues = recordSh.getRange(2, 1, recLastRow - 1, recordSh.getLastColumn()).getValues();
-        recValues.forEach(function (r) {
-          var key = String(r[recHeaderMap['Branch']] || '').trim() + '|' +
-            String(r[recHeaderMap['KdStore']] || '').trim() + '|' +
-            String(r[recHeaderMap['PLU']] || '').trim();
-          recordIndex[key] = String(r[recHeaderMap['RecordID']] || '');
-        });
-      }
-
-      var fbHeaderMap = headerIndexMap_(feedbackSh);
-      var fbLastRow = feedbackSh.getLastRow();
-      if (fbLastRow <= 1) {
-        return { success: false, message: 'Belum ada feedback SND yang diupload.' };
-      }
-
-      var fbValues = feedbackSh.getRange(2, 1, fbLastRow - 1, feedbackSh.getLastColumn()).getValues();
-      var seenKeyCount = {};
-
-      // First pass: count occurrences per key (for this project) to flag duplicates.
-      fbValues.forEach(function (r) {
-        if (String(r[fbHeaderMap['ProjectID']] || '') !== String(projectId)) return;
-        var key = String(r[fbHeaderMap['Branch']] || '').trim() + '|' +
-          String(r[fbHeaderMap['Store']] || '').trim() + '|' +
-          String(r[fbHeaderMap['PLU']] || '').trim();
-        seenKeyCount[key] = (seenKeyCount[key] || 0) + 1;
-      });
-
-      var matched = 0, unmatched = 0, duplicate = 0, conflict = 0;
-      var matchStatusCol = fbHeaderMap['MatchStatus'] + 1;
-      var recordIdCol = fbHeaderMap['RecordID'] + 1;
-      var updates = [];
-
-      fbValues.forEach(function (r, i) {
-        if (String(r[fbHeaderMap['ProjectID']] || '') !== String(projectId)) {
-          updates.push(null);
-          return;
-        }
-        var key = String(r[fbHeaderMap['Branch']] || '').trim() + '|' +
-          String(r[fbHeaderMap['Store']] || '').trim() + '|' +
-          String(r[fbHeaderMap['PLU']] || '').trim();
-        var action = String(r[fbHeaderMap['SndAction']] || '').trim();
-        var recordId = recordIndex[key];
-
-        var status;
-        if (!recordId) {
-          status = SND_MATCH_UNMATCHED; unmatched++;
-        } else if (seenKeyCount[key] > 1) {
-          status = SND_MATCH_DUPLICATE; duplicate++;
-        } else if (action !== SND_ACTION_SETTING && action !== SND_ACTION_ALOKASI_WH) {
-          status = SND_MATCH_CONFLICT; conflict++;
-        } else {
-          status = SND_MATCH_MATCHED; matched++;
-        }
-
-        updates.push({ row: i + 2, status: status, recordId: recordId || '' });
-      });
-
-      updates.forEach(function (u) {
-        if (!u) return;
-        feedbackSh.getRange(u.row, matchStatusCol).setValue(u.status);
-        feedbackSh.getRange(u.row, recordIdCol).setValue(u.recordId);
-      });
-
-      writeAuditRow_(ss, {
-        projectId: projectId, recordId: '', user: user, field: 'SND_FEEDBACK',
-        oldValue: '', newValue: 'matched=' + matched + ' unmatched=' + unmatched + ' duplicate=' + duplicate + ' conflict=' + conflict,
-        action: 'SND_MATCH', reason: 'SND feedback matching dijalankan.'
-      });
-
-      var summary = recomputeProjectSummary_(ss, projectId);
-      var updated = updateProjectRow_(ss, projectId, summary, user);
-
-      return {
-        success: true,
-        matched: matched, unmatched: unmatched, duplicate: duplicate, conflict: conflict,
-        project: jsonSafeForClient_(updated)
-      };
-    });
-  } catch (err) {
-    return friendlyError_('matchSndFeedback', err);
-  }
-}
 
 // PROCESS ACTION: applies only MATCHED feedback rows to NPlusAfterSND.
 // RULE (fixed, not recalculated):
 //   Setting N+  -> NPlusAfterSND = NPlusAfterReview (falls back to NPlusCalculated)
 //   Alokasi WH  -> NPlusAfterSND = 0
-function applySndFeedbackActions(projectId, userName) {
-  try {
-    if (!projectId) return { success: false, message: 'Project ID wajib diisi.' };
-
-    return withLock_(function () {
-      var ss = getDb_();
-      var user = getCurrentUser_(userName);
-      var recordSh = ensureRecordSchema_(ss, projectId);
-      var feedbackSh = ensureSndFeedbackSchema_(ss);
-
-      var fbHeaderMap = headerIndexMap_(feedbackSh);
-      var fbLastRow = feedbackSh.getLastRow();
-      if (fbLastRow <= 1) return { success: false, message: 'Belum ada feedback SND untuk diproses.' };
-
-      var fbValues = feedbackSh.getRange(2, 1, fbLastRow - 1, feedbackSh.getLastColumn()).getValues();
-      var matchedRows = [];
-      fbValues.forEach(function (r, i) {
-        if (String(r[fbHeaderMap['ProjectID']] || '') !== String(projectId)) return;
-        if (String(r[fbHeaderMap['MatchStatus']] || '') !== SND_MATCH_MATCHED) return;
-        matchedRows.push({
-          rowNum: i + 2,
-          recordId: String(r[fbHeaderMap['RecordID']] || ''),
-          action: String(r[fbHeaderMap['SndAction']] || '')
-        });
-      });
-
-      if (!matchedRows.length) {
-        return { success: false, message: 'Tidak ada feedback berstatus MATCHED untuk diproses. Jalankan Match terlebih dahulu.' };
-      }
-
-      var recHeaderMap = headerIndexMap_(recordSh);
-      var recLastRow = recordSh.getLastRow();
-      var recValues = recordSh.getRange(2, 1, recLastRow - 1, recordSh.getLastColumn()).getValues();
-      var recordRowById = {};
-      recValues.forEach(function (r, i) {
-        recordRowById[String(r[recHeaderMap['RecordID']] || '')] = { rowNum: i + 2, values: r };
-      });
-
-      var now = nowIso_();
-      var processed = 0;
-
-      matchedRows.forEach(function (mr) {
-        var entry = recordRowById[mr.recordId];
-        if (!entry) return;
-
-        var afterReview = Number(entry.values[recHeaderMap['NPlusAfterReview']]) || 0;
-        var calculated = Number(entry.values[recHeaderMap['NPlusCalculated']]) || 0;
-        var baseline = entry.values[recHeaderMap['NPlusAfterReview']] !== '' && entry.values[recHeaderMap['NPlusAfterReview']] !== undefined
-          ? afterReview : calculated;
-
-        var newValue = mr.action === SND_ACTION_ALOKASI_WH ? 0 : baseline;
-        var oldValue = entry.values[recHeaderMap['NPlusAfterSND']];
-        oldValue = (oldValue === '' || oldValue === undefined) ? '' : oldValue;
-
-        recordSh.getRange(entry.rowNum, recHeaderMap['NPlusAfterSND'] + 1).setValue(newValue);
-        recordSh.getRange(entry.rowNum, recHeaderMap['SndAction'] + 1).setValue(mr.action);
-        recordSh.getRange(entry.rowNum, recHeaderMap['SndMatchStatus'] + 1).setValue(SND_MATCH_PROCESSED);
-        recordSh.getRange(entry.rowNum, recHeaderMap['UpdatedAt'] + 1).setValue(now);
-        recordSh.getRange(entry.rowNum, recHeaderMap['UpdatedBy'] + 1).setValue(user);
-
-        writeAuditRow_(ss, {
-          projectId: projectId, recordId: mr.recordId, user: user, field: 'NPlusAfterSND',
-          oldValue: oldValue, newValue: newValue, delta: (Number(newValue) || 0) - (Number(oldValue) || 0),
-          action: 'SND_ADJUSTMENT',
-          reason: mr.action === SND_ACTION_ALOKASI_WH ? 'Alokasi WH — N+ diset 0.' : 'Setting N+ — mempertahankan hasil review.'
-        });
-
-        feedbackSh.getRange(mr.rowNum, fbHeaderMap['MatchStatus'] + 1).setValue(SND_MATCH_PROCESSED);
-        feedbackSh.getRange(mr.rowNum, fbHeaderMap['ProcessedAt'] + 1).setValue(now);
-        feedbackSh.getRange(mr.rowNum, fbHeaderMap['ProcessedBy'] + 1).setValue(user);
-        processed++;
-      });
-
-      var summary = recomputeProjectSummary_(ss, projectId);
-      var updated = updateProjectRow_(ss, projectId, Object.assign({}, summary, { sndStatus: 'PROCESSED' }), user);
-
-      return { success: true, processed: processed, project: jsonSafeForClient_(updated) };
-    });
-  } catch (err) {
-    return friendlyError_('applySndFeedbackActions', err);
-  }
-}
 
 // Explicit escape hatch for projects that genuinely don't need SND (per
 // spec P.6: "ATAU project memang dinyatakan tidak membutuhkan SND"). This
 // is a user decision, recorded and audited — never inferred silently.
-function markSndNotRequired(projectId, reason, userName) {
-  try {
-    if (!projectId) return { success: false, message: 'Project ID wajib diisi.' };
 
-    return withLock_(function () {
-      var ss = getDb_();
-      var user = getCurrentUser_(userName);
-
-      writeAuditRow_(ss, {
-        projectId: projectId, recordId: '', user: user, field: 'SndStatus',
-        oldValue: '', newValue: 'NOT_REQUIRED', action: 'SND_NOT_REQUIRED',
-        reason: reason || 'Project ditandai tidak membutuhkan SND feedback.'
-      });
-
-      var summary = recomputeProjectSummary_(ss, projectId);
-      var updated = updateProjectRow_(ss, projectId, Object.assign({}, summary, { sndStatus: 'NOT_REQUIRED' }), user);
-      return { success: true, project: jsonSafeForClient_(updated) };
-    });
-  } catch (err) {
-    return friendlyError_('markSndNotRequired', err);
-  }
-}
-
-function getSndFeedbackSummary(projectId) {
-  try {
-    var ss = getDb_();
-    var sh = ensureSndFeedbackSchema_(ss);
-    var lastRow = sh.getLastRow();
-    if (lastRow <= 1) return { success: true, rows: [], rollup: computeSndRollup_(ss, projectId) };
-
-    var headerMap = headerIndexMap_(sh);
-    var values = sh.getRange(2, 1, lastRow - 1, sh.getLastColumn()).getValues();
-    var rows = values
-      .filter(function (r) { return String(r[headerMap['ProjectID']] || '') === String(projectId); })
-      .map(function (r) {
-        var obj = {};
-        SND_FEEDBACK_HEADERS.forEach(function (h, i) {
-          var key = SND_FEEDBACK_FIELD_KEYS[i];
-          obj[key] = r[headerMap[h]];
-        });
-        return obj;
-      });
-
-    return { success: true, rows: jsonSafeForClient_(rows), rollup: computeSndRollup_(ss, projectId) };
-  } catch (err) {
-    return friendlyError_('getSndFeedbackSummary', err);
-  }
-}
 
 
 // =========================================================
 // Q. RESUME BRANCH — per-branch recap checkpoint before Finalization
 // =========================================================
 
-function getResumeBranchSummary(projectId) {
-  try {
-    var ss = getDb_();
-    var sh = ensureRecordSchema_(ss, projectId);
-    var lastRow = sh.getLastRow();
-    if (lastRow <= 1) return { success: true, branches: [] };
-
-    var headerMap = headerIndexMap_(sh);
-    var values = sh.getRange(2, 1, lastRow - 1, sh.getLastColumn()).getValues();
-
-    var byBranch = {};
-    values.forEach(function (r) {
-      var branch = String(r[headerMap['Branch']] || '').trim();
-      if (!branch) return;
-      if (!byBranch[branch]) {
-        byBranch[branch] = {
-          branch: branch, storeSet: {}, pluCount: 0,
-          nPlusCalculated: 0, nPlusAfterReview: 0, nPlusAfterSND: 0, nPlusFinal: 0
-        };
-      }
-      var b = byBranch[branch];
-      b.storeSet[String(r[headerMap['KdStore']] || '')] = true;
-      b.pluCount++;
-
-      var calc = Number(r[headerMap['NPlusCalculated']]) || 0;
-      var afterReviewRaw = r[headerMap['NPlusAfterReview']];
-      var afterSndRaw = r[headerMap['NPlusAfterSND']];
-      var afterReview = (afterReviewRaw === '' || afterReviewRaw === undefined) ? calc : Number(afterReviewRaw) || 0;
-      var afterSnd = (afterSndRaw === '' || afterSndRaw === undefined) ? afterReview : Number(afterSndRaw) || 0;
-      var finalVal = Number(r[headerMap['NPlusFinal']]) || afterSnd;
-
-      b.nPlusCalculated += calc;
-      b.nPlusAfterReview += afterReview;
-      b.nPlusAfterSND += afterSnd;
-      b.nPlusFinal += finalVal;
-    });
-
-    var branches = Object.keys(byBranch).sort().map(function (key) {
-      var b = byBranch[key];
-      return {
-        branch: b.branch,
-        totalStore: Object.keys(b.storeSet).length,
-        totalPLU: b.pluCount,
-        nPlusCalculated: b.nPlusCalculated,
-        nPlusAfterReview: b.nPlusAfterReview,
-        nPlusAfterSND: b.nPlusAfterSND,
-        nPlusFinal: b.nPlusFinal,
-        adjustmentImpact: b.nPlusAfterSND - b.nPlusCalculated
-      };
-    });
-
-    return { success: true, branches: jsonSafeForClient_(branches) };
-  } catch (err) {
-    return friendlyError_('getResumeBranchSummary', err);
-  }
-}
 
 // User-confirmed checkpoint: "I reviewed the Resume Branch recap, results
 // are consistent." Recorded explicitly, not inferred.
-function markResumeReviewed(projectId, userName) {
-  try {
-    if (!projectId) return { success: false, message: 'Project ID wajib diisi.' };
-
-    return withLock_(function () {
-      var ss = getDb_();
-      var user = getCurrentUser_(userName);
-
-      writeAuditRow_(ss, {
-        projectId: projectId, recordId: '', user: user, field: 'ResumeStatus',
-        oldValue: '', newValue: 'READY', action: 'RESUME', reason: 'Resume Branch checkpoint dikonfirmasi.'
-      });
-
-      var summary = recomputeProjectSummary_(ss, projectId);
-      var updated = updateProjectRow_(ss, projectId, Object.assign({}, summary, { resumeStatus: 'READY' }), user);
-      return { success: true, project: jsonSafeForClient_(updated) };
-    });
-  } catch (err) {
-    return friendlyError_('markResumeReviewed', err);
-  }
-}
 
 
 // =========================================================
 // P/R. FINALIZATION — backend-enforced gate (see canFinalizeProject_)
 // =========================================================
 
-function finalizeProject(projectId, updatedRecords, userName) {
-  try {
-    if (!projectId) return { success: false, message: 'Project ID wajib diisi.' };
-
-    return withLock_(function () {
-      var ss = getDb_();
-      var user = getCurrentUser_(userName);
-
-      // HARD GATE — re-checked here regardless of what the frontend already
-      // validated. This is what makes the workflow enforced by the system.
-      var gate = canFinalizeProject_(ss, projectId);
-      if (!gate.ok) {
-        return {
-          success: false,
-          message: 'Belum dapat final:\n' + gate.reasons.join('\n'),
-          reasons: gate.reasons,
-          checklist: gate.checklist
-        };
-      }
-
-      var sh = ensureRecordSchema_(ss, projectId);
-      var lastRow = sh.getLastRow();
-      if (lastRow > 1) {
-        var headerMap = headerIndexMap_(sh);
-        var values = sh.getRange(2, 1, lastRow - 1, sh.getLastColumn()).getValues();
-        var now = nowIso_();
-
-        values.forEach(function (r, i) {
-          var recordId = String(r[headerMap['RecordID']] || '');
-          if (!recordId) return;
-
-          var calc = Number(r[headerMap['NPlusCalculated']]) || 0;
-          var afterReviewRaw = r[headerMap['NPlusAfterReview']];
-          var afterSndRaw = r[headerMap['NPlusAfterSND']];
-          var afterReview = (afterReviewRaw === '' || afterReviewRaw === undefined) ? calc : Number(afterReviewRaw) || 0;
-          var lockedValue = (afterSndRaw === '' || afterSndRaw === undefined) ? afterReview : Number(afterSndRaw) || 0;
-
-          var previousStatus = String(r[headerMap['Status']] || '');
-          var oldFinal = r[headerMap['NPlusFinal']];
-
-          var rowNum = i + 2;
-          sh.getRange(rowNum, headerMap['NPlusFinal'] + 1).setValue(lockedValue);
-          sh.getRange(rowNum, headerMap['Status'] + 1).setValue('FINALIZED');
-          sh.getRange(rowNum, headerMap['UpdatedAt'] + 1).setValue(now);
-          sh.getRange(rowNum, headerMap['UpdatedBy'] + 1).setValue(user);
-
-          writeAuditRow_(ss, {
-            projectId: projectId, recordId: recordId, user: user, field: 'NPlusFinal',
-            oldValue: (oldFinal === '' || oldFinal === undefined) ? '' : oldFinal, newValue: lockedValue,
-            delta: lockedValue - ((Number(oldFinal) || 0)),
-            action: 'FINALIZE', reason: 'Finalization: N+ Final locked from N+ After SND / After Review / Calculated.',
-            previousStatus: previousStatus, newStatus: 'FINALIZED'
-          });
-        });
-      }
-
-      var summary = recomputeProjectSummary_(ss, projectId);
-      var updated = updateProjectRow_(ss, projectId, Object.assign({}, summary, { finalStatus: 'LOCKED' }), user);
-
-      return { success: true, project: jsonSafeForClient_(updated) };
-    });
-  } catch (err) {
-    return friendlyError_('finalizeProject', err);
-  }
-}
 
 
 // =========================================================
 // S. OUTPUT — "Generate Final Output" is only reachable once FINALIZED.
 // =========================================================
 
-function exportProject(projectId, userName) {
-  try {
-    return withLock_(function () {
-      var ss = getDb_();
-      var user = getCurrentUser_(userName);
-
-      var found = findProjectRow_(ss, projectId);
-      if (!found) return { success: false, message: 'Project tidak ditemukan.' };
-      if (found.data.finalStatus !== 'LOCKED') {
-        return {
-          success: false,
-          message: 'Generate Final Output hanya tersedia setelah project di-Finalize.'
-        };
-      }
-
-      writeAuditRow_(ss, {
-        projectId: projectId, recordId: '', user: user, field: 'PROJECT',
-        oldValue: '', newValue: 'EXPORTED', delta: '',
-        action: 'EXPORT', reason: 'Final output generated by ' + user + '.'
-      });
-
-      var updated = updateProjectRow_(ss, projectId, { status: 'EXPORTED', finalStatus: 'EXPORTED' }, user);
-      return { success: true, project: jsonSafeForClient_(updated) };
-    });
-  } catch (err) {
-    return friendlyError_('exportProject', err);
-  }
-}
 
 
 // =====================================================================
@@ -6287,56 +5317,7 @@ function consolidateProject(projectId, userName) {
   }
 }
 
-function writeResumeBranchSheetV2_(ss, projectId, user) {
-  var sh = ensureRecordSchema_(ss, projectId), info = rowObjByRecordHeaderV2_(sh);
-  var byBranchPlu = {}, titip = {};
-  info.rows.forEach(function (x) {
-    var r = recordRowToObject_(info.map, x.values);
-    var branch = String(r.branch || '').trim(), plu = String(r.plu || '').trim();
-    if (!branch || !plu) return;
-    var afterSnd = r.nPlusAfterSND === '' || r.nPlusAfterSND === undefined ? (r.nPlusAdjusted === '' || r.nPlusAdjusted === undefined ? r.nPlusCalculated : r.nPlusAdjusted) : r.nPlusAfterSND;
-    afterSnd = roundNPlusV2_(afterSnd);
-    var key = branch + '||' + plu;
-    if (!byBranchPlu[key]) byBranchPlu[key] = { branch: branch, plu: plu, descp: r.product || '', postSndNPlusFinal: 0, targetOgm: r.targetOgm, c2: r.c2 };
-    byBranchPlu[key].postSndNPlusFinal += afterSnd;
-    if (normV2_(r.distributionType) === DISTRIBUTION_TITIP) {
-      var tk = branch + '||' + plu;
-      if (!titip[tk]) titip[tk] = { branch: branch, plu: plu, descp: r.product || '', postSndNPlusFinal: 0 };
-      titip[tk].postSndNPlusFinal += afterSnd;
-    }
-  });
-  var rows = [['SECTION', 'BRANCH', 'PLU', 'DESCP', 'POST-SND N+ FINAL', 'TARGET OGM', 'C2']];
-  Object.keys(byBranchPlu).sort().forEach(function (k) { var x = byBranchPlu[k]; rows.push(['BRANCH', x.branch, x.plu, x.descp, roundNPlusV2_(x.postSndNPlusFinal), x.targetOgm == null ? '' : x.targetOgm, x.c2 == null ? '' : x.c2]); });
-  rows.push([]); rows.push(['TOKO TITIP']);
-  rows.push(['SECTION', 'BRANCH', 'PLU', 'DESCP', 'POST-SND N+ FINAL']);
-  Object.keys(titip).sort().forEach(function (k) { var x = titip[k]; rows.push(['TOKO TITIP', x.branch, x.plu, x.descp, roundNPlusV2_(x.postSndNPlusFinal)]); });
-  var resumeSheetName = projectOutputSheetNameV2_('RESUME', projectId);
-  var out = findSheetV2_(ss, resumeSheetName) || ss.insertSheet(resumeSheetName);
-  if (out.getMaxColumns() < 7) out.insertColumnsAfter(out.getMaxColumns(), 7 - out.getMaxColumns());
-  if (out.getMaxRows() < rows.length) out.insertRowsAfter(out.getMaxRows(), rows.length - out.getMaxRows());
-  out.getRange(1, 1, out.getMaxRows(), Math.max(7, out.getLastColumn())).clearContent();
-  out.getRange(1, 1, rows.length, 7).setValues(rows.map(function (r) { var a = (r || []).slice(0,7); while(a.length<7)a.push(''); return a; }));
-  out.setFrozenRows(1);
-  return { sheetName: out.getName(), rowCount: rows.length, generatedAt: nowIso_() };
-}
 
-function getResumeBranchSummary(projectId) {
-  try {
-    var ss = getDb_();
-    var info = getProjectRecordsV2_(ss, projectId), by = {};
-    info.rows.forEach(function (r) {
-      var branch = String(r.branch || '').trim(); if (!branch) return;
-      if (!by[branch]) by[branch] = { branch: branch, storeSet: {}, totalPLU: 0, nPlusCalculated: 0, nPlusAfterReview: 0, nPlusAfterSND: 0 };
-      var b = by[branch]; b.storeSet[String(r.kdStore || '')] = true; b.totalPLU++;
-      var calc = Number(r.nPlusCalculated) || 0;
-      var review = r.nPlusAfterReview === '' || r.nPlusAfterReview === undefined ? calc : Number(r.nPlusAfterReview) || 0;
-      var snd = r.nPlusAfterSND === '' || r.nPlusAfterSND === undefined ? review : Number(r.nPlusAfterSND) || 0;
-      b.nPlusCalculated += calc; b.nPlusAfterReview += review; b.nPlusAfterSND += snd;
-    });
-    var branches = Object.keys(by).sort().map(function (k) { var b=by[k]; return { branch:b.branch,totalStore:Object.keys(b.storeSet).length,totalPLU:b.totalPLU,nPlusCalculated:b.nPlusCalculated,nPlusAfterReview:b.nPlusAfterReview,nPlusAfterSND:b.nPlusAfterSND,nPlusFinal:b.nPlusAfterSND,adjustmentImpact:b.nPlusAfterSND-b.nPlusCalculated }; });
-    return { success: true, branches: jsonSafeForClient_(branches) };
-  } catch (err) { return friendlyError_('getResumeBranchSummaryV2', err); }
-}
 
 function markResumeReviewed(projectId, userName) {
   try {
@@ -6588,70 +5569,9 @@ function buildAllSummaryFromPersistedRecordsV2_(rows) {
   });
 }
 
-function getProjectExportData(projectId) {
-  try {
-    var ss=getDb_(), data=getProjectRecordsV2_(ss,projectId), rows=data.rows, all=[], nas=[], titip=[], final=[];
-    rows.forEach(function(r){
-      var obj={
-        PLU:r.plu, Deskripsi:r.product, 'Range Sales':r.rangeSales, Jenis:r.jenis, Type:r.type, SPD:r.spd, HK:r.hk, 'Tanggal Buka':r.tanggalBuka,
-        'Kd Branch':r.branch,'Kd Store':r.kdStore,'Nama Store':r.namaStore,'ASQ':r.asq,'CONT % ASQ':r.contAsqPct,'Target Qty':r.targetQtyToko,'Target OGM':r.targetOgm,
-        C2:r.c2,'N+ By Contrib':r.nPlusContrib,'Matrix N+':r.matrixNPlus,'N+ Calculated':r.nPlusCalculated,'N+ Adjusted':r.nPlusAdjusted,'N+ Final':r.nPlusFinal,
-        'Distribution':r.distributionType,'Status':r.status,'Anomaly':r.anomaly,'Rule':r.ruleMatched,'Rule Explanation':r.ruleExplanation
-      };
-      all.push(obj);
-      if(normV2_(r.distributionType)===DISTRIBUTION_NASIONAL) nas.push(obj);
-      if(normV2_(r.distributionType)===DISTRIBUTION_TITIP) titip.push(obj);
-      if(normV2_(r.status)==='FINALIZED') final.push(obj);
-    });
-    var audit=[];
-    var auditSh=ss.getSheetByName(SHEET_AUDIT);
-    if(auditSh && auditSh.getLastRow()>1){var hm=headerIndexMap_(auditSh), vals=auditSh.getRange(2,1,auditSh.getLastRow()-1,auditSh.getLastColumn()).getValues(); vals.forEach(function(r){if(String(r[hm['ProjectID']]||'')!==String(projectId))return; var o={}; AUDIT_HEADERS.forEach(function(h){o[h]=r[hm[h]];}); audit.push(o);});}
-    var resume=getResumeBranchSummary(projectId);
-    var allSummary=buildAllSummaryFromPersistedRecordsV2_(rows);
-    return jsonSafeForClient_({success:true,ALL_SUMMARY:allSummary,ALL:all,NASIONAL:nas,TITIP:titip,RESUME_BRANCH:resume.branches||[],ADJUSTMENT_HISTORY:audit,FINAL:final});
-  } catch(err){return friendlyError_('getProjectExportData',err);}
-}
 
 // Improved SND action processor. It preserves reviewed/adjusted values and
 // records Pre-SND/Post-SND operational values without deleting history.
-function applySndFeedbackActions(projectId, userName) {
-  try {
-    return withLock_(function () {
-      var ss=getDb_(), user=getCurrentUser_(userName);
-      var guard=assertWorkflowV2_(ss,projectId,'SND_PROCESS');
-      if(!guard.ok)return{success:false,message:guard.message};
-      var recSh=ensureRecordSchema_(ss,projectId), fbSh=ensureSndFeedbackSchema_(ss);
-      var fbMap=headerIndexMap_(fbSh), recInfo=rowObjByRecordHeaderV2_(recSh), byId={};
-      recInfo.rows.forEach(function(x){byId[x.id]={rowNum:x.rowNum,values:x.values};});
-      if(fbSh.getLastRow()<=1) return {success:false,message:'Belum ada feedback SND untuk diproses.'};
-      var fbVals=fbSh.getRange(2,1,fbSh.getLastRow()-1,fbSh.getLastColumn()).getValues(), processed=0, matchedIssues=0, now=nowIso_();
-      fbVals.forEach(function(row,i){
-        if(String(row[fbMap['ProjectID']]||'')!==String(projectId) || String(row[fbMap['MatchStatus']]||'')!==SND_MATCH_MATCHED) return;
-        var rid=String(row[fbMap['RecordID']]||''), entry=byId[rid]; if(!entry)return;
-        var action=String(row[fbMap['SndAction']]||'').trim();
-        var oldAfterSnd=entry.values[recInfo.map['NPlusAfterSND']];
-        var oldFinal=entry.values[recInfo.map['NPlusFinal']];
-        var adjusted=Number(entry.values[recInfo.map['NPlusAdjusted']]);
-        if(!Number.isFinite(adjusted)) adjusted=entry.values[recInfo.map['NPlusAfterReview']]!==''?Number(entry.values[recInfo.map['NPlusAfterReview']]):Number(entry.values[recInfo.map['NPlusCalculated']]);
-        if(!Number.isFinite(adjusted)) adjusted=0;
-        var post=action===SND_ACTION_ALOKASI_WH?0:roundNPlusV2_(adjusted);
-        recSh.getRange(entry.rowNum,recInfo.map['PreSndNPlusFinal']+1).setValue(roundNPlusV2_(adjusted));
-        recSh.getRange(entry.rowNum,recInfo.map['NPlusAfterSND']+1).setValue(post);
-        recSh.getRange(entry.rowNum,recInfo.map['NPlusFinal']+1).setValue(post);
-        recSh.getRange(entry.rowNum,recInfo.map['SndAction']+1).setValue(action);
-        recSh.getRange(entry.rowNum,recInfo.map['SndMatchStatus']+1).setValue(SND_MATCH_PROCESSED);
-        recSh.getRange(entry.rowNum,recInfo.map['UpdatedAt']+1).setValue(now); recSh.getRange(entry.rowNum,recInfo.map['UpdatedBy']+1).setValue(user);
-        writeAuditRow_(ss,{projectId:projectId,recordId:rid,user:user,field:'NPlusAfterSND',oldValue:oldAfterSnd,newValue:post,delta:(Number(post)||0)-(Number(oldAfterSnd)||0),action:'SND_ADJUSTMENT',reason:action===SND_ACTION_ALOKASI_WH?'ALOKASI WAREHOUSE -> N+ Final operational = 0.':'SETTING N+ -> mempertahankan reviewed/adjusted value.',formulaVersion:FORMULA_VERSION_V2,ruleVersion:RULE_VERSION_V2,previousStatus:entry.values[recInfo.map['Status']]||'',newStatus:entry.values[recInfo.map['Status']]||''});
-        writeAuditRow_(ss,{projectId:projectId,recordId:rid,user:user,field:'NPlusFinal',oldValue:oldFinal,newValue:post,delta:(Number(post)||0)-(Number(oldFinal)||0),action:'SND_ADJUSTMENT',reason:action===SND_ACTION_ALOKASI_WH?'ALOKASI WAREHOUSE -> N+ Final = 0.':'SETTING N+ -> menggunakan reviewed/adjusted value.',formulaVersion:FORMULA_VERSION_V2,ruleVersion:RULE_VERSION_V2,previousStatus:entry.values[recInfo.map['Status']]||'',newStatus:entry.values[recInfo.map['Status']]||''});
-        fbSh.getRange(i+2,fbMap['MatchStatus']+1).setValue(SND_MATCH_PROCESSED); fbSh.getRange(i+2,fbMap['ProcessedAt']+1).setValue(now); fbSh.getRange(i+2,fbMap['ProcessedBy']+1).setValue(user);
-        processed++;
-      });
-      writeConsolidationOutputsV2_(ss, projectId);
-      var summary=recomputeProjectSummary_(ss,projectId), updated=updateProjectRowV2_(ss,projectId,Object.assign({},summary,{sndStatus:'PROCESSED',projectStage:'SND_PROCESSED',status:'SND_PROCESSED'}),user);
-      return {success:true,processed:processed,project:jsonSafeForClient_(updated)};
-    });
-  } catch(err){return friendlyError_('applySndFeedbackActionsV2',err);}
-}
 
 function markSndNotRequired(projectId, reason, userName) {
   try { return withLock_(function(){var ss=getDb_(),user=getCurrentUser_(userName);var guard=assertWorkflowV2_(ss,projectId,'SND_NOT_REQUIRED');if(!guard.ok)return{success:false,message:guard.message};writeAuditRow_(ss,{projectId:projectId,recordId:'',user:user,field:'SndStatus',oldValue:'',newValue:'NOT_REQUIRED',action:'SND_NOT_REQUIRED',reason:reason||'Project dinyatakan tidak membutuhkan SND.'});var summary=recomputeProjectSummary_(ss,projectId);var updated=updateProjectRowV2_(ss,projectId,Object.assign({},summary,{sndStatus:'NOT_REQUIRED',projectStage:'SND_PROCESSED',status:'SND_PROCESSED'}),user);return{success:true,project:jsonSafeForClient_(updated)};}); } catch(err){return friendlyError_('markSndNotRequiredV2',err);}
