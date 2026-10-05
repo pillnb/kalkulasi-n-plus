@@ -9597,133 +9597,6 @@
   }
 
 
-  function finalizeReviewed() {
-
-    if (
-      !state.rows.length
-    ) {
-
-      return;
-
-    }
-
-    const ready =
-      state.rows.filter(
-        function (row) {
-
-          return (
-            row.status === "NORMAL" ||
-            row.status === "ADJUSTED" ||
-            row.status === "NEED REVIEW"
-          );
-
-        }
-      );
-
-
-    if (
-      !ready.length
-    ) {
-
-      showStatus(
-        "Tidak ada record yang siap difinalisasi.",
-        "warning"
-      );
-
-      return;
-
-    }
-
-    const needReviewCount =
-      ready.filter(
-        function (row) {
-          return isPendingReviewStatus(row.status);
-        }
-      ).length;
-
-    if (needReviewCount > 0) {
-
-      const confirmed = true; /* Legacy checkpoint kept for backward compatibility; project finalization is backend-gated. */
-
-    }
-
-    ready.forEach(
-      function (row) {
-
-        const oldStatus =
-          row.status;
-
-        row.status =
-          "FINALIZED";
-
-        state.auditLog.push({
-
-          timestamp:
-            new Date().toISOString(),
-
-          action:
-            "FINALIZE",
-
-          user:
-            "Dashboard User",
-
-          recordId:
-            row.id,
-
-          branchCode:
-            row.branchCode,
-
-          kdStore:
-            row.base.kdStore,
-
-          namaStore:
-            row.base.namaStore,
-
-          plu:
-            row.plu,
-
-          product:
-            row.desc,
-
-          oldValue:
-            row.nFinal,
-
-          newValue:
-            row.nFinal,
-
-          adjustment:
-            row.adjustment ||
-            0,
-
-          previousStatus:
-            oldStatus,
-
-          newStatus:
-            "FINALIZED",
-
-          reason:
-            oldStatus === "NEED REVIEW"
-              ? "Bulk finalize dengan konfirmasi user meskipun record masih NEED REVIEW / memiliki anomaly."
-              : "Bulk finalize reviewed records."
-
-        });
-
-      }
-    );
-
-    persistBatchFinalize(ready);
-
-    showStatus(
-      formatNumber(
-        ready.length
-      ) +
-      " record berhasil difinalisasi.",
-      "success"
-    );
-
-    updateAllViews();
-
-  }
 
 
   function reopenCurrentRecord() {
@@ -15539,21 +15412,22 @@
       if(!res||!res.success){if(checklistEl)checklistEl.innerHTML=emptyState('Gagal memuat status finalization','');return;}
 
       var checklist=res.checklist||[];
-      var blocked=checklist.filter(function(c){return !c.met;});
+      var blocked=checklist.filter(function(c){return !c.met && c.blocking !== false;});
       if(checklistEl){
         checklistEl.innerHTML='<div class="finalization-checklist">'+checklist.map(function(c){
+          var warning=!c.met && c.blocking === false;
           var action='';
           if(!c.met && c.actionKey){
             action='<button type="button" class="small-action finalization-action" onclick="openFinalizationActionV12_(\''+escapeJs(c.actionKey)+'\')">'+escapeHtml(c.actionLabel||'Buka')+' <i class="bi bi-arrow-right"></i></button>';
           }
-          return '<div class="finalization-item '+(c.met?'met':'unmet')+'">'+
+          return '<div class="finalization-item '+(c.met?'met':(warning?'bg-warning-subtle':'unmet'))+'">'+
             '<div class="finalization-item-icon"><i class="bi '+(c.met?'bi-check-lg':'bi-exclamation-lg')+'"></i></div>'+
             '<div class="finalization-item-copy">'+
               '<div class="finalization-item-title">'+escapeHtml(c.label)+'</div>'+
               '<div class="finalization-item-detail">'+escapeHtml(c.detail||'')+'</div>'+
             '</div>'+
             '<div class="finalization-item-side">'+
-              '<span class="finalization-state-badge">'+(c.met?'READY':'BLOCKED')+'</span>'+action+
+              '<span class="finalization-state-badge">'+(c.met?'READY':(warning?'WARNING':'BLOCKED'))+'</span>'+action+
             '</div>'+
           '</div>';
         }).join('')+'</div>';

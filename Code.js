@@ -5071,7 +5071,7 @@ function recomputeProjectSummary_(ss, projectId) {
   try {
     var found = findProjectRow_(ss, projectId);
     var sh = ensureRecordSchema_(ss, projectId), info = rowObjByRecordHeaderV2_(sh), rows = info.rows;
-    var summary = {totalRecords:0,totalStore:0,totalPLU:0,totalBranch:0,normal:0,needReview:0,adjusted:0,finalized:0,reviewProgress:0,nPlusCalculated:0,nPlusFinal:0,nPlusChange:0,nationalRecords:0,titipRecords:0,unclassifiedRecords:0,finalizationProgress:0,targetOgmReady:true,rawComplete:true,calculationComplete:false,allReady:false,classificationComplete:true,validationBlockingCount:0,unresolvedAnomalyCount:0,adjustmentCount:0,resumeGeneratedAt:found&&found.data?found.data.resumeGeneratedAt||'':'',exportGeneratedAt:found&&found.data?found.data.exportGeneratedAt||'':''};
+    var summary = {totalRecords:0,totalStore:0,totalPLU:0,totalBranch:0,normal:0,needReview:0,adjusted:0,finalized:0,reviewProgress:0,nPlusCalculated:0,nPlusFinal:0,nPlusChange:0,nationalRecords:0,titipRecords:0,unclassifiedRecords:0,finalizationProgress:0,targetOgmReady:true,targetOgmInvalidCount:0,rawComplete:true,calculationComplete:false,allReady:false,classificationComplete:true,validationBlockingCount:0,unresolvedAnomalyCount:0,adjustmentCount:0,resumeGeneratedAt:found&&found.data?found.data.resumeGeneratedAt||'':'',exportGeneratedAt:found&&found.data?found.data.exportGeneratedAt||'':''};
     if (!rows.length) { summary.derivedStatus='DRAFT'; return summary; }
     var stores={},plus={},branches={};
     rows.forEach(function(x){
@@ -5090,7 +5090,8 @@ function recomputeProjectSummary_(ss, projectId) {
       if(r.adjustment!==''&&Number(r.adjustment)!==0)summary.adjustmentCount++;
       var dist=normV2_(r.distributionType);
       if(dist===DISTRIBUTION_NASIONAL)summary.nationalRecords++; else if(dist===DISTRIBUTION_TITIP)summary.titipRecords++; else {summary.unclassifiedRecords++;summary.classificationComplete=false;summary.validationBlockingCount++;}
-      if(r.targetOgm===''||r.targetOgm===null||r.targetOgm===undefined||!Number.isFinite(Number(r.targetOgm))){summary.targetOgmReady=false;summary.validationBlockingCount++;}
+      if(r.targetOgm===''||r.targetOgm===null||r.targetOgm===undefined){summary.targetOgmReady=false;}
+      else if(!Number.isFinite(Number(r.targetOgm))){summary.targetOgmReady=false;summary.targetOgmInvalidCount++;summary.validationBlockingCount++;}
       if(r.branch===''||r.kdStore===''||r.plu===''){summary.rawComplete=false;summary.validationBlockingCount++;}
       var rawTq=r.sourceTargetQty===undefined?r.targetQtyToko:r.sourceTargetQty, tqText=rawTq==null?'':String(rawTq).trim();
       if(tqText===''||(tqText!=='-'&&!Number.isFinite(Number(tqText.replace(/,/g,''))))){summary.rawComplete=false;summary.validationBlockingCount++;}
@@ -5109,7 +5110,7 @@ function recomputeProjectSummary_(ss, projectId) {
     var fp=findProjectRow_(ss,projectId),sndStatus=fp&&fp.data?String(fp.data.sndStatus||''):'',consolidationStatus=fp&&fp.data?String(fp.data.consolidationStatus||''):'',resumeStatus=fp&&fp.data?String(fp.data.resumeStatus||''):'';
     var sndRollup=computeSndRollup_(ss,projectId),sndDone=sndStatus==='PROCESSED'||sndStatus==='NOT_REQUIRED';
     summary.allReady=summary.calculationComplete&&consolidationStatus==='COMPLETED';
-    summary.finalizationProgress=[summary.targetOgmReady,summary.rawComplete,summary.calculationComplete,summary.allReady,summary.classificationComplete,summary.unresolvedAnomalyCount===0,sndDone&&sndRollup.unmatched===0&&sndRollup.duplicate===0&&sndRollup.conflict===0,resumeStatus==='READY'].filter(Boolean).length*100/8;
+    summary.finalizationProgress=[summary.targetOgmInvalidCount===0,summary.rawComplete,summary.calculationComplete,summary.allReady,summary.classificationComplete,summary.unresolvedAnomalyCount===0,sndDone&&sndRollup.unmatched===0&&sndRollup.duplicate===0&&sndRollup.conflict===0,resumeStatus==='READY'].filter(Boolean).length*100/8;
     summary.derivedStatus=deriveProjectStageV2_(fp?fp.data:{},summary);
     return summary;
   }catch(err){Logger.log('recomputeProjectSummaryV2 :: '+err.message);return{totalRecords:0,derivedStatus:'DRAFT'};}
@@ -5119,7 +5120,7 @@ function deriveProjectStageV2_(projectRow, summary) {
   if (!summary || !summary.totalRecords) return 'DRAFT';
   if (String(projectRow.finalStatus || '') === 'EXPORTED') return 'EXPORTED';
   if (String(projectRow.finalStatus || '') === 'LOCKED') return 'FINALIZED';
-  if (String(projectRow.resumeStatus || '') === 'READY' && summary.targetOgmReady && summary.classificationComplete && summary.unresolvedAnomalyCount === 0) return 'READY_TO_FINALIZE';
+  if (String(projectRow.resumeStatus || '') === 'READY' && summary.targetOgmInvalidCount === 0 && summary.classificationComplete && summary.unresolvedAnomalyCount === 0) return 'READY_TO_FINALIZE';
   if (String(projectRow.resumeStatus || '') === 'READY') return 'RESUME_READY';
   if (String(projectRow.sndStatus || '') === 'PROCESSED' || String(projectRow.sndStatus || '') === 'NOT_REQUIRED') return 'SND_PROCESSED';
   if (summary.adjustmentCount > 0) return 'PARTIALLY_ADJUSTED';
@@ -5353,7 +5354,7 @@ function buildFinalizationDiagnosticsV12_(ss, projectId) {
   var rows = data.rows || [];
   var d = {
     totalRecords: rows.length,
-    targetMissingRecords: 0, targetMissingPlu: {},
+    targetMissingRecords: 0, targetMissingPlu: {}, targetInvalidRecords: 0,
     rawIdentityMissing: 0, targetQtyInvalid: 0, asqInvalid: 0,
     calculationMissingRecords: 0,
     unclassifiedRecords: 0, unclassifiedStores: {},
@@ -5368,7 +5369,8 @@ function buildFinalizationDiagnosticsV12_(ss, projectId) {
   };
 
   rows.forEach(function(r) {
-    var targetMissing = r.targetOgm === '' || r.targetOgm === null || r.targetOgm === undefined || !Number.isFinite(Number(r.targetOgm));
+    var targetMissing = r.targetOgm === '' || r.targetOgm === null || r.targetOgm === undefined;
+    if (!targetMissing && !Number.isFinite(Number(r.targetOgm))) d.targetInvalidRecords++;
     if (targetMissing) {
       d.targetMissingRecords++;
       if (r.plu) d.targetMissingPlu[String(r.plu)] = true;
@@ -5440,8 +5442,10 @@ function computeFinalizationChecklistV2_(ss, projectId) {
   var sndDone = d.sndStatus === 'PROCESSED' || d.sndStatus === 'NOT_REQUIRED';
   var checklist = [
     {
-      key:'target', label:'Target OGM tersedia', met:d.targetMissingRecords === 0,
-      detail:d.targetMissingRecords === 0 ? 'Semua record memiliki Target OGM numerik.' : (d.targetMissingRecords + ' record / ' + d.targetMissingPluCount + ' PLU belum memiliki Target OGM numerik.'),
+      key:'target', label:'Target OGM', met:d.targetMissingRecords === 0 && d.targetInvalidRecords === 0,
+      blocking:d.targetInvalidRecords > 0,
+      detail:d.targetInvalidRecords > 0 ? (d.targetInvalidRecords + ' record memiliki Target OGM terisi tetapi tidak numerik. Perbaiki data tersebut.') :
+        (d.targetMissingRecords === 0 ? 'Semua record memiliki Target OGM numerik.' : (d.targetMissingRecords + ' record / ' + d.targetMissingPluCount + ' PLU tidak memiliki Target OGM. Gap dan Deviasi OGM tidak dihitung untuk data tersebut.')),
       actionKey:'validation', actionLabel:'Lihat Data Quality'
     },
     {
@@ -5502,7 +5506,7 @@ function canFinalizeProject_(ss, projectId) {
   var found = findProjectRow_(ss, projectId);
   if (!found) return { ok:false, reasons:['Project tidak ditemukan.'], checklist:[] };
   var checklist = computeFinalizationChecklistV2_(ss, projectId);
-  var reasons = checklist.filter(function(c){return !c.met;}).map(function(c){return 'BLOCKED: ' + c.label + (c.detail ? ' — ' + c.detail : '');});
+  var reasons = checklist.filter(function(c){return !c.met && c.blocking !== false;}).map(function(c){return 'BLOCKED: ' + c.label + (c.detail ? ' — ' + c.detail : '');});
   return { ok:reasons.length===0, reasons:reasons, checklist:checklist, summary:recomputeProjectSummary_(ss, projectId), diagnostics:buildFinalizationDiagnosticsV12_(ss, projectId) };
 }
 
