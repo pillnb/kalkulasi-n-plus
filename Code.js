@@ -2741,9 +2741,8 @@ function targetOgmSummaryFromPersistedRecordsV24_(ss, projectId) {
 
     var key = rawBranch + '||' + plu;
     if (seen[key]) return;
-    seen[key] = true;
-
     if (r.targetOgm !== '' && r.targetOgm !== null && r.targetOgm !== undefined && Number.isFinite(Number(r.targetOgm))) {
+      seen[key] = true;
       var v = Number(r.targetOgm);
       if (byPlu[plu].targetOgm === null) byPlu[plu].targetOgm = 0;
       byPlu[plu].targetOgm += v;
@@ -2764,6 +2763,19 @@ function getProjectTargetOgmSummaryV24(projectId) {
     try {
       var source = loadCalculationSourceSnapshotV17_(ss, projectId);
       var byPlu = targetOgmSummaryFromTargetRowsV24_(source.targetRows2D || []);
+      // A readable snapshot may still lack a numeric target for a historical PLU.
+      // Preserve snapshot values; recover only missing targets from saved records.
+      try {
+        var historical = targetOgmSummaryFromPersistedRecordsV24_(ss, projectId);
+        Object.keys(historical).forEach(function(plu) {
+          var value = byPlu[plu] && byPlu[plu].targetOgm;
+          if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) {
+            byPlu[plu] = historical[plu];
+          }
+        });
+      } catch (recordErr) {
+        Logger.log('Target OGM historical fallback: ' + recordErr.message);
+      }
       return jsonSafeForClient_({
         success: true,
         source: 'TARGET_SOURCE_SNAPSHOT',

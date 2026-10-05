@@ -6702,6 +6702,7 @@
   function clearWorkingState(options) {
     options = options || {};
     const preservedCalculationSource = options.preserveSource ? state.calculationSourceCache : null;
+    state.reviewTargetMasterV36 = null;
     state.allPartials = [];
     state.allSummary = [];
     state.consolidationRunning = false;
@@ -12648,30 +12649,6 @@
   // SAVE STATUS INDICATOR
   // =========================================================
 
-  function setSaveStatus(status, message) {
-
-    const el = document.getElementById("saveStatusIndicator");
-    const textEl = document.getElementById("saveStatusText");
-
-    if (!el || !textEl) return;
-
-    el.className = "save-status" + (status ? " " + status : "");
-
-    if (status === "saving") {
-      textEl.textContent = "Saving...";
-    } else if (status === "saved") {
-      textEl.textContent = "Saved at " + formatDateTime(new Date());
-    } else if (status === "failed") {
-      textEl.textContent = "Save Failed" + (message ? " — retry" : "");
-      showStatus(
-        "Data belum tersimpan ke server. Perubahan lokal tetap dipertahankan. Silakan retry.",
-        "warning"
-      );
-    } else {
-      textEl.textContent = state.currentProjectId ? "Idle" : "Belum ada project aktif";
-    }
-
-  }
 
 
   // =========================================================
@@ -17883,54 +17860,60 @@
   async function ensureReviewTargetMasterV36_(){
     var projectId=String(state.currentProjectId||'').trim();
     if(!projectId)return null;
-
-    if(state.reviewTargetMasterV36&&state.reviewTargetMasterV36.projectId===projectId&&state.reviewTargetMasterV36.loaded){
-      return state.reviewTargetMasterV36;
+    var parsedSource=state.targetDataParsed;
+    var sourceVersion=(state.currentProjectMeta||{}).calculationSourceUpdatedAt||'';
+    var cached=state.reviewTargetMasterV36;
+    if(cached&&cached.projectId===projectId&&cached.parsedSource===parsedSource&&cached.sourceVersion===sourceVersion){
+      if(cached.loaded)return cached;
+      if(cached.loading)return null;
     }
-    if(state.reviewTargetMasterV36&&state.reviewTargetMasterV36.projectId===projectId&&state.reviewTargetMasterV36.loading){
-      return null;
+
+    var master={projectId:projectId,parsedSource:parsedSource,sourceVersion:sourceVersion,loading:true,loaded:false,byPlu:{}};
+    state.reviewTargetMasterV36=master;
+    function hasTarget(item){
+      var v=item&&item.targetOgm;
+      return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v));
     }
 
-    state.reviewTargetMasterV36={projectId:projectId,loading:true,loaded:false,byPlu:{}};
-
-    // Fast path: current TARGET file is still loaded in browser.
-    var parsed=state.targetDataParsed&&Array.isArray(state.targetDataParsed.items)?state.targetDataParsed.items:[];
-    if(parsed.length){
-      parsed.forEach(function(it){
-        var plu=String(it.plu||'').trim();if(!plu)return;
-        var byBranch={},sum=0,found=false;
-        Object.keys(it.targetOgmByBranch||{}).forEach(function(b){
-          var v=it.targetOgmByBranch[b];
-          if(v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))){
-            byBranch[norm28(b)]=Number(v);sum+=Number(v);found=true;
-          }
-        });
-        var total=found?sum:
-          (it.total!==null&&it.total!==undefined&&it.total!==''&&Number.isFinite(Number(it.total))?Number(it.total):null);
-        state.reviewTargetMasterV36.byPlu[plu]={
-          targetOgm:total,
-          targetOgmByBranch:byBranch
-        };
+    // Only numeric TARGET values qualify for the fast path.
+    var parsed=parsedSource&&Array.isArray(parsedSource.items)?parsedSource.items:[];
+    parsed.forEach(function(it){
+      var plu=String(it.plu||'').trim();if(!plu)return;
+      var byBranch={},sum=0,found=false;
+      Object.keys(it.targetOgmByBranch||{}).forEach(function(b){
+        var v=it.targetOgmByBranch[b];
+        if(v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))){
+          byBranch[norm28(b)]=Number(v);sum+=Number(v);found=true;
+        }
       });
-      state.reviewTargetMasterV36.loading=false;
-      state.reviewTargetMasterV36.loaded=true;
-      return state.reviewTargetMasterV36;
+      var total=found?sum:
+        (it.total!==null&&it.total!==undefined&&it.total!==''&&Number.isFinite(Number(it.total))?Number(it.total):null);
+      if(total!==null)master.byPlu[plu]={targetOgm:total,targetOgmByBranch:byBranch};
+    });
+    var needed=parsed.concat(state.rows||[]).map(function(it){return String(it.plu||'').trim();}).filter(Boolean);
+    if(Object.keys(master.byPlu).length&&needed.every(function(plu){return hasTarget(master.byPlu[plu]);})){
+      master.source='TARGET_FILE_CURRENT';
+      master.loading=false;master.loaded=true;
+      return master;
     }
 
+    // Recover missing PLUs from the saved project TARGET, then historical records.
     try{
       var res=await callServer('getProjectTargetOgmSummaryV24',[projectId]);
+      if(state.reviewTargetMasterV36!==master||String(state.currentProjectId||'').trim()!==projectId)return null;
       if(res&&res.success){
-        state.reviewTargetMasterV36.byPlu=res.byPlu||{};
-        state.reviewTargetMasterV36.source=res.source||'SERVER';
-        state.reviewTargetMasterV36.sourceLabel=res.sourceLabel||'TARGET project';
+        Object.keys(res.byPlu||{}).forEach(function(plu){
+          if(!hasTarget(master.byPlu[plu])&&hasTarget(res.byPlu[plu]))master.byPlu[plu]=res.byPlu[plu];
+        });
+        master.source=res.source||'SERVER';
+        master.sourceLabel=res.sourceLabel||'TARGET project';
+        master.loaded=Object.keys(master.byPlu).length>0;
       }
     }catch(e){
       console.warn('Review Target OGM V36:',e);
     }
-
-    state.reviewTargetMasterV36.loading=false;
-    state.reviewTargetMasterV36.loaded=true;
-    return state.reviewTargetMasterV36;
+    master.loading=false;
+    return master;
   }
 
   function reviewBusinessSummaryV31_(plu){
@@ -17973,7 +17956,7 @@
     out.after.combined=out.after.titip+out.after.nasional;
 
     // PRIMARY SOURCE: the same TARGET snapshot used by Calculation/Bulk Preview.
-    var master=state.reviewTargetMasterV36&&state.reviewTargetMasterV36.byPlu
+    var master=state.reviewTargetMasterV36&&state.reviewTargetMasterV36.projectId===String(state.currentProjectId||'').trim()&&state.reviewTargetMasterV36.byPlu
       ?state.reviewTargetMasterV36.byPlu[String(plu)]
       :null;
 
@@ -18002,8 +17985,9 @@
       var seen={};
       rows.forEach(function(r){
         var raw=String(r.branchCode||''),k=raw+'||'+String(plu||'');
-        if(seen[k])return;seen[k]=1;
+        if(seen[k])return;
         if(r.targetOgm!==null&&r.targetOgm!==undefined&&r.targetOgm!==''&&Number.isFinite(Number(r.targetOgm))){
+          seen[k]=1;
           target=(target===null?0:target)+Number(r.targetOgm);
         }
       });
@@ -18019,9 +18003,9 @@
 
       // V36 BUSINESS DEFINITION:
       // Compare TOTAL TITIP + TOTAL REGULER against Target OGM.
-      if(target!==null&&Number(target)!==0){
+      if(target!==null){
         x.gap=x.combined-Number(target);
-        x.deviasi=x.gap/Number(target);
+        x.deviasi=Number(target)!==0?x.gap/Number(target):null;
       }else{
         x.gap=null;
         x.deviasi=null;
