@@ -1,0 +1,23 @@
+{
+  "name": "kalkulasi-n-plus",
+  "version": "1.0.0",
+  "main": "Code.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pillnb/kalkulasi-n-plus.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/pillnb/kalkulasi-n-plus/issues"
+  },
+  "homepage": "https://github.com/pillnb/kalkulasi-n-plus#readme",
+  "description": "",
+  "devDependencies": {
+    "eslint": "^10.12.0"
+  }
+}
