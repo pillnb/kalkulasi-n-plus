@@ -16570,6 +16570,16 @@
   };
 
   /* ---------- Final filter/render overrides ---------- */
+  var reviewSearchTimerV44_=null;
+
+  window.scheduleReviewSearchV44_=function(){
+    if(reviewSearchTimerV44_)clearTimeout(reviewSearchTimerV44_);
+    reviewSearchTimerV44_=setTimeout(function(){
+      reviewSearchTimerV44_=null;
+      window.applyFilters();
+    },250);
+  };
+
   var renderBefore29_=window.renderReviewTable;
   window.renderReviewTable=function(){
     if(typeof renderBefore29_==='function')renderBefore29_();
@@ -16584,6 +16594,7 @@
   };
 
   window.applyFilters=function(){
+    if(reviewSearchTimerV44_){clearTimeout(reviewSearchTimerV44_);reviewSearchTimerV44_=null;}
     unlockReviewFilters29_();
     state.filteredRows=computeMatrixRows29_();
     state.currentPage=1;
@@ -16638,6 +16649,9 @@
 
   function init29_(){
     unlockReviewFilters29_();
+
+    var search=document.getElementById('searchInput');
+    if(search)search.oninput=window.scheduleReviewSearchV44_;
 
     /* Default Review Matrix is ALL statuses — including NORMAL. */
     var status=document.getElementById('filterStatus');
