@@ -1,7 +1,7 @@
 const cp = require('node:child_process');
 for (const file of ['check-contracts', 'compare-primitives', 'compare-mappers',
   'compare-filters', 'compare-build-filters', 'compare-update-views',
-  'compare-snd-summary', 'compare-audit']) {
+  'compare-snd-summary', 'compare-audit', 'compare-finalize-batch']) {
   cp.execFileSync(process.execPath, ['scripts/' + file + '.cjs'], { stdio: 'inherit' });
 }
 cp.execFileSync('git', ['diff', '--check'], { stdio: 'inherit' });

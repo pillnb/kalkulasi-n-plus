@@ -5526,6 +5526,41 @@ function getFinalizationStatus(projectId) {
   } catch(err){ return friendlyError_('getFinalizationStatusV12',err); }
 }
 
+function finalizeRecordRowsBatchV44_(ss, sh, info, projectId, user, now) {
+  var finalValues = [], statusValues = [], updatedAtValues = [], updatedByValues = [];
+  var auditEntries = [];
+
+  info.rows.forEach(function(x) {
+    var r = recordRowToObject_(info.map, x.values);
+    var value = r.nPlusAfterSND === '' || r.nPlusAfterSND === undefined
+      ? (r.nPlusAdjusted === '' || r.nPlusAdjusted === undefined ? r.nPlusCalculated : r.nPlusAdjusted)
+      : r.nPlusAfterSND;
+    value = roundNPlusV2_(value);
+
+    finalValues.push([value]);
+    statusValues.push(['FINALIZED']);
+    updatedAtValues.push([now]);
+    updatedByValues.push([user]);
+    auditEntries.push({
+      timestamp: nowIso_(), recordId: r.recordId, field: 'NPlusFinal',
+      oldValue: r.nPlusFinal, newValue: value,
+      delta: (Number(value) || 0) - (Number(r.nPlusFinal) || 0),
+      action: 'FINALIZE', reason: 'Finalization lock dari Post-SND / Adjusted / Calculated.',
+      formulaVersion: FORMULA_VERSION_V2, ruleVersion: RULE_VERSION_V2,
+      previousStatus: r.status, newStatus: 'FINALIZED'
+    });
+  });
+
+  if (!info.rows.length) return 0;
+  var firstRow = info.rows[0].rowNum;
+  sh.getRange(firstRow, info.map['NPlusFinal'] + 1, finalValues.length, 1).setValues(finalValues);
+  sh.getRange(firstRow, info.map['Status'] + 1, statusValues.length, 1).setValues(statusValues);
+  sh.getRange(firstRow, info.map['UpdatedAt'] + 1, updatedAtValues.length, 1).setValues(updatedAtValues);
+  sh.getRange(firstRow, info.map['UpdatedBy'] + 1, updatedByValues.length, 1).setValues(updatedByValues);
+  appendAuditEntriesBulkV7_(ss, projectId, auditEntries, user, now);
+  return info.rows.length;
+}
+
 function finalizeProject(projectId, updatedRecords, userName) {
   try {
     return withLock_(function () {
@@ -5533,16 +5568,7 @@ function finalizeProject(projectId, updatedRecords, userName) {
       if (!found) return {success:false,message:'Project tidak ditemukan.'};
       if (!gate.ok) return {success:false,message:'Belum dapat final:\n'+gate.reasons.join('\n'),reasons:gate.reasons,checklist:gate.checklist};
       var sh=ensureRecordSchema_(ss,projectId), info=rowObjByRecordHeaderV2_(sh), now=nowIso_();
-      info.rows.forEach(function(x){
-        var r=recordRowToObject_(info.map,x.values);
-        var value=r.nPlusAfterSND===''||r.nPlusAfterSND===undefined ? (r.nPlusAdjusted===''||r.nPlusAdjusted===undefined ? r.nPlusCalculated : r.nPlusAdjusted) : r.nPlusAfterSND;
-        value=roundNPlusV2_(value);
-        var oldFinal=r.nPlusFinal, oldStatus=r.status;
-        sh.getRange(x.rowNum,info.map['NPlusFinal']+1).setValue(value);
-        sh.getRange(x.rowNum,info.map['Status']+1).setValue('FINALIZED');
-        sh.getRange(x.rowNum,info.map['UpdatedAt']+1).setValue(now); sh.getRange(x.rowNum,info.map['UpdatedBy']+1).setValue(user);
-        writeAuditRow_(ss,{projectId:projectId,recordId:r.recordId,user:user,field:'NPlusFinal',oldValue:oldFinal,newValue:value,delta:(Number(value)||0)-(Number(oldFinal)||0),action:'FINALIZE',reason:'Finalization lock dari Post-SND / Adjusted / Calculated.',formulaVersion:FORMULA_VERSION_V2,ruleVersion:RULE_VERSION_V2,previousStatus:oldStatus,newStatus:'FINALIZED'});
-      });
+      finalizeRecordRowsBatchV44_(ss, sh, info, projectId, user, now);
       var summary=recomputeProjectSummary_(ss,projectId);
       var updated=updateProjectRowV2_(ss,projectId,Object.assign({},summary,{status:'FINALIZED',projectStage:'FINALIZED',finalStatus:'LOCKED'}),user);
       return {success:true,project:jsonSafeForClient_(updated)};

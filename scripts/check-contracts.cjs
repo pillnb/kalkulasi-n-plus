@@ -11,7 +11,8 @@ function parse(source) {
 }
 const oldNodes = parse(original), newNodes = parse(current);
 const changed = new Set(['writeAuditRow_', 'appendAuditEntriesBulkV7_',
-  'latestSndBatchByAreaV35_', 'computeSndRollup_', 'computeSndOverallStatusV17_', 'getSndFeedbackSummary']);
+  'latestSndBatchByAreaV35_', 'computeSndRollup_', 'computeSndOverallStatusV17_', 'getSndFeedbackSummary',
+  'finalizeProject']);
 const functions = new Map(newNodes.filter(n => n.type === 'FunctionDeclaration').map(n => [n.id.name, n]));
 const normalize = text => text.replace(/\r\n/g, '\n');
 let unchanged = 0, endpoints = 0;
