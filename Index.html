@@ -14030,37 +14030,6 @@
       .consolidateProject(state.currentProjectId, "Dashboard User");
   }
 
-  function renderCalculationView() {
-    const rows = state.rows || [];
-    setText("calcKpiRecords", formatNumber(rows.length));
-    setText("calcKpiBranches", formatNumber(new Set(rows.map(function (r) { return r.branchCode; })).size));
-    setText("calcKpiPlu", formatNumber(new Set(rows.map(function (r) { return r.plu; })).size));
-    setText("calcKpiNPlus", formatNumber(rows.reduce(function (s, r) { return s + (Number(r.nCalculated) || 0); }, 0)));
-    setText("calcKpiReview", formatNumber(rows.filter(function (r) { return isPendingReviewStatus(r.status); }).length));
-
-    const container = document.getElementById("calculationSummaryTable");
-    if (!container) return;
-    if (!rows.length) {
-      container.innerHTML = '<div class="empty-state">Belum ada hasil Calculation. Pilih TARGET + RAW di Data Preparation lalu klik Calculate.</div>';
-      return;
-    }
-    const by = {};
-    rows.forEach(function (r) {
-      const b = r.branchCode || "-";
-      if (!by[b]) by[b] = { branch:b, stores:new Set(), plus:new Set(), n:0, review:0, missingPeriod:0, unclassified:0 };
-      const x = by[b];
-      x.stores.add(r.base.kdStore); x.plus.add(r.plu); x.n += Number(r.nCalculated) || 0;
-      if (isPendingReviewStatus(r.status)) x.review++;
-      if (!r.calculationWindowStart || !r.calculationWindowEnd) x.missingPeriod++;
-      if ((r.distributionType || "UNCLASSIFIED") === "UNCLASSIFIED") x.unclassified++;
-    });
-    let html = '<table><thead><tr><th>Branch</th><th>Stores</th><th>PLU</th><th>N+ Calculated</th><th>Pending Review</th><th>Period Missing</th><th>Unclassified</th></tr></thead><tbody>';
-    Object.keys(by).sort().forEach(function (k) {
-      const x=by[k];
-      html += '<tr><td>'+escapeHtml(x.branch)+'</td><td>'+formatNumber(x.stores.size)+'</td><td>'+formatNumber(x.plus.size)+'</td><td>'+formatNumber(x.n)+'</td><td>'+formatNumber(x.review)+'</td><td>'+formatNumber(x.missingPeriod)+'</td><td>'+formatNumber(x.unclassified)+'</td></tr>';
-    });
-    container.innerHTML = html + '</tbody></table>';
-  }
 
 
   function addClassificationRow() {
