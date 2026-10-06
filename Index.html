@@ -7317,271 +7317,8 @@
   }
 
 
-  function applyFilters() {
-
-    const search =
-      document.getElementById(
-        "searchInput"
-      )
-      .value
-      .trim()
-      .toLowerCase();
-
-    const branch =
-      document.getElementById(
-        "filterBranch"
-      ).value;
-
-    const jenis =
-      document.getElementById(
-        "filterJenis"
-      ).value;
-
-    const type =
-      document.getElementById(
-        "filterType"
-      ).value;
-
-    const status =
-      document.getElementById(
-        "filterStatus"
-      ).value;
-
-    const buyer = document.getElementById("filterBuyer").value;
-    const category = document.getElementById("filterCategory").value;
-    const division = document.getElementById("filterDivision").value;
-    const distribution = document.getElementById("filterDistribution").value;
-    const sndAction = document.getElementById("filterSnd").value;
-    const pluFilter = document.getElementById("filterPlu") ? document.getElementById("filterPlu").value : "";
-    const rangeSalesFilter = document.getElementById("filterRangeSales") ? document.getElementById("filterRangeSales").value : "";
-    const nPlusOp = document.getElementById("filterNPlusOp") ? document.getElementById("filterNPlusOp").value : "ANY";
-    const nPlusValueRaw = document.getElementById("filterNPlusValue") ? document.getElementById("filterNPlusValue").value : "";
-    const nPlusFilterValue = nPlusValueRaw === "" ? null : Number(nPlusValueRaw);
-
-    const anomalyOnly =
-      document.getElementById(
-        "anomalyOnly"
-      ).checked;
-
-    const adjustedOnly =
-      document.getElementById(
-        "adjustedOnly"
-      ).checked;
-
-    const whOnly =
-      document.getElementById(
-        "whOnly"
-      ).checked;
-
-    state.filteredRows =
-      state.rows.filter(
-        function (row) {
-
-          const searchText =
-            [
-              row.branchCode,
-              row.base.kdStore,
-              row.base.namaStore,
-              row.base.jenis,
-              row.base.type,
-              row.plu,
-              row.desc,
-              row.base.rangeSales,
-              row.buyer,
-              row.kategori,
-              row.subKategori,
-              row.divisi,
-              row.prinsipal,
-              row.distributionType,
-              row.ruleMatched
-            ]
-            .join(" ")
-            .toLowerCase();
-
-          if (
-            search &&
-            !searchText.includes(
-              search
-            )
-          ) {
-
-            return false;
-
-          }
-
-          if (
-            branch &&
-            row.branchCode !==
-              branch
-          ) {
-
-            return false;
-
-          }
-
-          if (
-            jenis &&
-            row.base.jenis !==
-              jenis
-          ) {
-
-            return false;
-
-          }
-
-          if (
-            type &&
-            row.base.type !==
-              type
-          ) {
-
-            return false;
-
-          }
-
-          if (status) {
-            if (status === "NEED REVIEW") {
-              if (!isPendingReviewStatus(row.status)) return false;
-            } else if (row.status !== status) {
-              return false;
-            }
-          }
-
-          if (buyer && row.buyer !== buyer) return false;
-          if (category && row.kategori !== category) return false;
-          if (division && row.divisi !== division) return false;
-          if (distribution && row.distributionType !== distribution) return false;
-          if (sndAction && row.sndAction !== sndAction) return false;
-          if (pluFilter && String(row.plu || "") !== String(pluFilter)) return false;
-          if (rangeSalesFilter && String((row.base && row.base.rangeSales) || "") !== String(rangeSalesFilter)) return false;
-
-          if (nPlusOp !== "ANY" && nPlusFilterValue !== null && Number.isFinite(nPlusFilterValue)) {
-            const currentNPlus = Number(row.nFinal);
-            if (!Number.isFinite(currentNPlus)) return false;
-            if (nPlusOp === "EQ" && currentNPlus !== nPlusFilterValue) return false;
-            if (nPlusOp === "GT" && !(currentNPlus > nPlusFilterValue)) return false;
-            if (nPlusOp === "GTE" && !(currentNPlus >= nPlusFilterValue)) return false;
-            if (nPlusOp === "LT" && !(currentNPlus < nPlusFilterValue)) return false;
-            if (nPlusOp === "LTE" && !(currentNPlus <= nPlusFilterValue)) return false;
-          }
-
-          if (
-            anomalyOnly &&
-            !row.anomalyFlags.length
-          ) {
-
-            return false;
-
-          }
-
-          if (
-            state.anomalyCodeFilter &&
-            !row.anomalyFlags.some(function (f) {
-              return f.code === state.anomalyCodeFilter;
-            })
-          ) {
-
-            return false;
-
-          }
-
-          if (
-            adjustedOnly &&
-            row.status !==
-              "ADJUSTED"
-          ) {
-
-            return false;
-
-          }
-
-          if (
-            whOnly &&
-            !row.isWhAllocation
-          ) {
-
-            return false;
-
-          }
-
-          return true;
-
-        }
-      );
-
-    sortFilteredRows();
-
-    state.currentPage =
-      1;
-
-    renderReviewTable();
-
-  }
 
 
-  function clearFilters() {
-
-    document.getElementById(
-      "searchInput"
-    ).value =
-      "";
-
-    document.getElementById(
-      "filterBranch"
-    ).value =
-      "";
-
-    document.getElementById(
-      "filterJenis"
-    ).value =
-      "";
-
-    document.getElementById(
-      "filterType"
-    ).value =
-      "";
-
-    document.getElementById(
-      "filterStatus"
-    ).value =
-      "";
-
-    ["filterBuyer","filterCategory","filterDivision","filterDistribution","filterSnd","filterPlu","filterRangeSales"].forEach(function (id) {
-      const el = document.getElementById(id);
-      if (el) el.value = "";
-    });
-
-    document.getElementById(
-      "anomalyOnly"
-    ).checked =
-      false;
-
-    document.getElementById(
-      "adjustedOnly"
-    ).checked =
-      false;
-
-    document.getElementById(
-      "whOnly"
-    ).checked =
-      false;
-
-    const nPlusOpEl = document.getElementById("filterNPlusOp");
-    if (nPlusOpEl) nPlusOpEl.value = "ANY";
-    const nPlusValueEl = document.getElementById("filterNPlusValue");
-    if (nPlusValueEl) nPlusValueEl.value = "";
-
-    document.getElementById(
-      "sheetSelector"
-    ).value =
-      "";
-
-    state.anomalyCodeFilter =
-      null;
-
-    applyFilters();
-
-  }
 
 
   function changePageSize() {
@@ -13187,54 +12924,6 @@
 
 
 
-  function renderSndFeedbackView() {
-    if (!state.currentProjectId) return;
-
-    google.script.run
-      .withSuccessHandler(function (res) {
-        const summaryEl = document.getElementById("sndSummary");
-        const tableEl = document.getElementById("sndFeedbackTableContainer");
-        if (!res || !res.success) {
-          if (summaryEl) summaryEl.innerHTML = emptyState("Gagal memuat data SND", "");
-          return;
-        }
-
-        const r = res.rollup || { total: 0, matched: 0, unmatched: 0, duplicate: 0, conflict: 0 };
-        if (summaryEl) {
-          if (!Number(r.total || 0)) {
-            summaryEl.innerHTML = emptyState("Belum ada feedback SND yang diupload.", "Pilih file SND untuk memulai proses feedback.");
-          } else {
-            summaryEl.innerHTML =
-              '<div class="kpi-card"><div class="kpi-label">Total Feedback</div><div class="kpi-value">' + formatNumber(r.total) + '</div></div>' +
-              '<div class="kpi-card success"><div class="kpi-label">Matched</div><div class="kpi-value">' + formatNumber(r.matched) + '</div></div>' +
-              '<div class="kpi-card red"><div class="kpi-label">Unmatched</div><div class="kpi-value">' + formatNumber(r.unmatched) + '</div></div>' +
-              '<div class="kpi-card purple"><div class="kpi-label">Duplicate</div><div class="kpi-value">' + formatNumber(r.duplicate) + '</div></div>' +
-              '<div class="kpi-card red"><div class="kpi-label">Conflict</div><div class="kpi-value">' + formatNumber(r.conflict) + '</div></div>';
-          }
-        }
-
-        if (tableEl) {
-          if (!res.rows || !res.rows.length) {
-            tableEl.innerHTML = emptyState("Belum ada feedback", "Upload file feedback SND di atas.");
-          } else {
-            let html = "<table><thead><tr><th>Branch</th><th>Store</th><th>PLU</th><th>SND Action</th><th>Match Status</th><th>Record ID</th><th>Processed At</th></tr></thead><tbody>";
-            res.rows.forEach(function (row) {
-              html += "<tr><td>" + escapeHtml(row.branch) + "</td><td>" + escapeHtml(row.store) + "</td><td>" +
-                escapeHtml(row.plu) + "</td><td>" + escapeHtml(row.sndAction) + "</td><td>" +
-                statusBadge(row.matchStatus) + "</td><td>" + escapeHtml(row.recordId || "-") + "</td><td>" +
-                formatDateTime(row.processedAt) + "</td></tr>";
-            });
-            html += "</tbody></table>";
-            tableEl.innerHTML = html;
-          }
-        }
-      })
-      .withFailureHandler(function () {
-        const summaryEl = document.getElementById("sndSummary");
-        if (summaryEl) summaryEl.innerHTML = emptyState("Gagal memuat data SND", "");
-      })
-      .getSndFeedbackSummary(state.currentProjectId);
-  }
 
 
   // =========================================================
@@ -13865,11 +13554,6 @@
 
 
   // SND summary shows operational action/status but never mutates reviewed values on the client.
-  var oldRenderSndFeedbackViewV2_ = window.renderSndFeedbackView;
-  window.renderSndFeedbackView = function () {
-    if(typeof oldRenderSndFeedbackViewV2_==='function')oldRenderSndFeedbackViewV2_();
-    // No client-side N+ calculation is performed here. Backend response is authoritative.
-  };
 
 })();
 </script>
@@ -14888,13 +14572,6 @@
   };
 
   // Preserve original filters but add PLU / Range Sales / N+ filtering.
-  var baseApplyFiltersV15_=window.applyFilters;
-  window.applyFilters=function(){
-    if(typeof baseApplyFiltersV15_==='function')baseApplyFiltersV15_();
-    // Base implementation in V15 already evaluates these new controls. This
-    // wrapper only refreshes bulk counts after every filtering action.
-    window.updateBulkToolbarV15_();
-  };
 
   window.buildFilters = function () {
 
@@ -15316,12 +14993,6 @@
     if(typeof baseRenderReviewV16_==='function')baseRenderReviewV16_();
   };
 
-  var baseApplyFiltersV16_=window.applyFilters;
-  window.applyFilters=function(){
-    if(state.tableMode==='product')syncProductReviewFilterUiV19_(true);
-    if(typeof baseApplyFiltersV16_==='function')baseApplyFiltersV16_();
-    if(state.tableMode==='product')renderProductReviewV16_();
-  };
 
   var baseSetAreaV16_=window.setReviewAreaModeV4_;
   window.setReviewAreaModeV4_=function(mode){if(typeof baseSetAreaV16_==='function')baseSetAreaV16_(mode);if(state.tableMode==='product')renderProductReviewV16_();};
@@ -15711,7 +15382,6 @@
 
   // ---------- SND split UI ----------
   window.updateSndFileName=function(area){area=v17Norm(area);var suffix=area==='TITIP'?'Titip':'Nasional',input=document.getElementById('sndFeedbackFile'+suffix),label=document.getElementById('sndFileName'+suffix),file=input&&input.files&&input.files[0];if(label){label.textContent=file?file.name:'Belum ada file';label.title=file?file.name:'';}};
-  window.renderSndFeedbackView=function(){if(!state.currentProjectId)return;callServer('getSndFeedbackSummary',[state.currentProjectId]).then(function(res){var summaryEl=document.getElementById('sndSummary'),tableEl=document.getElementById('sndFeedbackTableContainer');if(!res||!res.success)throw new Error(res&&res.message||'Gagal memuat SND.');var roll=res.rollup||{},by=roll.byArea||{},req=res.requiredAreas||{};function areaUi(area,suffix){var r=by[area]||{total:0,pending:0,matched:0,unmatched:0,duplicate:0,conflict:0,processed:0},done=r.total>0&&r.processed===r.total&&!(r.pending+r.matched+r.unmatched+r.duplicate+r.conflict),status=!req[area]?'NOT REQUIRED':done?'PROCESSED':r.total?'IN PROGRESS':'WAITING',st=document.getElementById('sndStatus'+suffix+'V17'),mini=document.getElementById('sndMini'+suffix+'V17');if(st){st.textContent=status;st.className='badge-app '+(done?'badge-normal':r.total?'badge-review':'badge-finalized');}if(mini)mini.innerHTML='<strong>'+formatNumber(r.total)+'</strong> rows • '+formatNumber(r.processed)+' processed • '+formatNumber(r.matched)+' matched • '+formatNumber(r.unmatched+r.duplicate+r.conflict)+' issue';}areaUi('TITIP','Titip');areaUi('NASIONAL','Nasional');if(summaryEl)summaryEl.innerHTML='<div class="kpi-card"><div class="kpi-label">Overall SND</div><div class="kpi-value" style="font-size:17px">'+v17Esc(res.overallStatus||'WAITING')+'</div></div><div class="kpi-card"><div class="kpi-label">Total Feedback</div><div class="kpi-value">'+formatNumber(roll.total||0)+'</div></div><div class="kpi-card success"><div class="kpi-label">Processed</div><div class="kpi-value">'+formatNumber(roll.processed||0)+'</div></div><div class="kpi-card warning"><div class="kpi-label">Matched Pending Process</div><div class="kpi-value">'+formatNumber(roll.matched||0)+'</div></div><div class="kpi-card red"><div class="kpi-label">Issues</div><div class="kpi-value">'+formatNumber((roll.unmatched||0)+(roll.duplicate||0)+(roll.conflict||0))+'</div></div>';if(tableEl){if(!res.rows||!res.rows.length){tableEl.innerHTML=emptyState('Belum ada feedback','Upload TITIP atau NASIONAL pada kartu di atas.');return;}var h='<table><thead><tr><th>Area</th><th>Source File</th><th>Batch</th><th>Branch</th><th>Store</th><th>PLU</th><th>SND Action</th><th>Match Status</th><th>Record ID</th><th>Processed At</th></tr></thead><tbody>';res.rows.forEach(function(row){h+='<tr><td><strong>'+v17Esc(row.feedbackArea||'-')+'</strong></td><td>'+v17Esc(row.sourceFileName||'-')+'</td><td>'+v17Esc(row.uploadBatchId||'-')+'</td><td>'+v17Esc(row.branch)+'</td><td>'+v17Esc(row.store)+'</td><td>'+v17Esc(row.plu)+'</td><td>'+v17Esc(row.sndAction)+'</td><td>'+statusBadge(row.matchStatus)+'</td><td>'+v17Esc(row.recordId||'-')+'</td><td>'+formatDateTime(row.processedAt)+'</td></tr>';});tableEl.innerHTML=h+'</tbody></table>';}}).catch(function(e){var x=document.getElementById('sndSummary');if(x)x.innerHTML=emptyState('Gagal memuat data SND',e.message||'');});};
 
   // ---------- Export naming per promo period + Range Sales ----------
   function addAoaSheetExportV17_(wb,name,rows){var sh=XLSX.utils.aoa_to_sheet(rows||[]);XLSX.utils.book_append_sheet(wb,sh,String(name||'Sheet').slice(0,31));}
@@ -15893,7 +15563,6 @@
 
   var baseRenderReviewV28_=window.renderReviewTable;
   var baseSetAreaV28_=window.setReviewAreaModeV4_;
-  var baseClearFiltersV28_=window.clearFilters;
 
   function updateAreaUiV28_(){
     var area=activeArea28();
@@ -16647,15 +16316,6 @@
     else renderReviewDashboardV28_();
   };
 
-  if(typeof baseClearFiltersV28_==='function'){
-    window.clearFilters=function(){
-      var area=activeArea28();
-      baseClearFiltersV28_();
-      state.reviewAreaMode=area;
-      var d=document.getElementById('filterDistribution');if(d)d.value=area;
-      if(typeof applyFilters==='function')applyFilters();
-    };
-  }
 
   function initReviewV28_(){
     state.tableMode='matrix';
@@ -17076,7 +16736,6 @@
     if(typeof window.updateBulkToolbarV15_==='function')window.updateBulkToolbarV15_();
   };
 
-  var clearBefore29_=window.clearFilters;
   window.clearFilters=function(){
     var currentArea=area29();
 
