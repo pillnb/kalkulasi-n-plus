@@ -11522,6 +11522,11 @@
   }
 
 
+  function numberOrZero(value) {
+    var number = Number(value);
+    return Number.isFinite(number) ? number : 0;
+  }
+
   function escapeHtml(
     value
   ) {
@@ -13933,12 +13938,11 @@
    the active snapshot into the workbook-oriented views used operationally.
    ========================================================= */
 (function(){
-  function nV4_(v){ var n=Number(v); return Number.isFinite(n)?n:0; }
   function normV4_(v){ return String(v==null?'':v).trim().toUpperCase(); }
   function valAfterReviewV4_(r){
-    if(r.nAfterReview!==null&&r.nAfterReview!==undefined&&r.nAfterReview!=='') return nV4_(r.nAfterReview);
-    if(r.nAdjusted!==null&&r.nAdjusted!==undefined&&r.nAdjusted!=='') return nV4_(r.nAdjusted);
-    return nV4_(r.nFinal);
+    if(r.nAfterReview!==null&&r.nAfterReview!==undefined&&r.nAfterReview!=='') return numberOrZero(r.nAfterReview);
+    if(r.nAdjusted!==null&&r.nAdjusted!==undefined&&r.nAdjusted!=='') return numberOrZero(r.nAdjusted);
+    return numberOrZero(r.nFinal);
   }
   function itemOrderV4_(rows){
     var map={}, ordered=[];
@@ -13949,7 +13953,7 @@
     return ordered;
   }
   function pctV4_(v){ return (Number(v)||0)*100; }
-  function beforeValueV4_(r){ return nV4_(r.nCalculated); }
+  function beforeValueV4_(r){ return numberOrZero(r.nCalculated); }
 
   // Preserve every enrichment / period field when moving records between
   // backend and browser. Earlier versions dropped these fields during manual Save,
@@ -14024,8 +14028,8 @@
     var medianAsq=med(asq),maxAsq=asq.length?Math.max.apply(null,asq):0,growth=medianAsq?((maxAsq-medianAsq)/medianAsq):0;
     var contrib=(rows||[]).map(function(r){return r.nPlusContrib;}).filter(function(v){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v));}).map(Number).sort(function(a,b){return a-b;});
     var minC=contrib.length?Math.min.apply(null,contrib):0,medC=med(contrib),maxC=Math.round(medC*(1+growth));
-    var tokoAsq=(rows||[]).filter(function(r){return nV4_(r.asq)>0;}).length,tokoAktif=(rows||[]).filter(function(r){return nV4_(r.targetQtyToko)>0;}).length,ratio=tokoAktif?tokoAsq/tokoAktif:0;
-    var spd=(rows||[]).map(function(r){return nV4_(r.base&&r.base.spd);});var avg=spd.length?spd.reduce(function(a,b){return a+b;},0)/spd.length:0,minSpd=avg*.5;
+    var tokoAsq=(rows||[]).filter(function(r){return numberOrZero(r.asq)>0;}).length,tokoAktif=(rows||[]).filter(function(r){return numberOrZero(r.targetQtyToko)>0;}).length,ratio=tokoAktif?tokoAsq/tokoAktif:0;
+    var spd=(rows||[]).map(function(r){return numberOrZero(r.base&&r.base.spd);});var avg=spd.length?spd.reduce(function(a,b){return a+b;},0)/spd.length:0,minSpd=avg*.5;
     var total=(rows||[]).reduce(function(s,r){return s+beforeValueV4_(r);},0),maxQty=(rows||[]).reduce(function(m,r){return Math.max(m,beforeValueV4_(r));},0);
     var dev=(rows&&rows[0]&&rows[0].deviasiPct!=null)?Number(rows[0].deviasiPct):0,gap=(rows&&rows[0]&&rows[0].gap!=null)?Number(rows[0].gap):0;
     return {medianAsq:medianAsq,maxAsq:maxAsq,growth:growth,minContrib:minC,medianContrib:medC,maxContrib:maxC,tokoAsqGtZero:tokoAsq,tokoAktif:tokoAktif,ratioPct:ratio,minSpdCabang:minSpd,avgSpdCabang:avg,maxQty:maxQty,total:total,deviasi:dev,gap:gap};
@@ -14069,12 +14073,12 @@
       .map(Number);
     var medianContrib=median_(contrib);
 
-    var spd=rs.map(function(r){return nV4_(r.base&&r.base.spd);});
+    var spd=rs.map(function(r){return numberOrZero(r.base&&r.base.spd);});
     var avgSpd=spd.length?spd.reduce(function(a,b){return a+b;},0)/spd.length:0;
 
     // ALL workbook uses N+ hasil formula sebelum adjustment.
-    var total=rs.reduce(function(s,r){return s+nV4_(r.nCalculated);},0);
-    var maxQty=rs.reduce(function(m,r){return Math.max(m,nV4_(r.nCalculated));},0);
+    var total=rs.reduce(function(s,r){return s+numberOrZero(r.nCalculated);},0);
+    var maxQty=rs.reduce(function(m,r){return Math.max(m,numberOrZero(r.nCalculated));},0);
 
     // V26 business definition: Target Qty is a BRANCH target repeated at every store.
     // Take one numeric Target Qty, never sum it across stores.
@@ -14088,8 +14092,8 @@
     }
     var deviasi=branchTarget!==null&&branchTarget!==0?(total-branchTarget)/branchTarget:0;
 
-    var active=rs.filter(function(r){return nV4_(r.targetQtyToko)>0;}).length;
-    var asqPositive=rs.filter(function(r){return nV4_(r.asq)>0;}).length;
+    var active=rs.filter(function(r){return numberOrZero(r.targetQtyToko)>0;}).length;
+    var asqPositive=rs.filter(function(r){return numberOrZero(r.asq)>0;}).length;
 
     return {
       medianAsq:medianAsq,
@@ -14119,18 +14123,18 @@
       case'period':return String(first.calculationWindowStart||'');
       case'jenis':return normV4_(b.jenis);
       case'type':return normV4_(b.type);
-      case'spd':return nV4_(b.spd);
-      case'hk':return nV4_(b.hk);
+      case'spd':return numberOrZero(b.spd);
+      case'hk':return numberOrZero(b.hk);
       case'tanggalBuka':return String(b.tanggalBuka||'');
       case'branchCode':return normV4_(store.branch);
       case'kdStore':return normV4_(b.kdStore);
       case'namaStore':return normV4_(b.namaStore);
-      case'asq':return r?nV4_(r.asq):0;
-      case'contAsqPct':return r?nV4_(r.contAsqPct):0;
-      case'targetQtyToko':return r?nV4_(r.targetQtyToko):0;
-      case'nPlusContrib':return r?nV4_(r.nPlusContrib):0;
-      case'matrixNPlus':return r?nV4_(r.matrixNPlus):0;
-      case'nCalculated':return r?nV4_(r.nCalculated):0;
+      case'asq':return r?numberOrZero(r.asq):0;
+      case'contAsqPct':return r?numberOrZero(r.contAsqPct):0;
+      case'targetQtyToko':return r?numberOrZero(r.targetQtyToko):0;
+      case'nPlusContrib':return r?numberOrZero(r.nPlusContrib):0;
+      case'matrixNPlus':return r?numberOrZero(r.matrixNPlus):0;
+      case'nCalculated':return r?numberOrZero(r.nCalculated):0;
       default:return'';
     }
   }
@@ -14211,7 +14215,7 @@
       var step1=
         metric_('Median ASQ',formatNumber(x.medianAsq,2))+
         metric_('Max ASQ',formatNumber(x.maxAsq,2))+
-        metric_('Growth',formatNumber(nV4_(x.growth)*100,2)+'%');
+        metric_('Growth',formatNumber(numberOrZero(x.growth)*100,2)+'%');
 
       var step2=
         metric_('Min N+ Contrib',formatNumber(x.minContrib))+
@@ -14219,14 +14223,14 @@
         metric_('Max N+ Contrib',formatNumber(x.maxContrib))+
         metric_('Toko ASQ > 0',formatNumber(x.tokoAsqGtZero))+
         metric_('Toko Aktif',formatNumber(x.tokoAktif))+
-        metric_('% Ratio',formatNumber(nV4_(x.ratioPct)*100,2)+'%');
+        metric_('% Ratio',formatNumber(numberOrZero(x.ratioPct)*100,2)+'%');
 
       var step3=
         metric_('Min SPD Cabang',formatNumber(x.minSpdCabang,2))+
         metric_('Avg SPD Cabang',formatNumber(x.avgSpdCabang,2))+
         metric_('Max Qty',formatNumber(x.maxQty))+
         metric_('Total',formatNumber(x.total))+
-        metric_('Deviasi',formatNumber(nV4_(x.deviasi)*100,2)+'%')+
+        metric_('Deviasi',formatNumber(numberOrZero(x.deviasi)*100,2)+'%')+
         metric_('Gap',formatNumber(x.gap));
 
       return '<div class="calc-product-card-v18">'+
@@ -14536,7 +14540,7 @@
 
   window.renderResumeBranchView = function(){
     if(!state.currentProjectId)return;var c=document.getElementById('resumeBranchTableContainer'),m=document.getElementById('resumeBranchMeta');if(!c)return;c.innerHTML='<div class="empty-state">Memuat Resume Branch...</div>';
-    callServer('getResumeBranchSummary',[state.currentProjectId]).then(function(res){if(!res||!res.success||!res.items||!res.items.length){c.innerHTML=emptyState('Belum ada data','Selesaikan review dan SND terlebih dahulu.');return;}if(m)m.textContent=(res.title||'Resume Branch')+' • '+formatNumber(res.items.length)+' PLU';var items=res.items,nas=res.national||[],tit=res.titip||[],grand=res.grandTotal||{};var h='<div class="resume-title">'+escapeHtml(res.title||'RESUME BRANCH')+'</div><div class="workbook-scroll"><table class="workbook-matrix"><thead><tr><th>BRANCH</th>'+items.map(function(i){return '<th>'+escapeHtml(i.plu)+'</th>';}).join('')+'<th>TOTAL</th></tr><tr><th></th>'+items.map(function(i){return '<th>'+escapeHtml(truncate(i.desc||'',24))+'</th>';}).join('')+'<th></th></tr></thead><tbody><tr class="resume-section-row"><td colspan="'+(items.length+2)+'">NASIONAL</td></tr>';function rowHtml(x){var t=0,h='<tr><td class="identity">'+escapeHtml(x.branch)+'</td>';items.forEach(function(i){var v=nV4_((x.values||{})[i.plu]);t+=v;h+='<td>'+(v?formatNumber(v):'-')+'</td>';});return h+'<td>'+formatNumber(t)+'</td></tr>';};nas.forEach(function(x){h+=rowHtml(x);});h+='<tr class="resume-section-row titip"><td colspan="'+(items.length+2)+'">TOKO TITIP</td></tr>';tit.forEach(function(x){h+=rowHtml(x);});h+='<tr class="resume-grand"><td>GRAND TOTAL</td>';var gt=0;items.forEach(function(i){var v=nV4_(grand[i.plu]);gt+=v;h+='<td>'+formatNumber(v)+'</td>';});h+='<td>'+formatNumber(gt)+'</td></tr></tbody></table></div>';c.innerHTML=h;}).catch(function(e){c.innerHTML=emptyState('Gagal memuat Resume Branch',e.message||'');});
+    callServer('getResumeBranchSummary',[state.currentProjectId]).then(function(res){if(!res||!res.success||!res.items||!res.items.length){c.innerHTML=emptyState('Belum ada data','Selesaikan review dan SND terlebih dahulu.');return;}if(m)m.textContent=(res.title||'Resume Branch')+' • '+formatNumber(res.items.length)+' PLU';var items=res.items,nas=res.national||[],tit=res.titip||[],grand=res.grandTotal||{};var h='<div class="resume-title">'+escapeHtml(res.title||'RESUME BRANCH')+'</div><div class="workbook-scroll"><table class="workbook-matrix"><thead><tr><th>BRANCH</th>'+items.map(function(i){return '<th>'+escapeHtml(i.plu)+'</th>';}).join('')+'<th>TOTAL</th></tr><tr><th></th>'+items.map(function(i){return '<th>'+escapeHtml(truncate(i.desc||'',24))+'</th>';}).join('')+'<th></th></tr></thead><tbody><tr class="resume-section-row"><td colspan="'+(items.length+2)+'">NASIONAL</td></tr>';function rowHtml(x){var t=0,h='<tr><td class="identity">'+escapeHtml(x.branch)+'</td>';items.forEach(function(i){var v=numberOrZero((x.values||{})[i.plu]);t+=v;h+='<td>'+(v?formatNumber(v):'-')+'</td>';});return h+'<td>'+formatNumber(t)+'</td></tr>';};nas.forEach(function(x){h+=rowHtml(x);});h+='<tr class="resume-section-row titip"><td colspan="'+(items.length+2)+'">TOKO TITIP</td></tr>';tit.forEach(function(x){h+=rowHtml(x);});h+='<tr class="resume-grand"><td>GRAND TOTAL</td>';var gt=0;items.forEach(function(i){var v=numberOrZero(grand[i.plu]);gt+=v;h+='<td>'+formatNumber(v)+'</td>';});h+='<td>'+formatNumber(gt)+'</td></tr></tbody></table></div>';c.innerHTML=h;}).catch(function(e){c.innerHTML=emptyState('Gagal memuat Resume Branch',e.message||'');});
   };
 
   window.downloadExcel = async function(){
@@ -14649,10 +14653,10 @@
   }
   function resumeRowsV13_(res){
     var items=res.items||[],rows=[[res.title||'RESUME BRANCH'],['BRANCH'].concat(items.map(function(i){return i.plu;})).concat(['TOTAL']),[''].concat(items.map(function(i){return i.desc||'';})).concat(['']),['NASIONAL']];
-    (res.national||[]).forEach(function(x){var t=0,row=[x.branch];items.forEach(function(i){var v=nV4_((x.values||{})[i.plu]);t+=v;row.push(v||'-');});row.push(t);rows.push(row);});
+    (res.national||[]).forEach(function(x){var t=0,row=[x.branch];items.forEach(function(i){var v=numberOrZero((x.values||{})[i.plu]);t+=v;row.push(v||'-');});row.push(t);rows.push(row);});
     rows.push(['TOKO TITIP']);
-    (res.titip||[]).forEach(function(x){var t=0,row=[x.branch];items.forEach(function(i){var v=nV4_((x.values||{})[i.plu]);t+=v;row.push(v||'-');});row.push(t);rows.push(row);});
-    var gt=0,grow=['GRAND TOTAL'];items.forEach(function(i){var v=nV4_((res.grandTotal||{})[i.plu]);gt+=v;grow.push(v);});grow.push(gt);rows.push(grow);return rows;
+    (res.titip||[]).forEach(function(x){var t=0,row=[x.branch];items.forEach(function(i){var v=numberOrZero((x.values||{})[i.plu]);t+=v;row.push(v||'-');});row.push(t);rows.push(row);});
+    var gt=0,grow=['GRAND TOTAL'];items.forEach(function(i){var v=numberOrZero((res.grandTotal||{})[i.plu]);gt+=v;grow.push(v);});grow.push(gt);rows.push(grow);return rows;
   }
 
   window.downloadStageExcelV13_ = async function(stage){
@@ -14716,8 +14720,7 @@
   // =========================================================
 
   function v15Norm_(v){return String(v==null?'':v).trim();}
-  function v15N_(v){var n=Number(v);return Number.isFinite(n)?n:0;}
-  function v15Round_(v){return Math.max(0,Math.round(v15N_(v)));}
+  function v15Round_(v){return Math.max(0,Math.round(numberOrZero(v)));}
   function v15Esc_(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
   function v15Fmt_(v,d){try{return formatNumber(Number(v)||0,d);}catch(e){return String(v==null?'':v);}}
   function bulkLockedV15_(){
@@ -15011,7 +15014,6 @@
   'use strict';
   function escV16_(v){return String(v==null?'':v).replace(/[&<>\"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c];});}
   function normV16_(v){return String(v==null?'':v).trim().toUpperCase().replace(/\s+/g,' ');}
-  function numV16_(v){var n=Number(v);return Number.isFinite(n)?n:0;}
   function roundV16_(v){var n=Number(v);return !Number.isFinite(n)||n<=0?0:Math.floor(n+.5);}
   function fmtV16_(v){try{return formatNumber(Number(v)||0);}catch(e){return String(v==null?'':v);}}
   function currentAreaV16_(){return state.reviewAreaMode||((document.getElementById('filterDistribution')||{}).value)||'NASIONAL';}
@@ -15251,8 +15253,8 @@
     var input=document.getElementById('capV16_'+plu),box=document.getElementById('previewV16_'+plu);if(!input||!box)return;
     var raw=input.value,cap=raw===''?NaN:Number(raw),rows=productRowsV16_(plu,true);
     if(!Number.isFinite(cap)||cap<0){box.innerHTML='Masukkan batas atas baru berupa angka ≥ 0.';return;}
-    var change=rows.filter(function(r){return !r.isWhAllocation&&numV16_(r.nFinal)>cap;});
-    var before=change.reduce(function(s,r){return s+numV16_(r.nFinal);},0),after=change.length*cap;
+    var change=rows.filter(function(r){return !r.isWhAllocation&&numberOrZero(r.nFinal)>cap;});
+    var before=change.reduce(function(s,r){return s+numberOrZero(r.nFinal);},0),after=change.length*cap;
     box.innerHTML='<strong>'+fmtV16_(change.length)+' dari '+fmtV16_(rows.length)+' anomaly row</strong> akan berubah. '+(change.length?('Affected total '+fmtV16_(before)+' → '+fmtV16_(after)+' (Δ '+fmtV16_(after-before)+').'):'Tidak ada nilai yang melebihi cap baru.')+' Warning lain seperti C2/TAG/Buyer tetap perlu dikonfirmasi.';
   };
 
@@ -15523,7 +15525,6 @@
 (function(){
   'use strict';
   function v17Norm(v){return String(v==null?'':v).trim().toUpperCase();}
-  function v17Num(v){var n=Number(v);return Number.isFinite(n)?n:0;}
   function v17Esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function v17DateToken(v){if(!v)return'';var d=new Date(v);if(Number.isNaN(d.getTime()))return String(v).replace(/[^0-9A-Za-z]+/g,'-');var mon=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];return String(d.getDate()).padStart(2,'0')+mon[d.getMonth()]+d.getFullYear();}
   function v17PeriodLabel(r){var a=r&&r.calculationWindowStart||'',b=r&&r.calculationWindowEnd||'';return a&&b?v17DateToken(a)+'–'+v17DateToken(b):'-';}
@@ -15541,9 +15542,9 @@
       .filter(function(v){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v));})
       .map(Number),
         medC=medV17(cont);
-    var spd=rs.map(function(r){return v17Num(r.base&&r.base.spd);});
+    var spd=rs.map(function(r){return numberOrZero(r.base&&r.base.spd);});
     var avg=spd.length?spd.reduce(function(a,b){return a+b;},0)/spd.length:0;
-    var total=rs.reduce(function(s,r){return s+v17Num(r.nCalculated);},0);
+    var total=rs.reduce(function(s,r){return s+numberOrZero(r.nCalculated);},0);
 
     // V26: Target Qty is a branch target repeated on every store.
     // Use one numeric Target Qty, never SUM it.
@@ -15557,8 +15558,8 @@
     }
     var dev=branchTarget!==null&&branchTarget!==0?(total-branchTarget)/branchTarget:0;
 
-    var active=rs.filter(function(r){return v17Num(r.targetQtyToko)>0;}).length;
-    var asqPositive=rs.filter(function(r){return v17Num(r.asq)>0;}).length;
+    var active=rs.filter(function(r){return numberOrZero(r.targetQtyToko)>0;}).length;
+    var asqPositive=rs.filter(function(r){return numberOrZero(r.asq)>0;}).length;
 
     return{
       medianAsq:medianAsq,maxAsq:maxAsq,growth:growth,
@@ -15567,13 +15568,13 @@
       tokoAsqGtZero:asqPositive,tokoAktif:active,
       ratioPct:active?asqPositive/active:0,
       minSpdCabang:avg*.5,avgSpdCabang:avg,
-      maxQty:rs.reduce(function(m,r){return Math.max(m,v17Num(r.nCalculated));},0),
+      maxQty:rs.reduce(function(m,r){return Math.max(m,numberOrZero(r.nCalculated));},0),
       total:total,
       deviasi:dev,
       gap:rs&&rs[0]&&rs[0].gap!=null?Number(rs[0].gap):0
     };
   }
-  function calcSortValueV17(store,key,plu){var b=store.base||{},r=plu&&store.rows?store.rows[String(plu)]:null,first=store.first||r||{};switch(key){case'rangeSales':return({HIGH:1,MIDDLE:2,MID:2,LOW:3,UNCLASSIFIED:9})[v17Norm(b.rangeSales)]||99;case'rank':return Number(first.rangeSalesRank)||999999;case'area':return v17Norm(first.distributionType);case'period':return String(first.calculationWindowStart||'');case'jenis':return v17Norm(b.jenis);case'type':return v17Norm(b.type);case'spd':return v17Num(b.spd);case'hk':return v17Num(b.hk);case'tanggalBuka':return String(b.tanggalBuka||'');case'branchCode':return v17Norm(store.branch);case'kdStore':return v17Norm(b.kdStore);case'namaStore':return v17Norm(b.namaStore);case'asq':return r?v17Num(r.asq):0;case'contAsqPct':return r?v17Num(r.contAsqPct):0;case'targetQtyToko':return r?v17Num(r.targetQtyToko):0;case'nPlusContrib':return r?v17Num(r.nPlusContrib):0;case'matrixNPlus':return r?v17Num(r.matrixNPlus):0;case'nCalculated':return r?v17Num(r.nCalculated):0;default:return'';}}
+  function calcSortValueV17(store,key,plu){var b=store.base||{},r=plu&&store.rows?store.rows[String(plu)]:null,first=store.first||r||{};switch(key){case'rangeSales':return({HIGH:1,MIDDLE:2,MID:2,LOW:3,UNCLASSIFIED:9})[v17Norm(b.rangeSales)]||99;case'rank':return Number(first.rangeSalesRank)||999999;case'area':return v17Norm(first.distributionType);case'period':return String(first.calculationWindowStart||'');case'jenis':return v17Norm(b.jenis);case'type':return v17Norm(b.type);case'spd':return numberOrZero(b.spd);case'hk':return numberOrZero(b.hk);case'tanggalBuka':return String(b.tanggalBuka||'');case'branchCode':return v17Norm(store.branch);case'kdStore':return v17Norm(b.kdStore);case'namaStore':return v17Norm(b.namaStore);case'asq':return r?numberOrZero(r.asq):0;case'contAsqPct':return r?numberOrZero(r.contAsqPct):0;case'targetQtyToko':return r?numberOrZero(r.targetQtyToko):0;case'nPlusContrib':return r?numberOrZero(r.nPlusContrib):0;case'matrixNPlus':return r?numberOrZero(r.matrixNPlus):0;case'nCalculated':return r?numberOrZero(r.nCalculated):0;default:return'';}}
   window.sortCalculationBranchV17_=function(branch,key,plu){var x=state.calculationSort||{key:'kdStore',direction:'asc',plu:''};if(x.key===key&&String(x.plu||'')===String(plu||''))x.direction=x.direction==='asc'?'desc':'asc';else{x.key=key;x.direction=(['spd','hk','asq','contAsqPct','targetQtyToko','nPlusContrib','matrixNPlus','nCalculated','rank'].indexOf(key)>=0?'desc':'asc');x.plu=plu||'';}state.calculationSort=x;window.renderCalculationBranchDetailV4_(branch);};
   function calcHeadV17(label,key,branch,plu,cls){var x=state.calculationSort||{},ind=x.key===key&&String(x.plu||'')===String(plu||'')?(x.direction==='asc'?' ↑':' ↓'):' ↕';return'<th class="calc-sub-head-v17 '+(cls||'')+'" onclick="sortCalculationBranchV17_(\''+escapeJs(branch)+'\',\''+key+'\',\''+escapeJs(plu||'')+'\')">'+label+ind+'</th>';}
 
@@ -15599,18 +15600,18 @@
       var x=stats[it.plu]||{};
       var step1=metricV18_('Median ASQ',formatNumber(x.medianAsq,2))+
         metricV18_('Max ASQ',formatNumber(x.maxAsq,2))+
-        metricV18_('Growth',formatNumber(v17Num(x.growth)*100,2)+'%');
+        metricV18_('Growth',formatNumber(numberOrZero(x.growth)*100,2)+'%');
       var step2=metricV18_('Min N+ Contrib',formatNumber(x.minContrib))+
         metricV18_('Median N+ Contrib',formatNumber(x.medianContrib,2))+
         metricV18_('Max N+ Contrib',formatNumber(x.maxContrib))+
         metricV18_('Toko ASQ > 0',formatNumber(x.tokoAsqGtZero))+
         metricV18_('Toko Aktif',formatNumber(x.tokoAktif))+
-        metricV18_('% Ratio',formatNumber(v17Num(x.ratioPct)*100,2)+'%');
+        metricV18_('% Ratio',formatNumber(numberOrZero(x.ratioPct)*100,2)+'%');
       var step3=metricV18_('Min SPD Cabang',formatNumber(x.minSpdCabang,2))+
         metricV18_('Avg SPD Cabang',formatNumber(x.avgSpdCabang,2))+
         metricV18_('Max Qty',formatNumber(x.maxQty))+
         metricV18_('Total',formatNumber(x.total))+
-        metricV18_('Deviasi',formatNumber(v17Num(x.deviasi)*100,2)+'%')+
+        metricV18_('Deviasi',formatNumber(numberOrZero(x.deviasi)*100,2)+'%')+
         metricV18_('Gap',formatNumber(x.gap));
       return '<div class="calc-product-card-v18">'+
         '<div class="calc-product-title-v18"><span class="calc-product-plu-v18">'+v17Esc(it.plu)+'</span><span class="calc-product-desc-v18" title="'+v17Esc(it.desc||'')+'">'+v17Esc(it.desc||'-')+'</span></div>'+
@@ -15699,7 +15700,7 @@
 
   // ---------- Review Matrix sorting + Matrix gate ----------
   window.sortReviewMatrixV17_=function(key,plu){var x=state.reviewMatrixSort||{key:'kdStore',direction:'asc',plu:''};if(x.key===key&&String(x.plu||'')===String(plu||''))x.direction=x.direction==='asc'?'desc':'asc';else{x.key=key;x.direction=(['spd','hk','nCalculated'].indexOf(key)>=0?'desc':'asc');x.plu=plu||'';}state.reviewMatrixSort=x;if(state.tableMode==='matrix'&&typeof window.renderMatrixTable==='function')window.renderMatrixTable();};
-  window.sortReviewStoreKeysV17_=function(keys,storeMap){var x=state.reviewMatrixSort||{key:'kdStore',direction:'asc',plu:''},dir=x.direction==='desc'?-1:1;return(keys||[]).slice().sort(function(ka,kb){var a=storeMap[ka],b=storeMap[kb],ab=a.base||{},bb=b.base||{},ar=x.plu&&a.rows?a.rows[String(x.plu)]:null,br=x.plu&&b.rows?b.rows[String(x.plu)]:null;function val(obj,base,row){switch(x.key){case'rangeSales':return({HIGH:1,MIDDLE:2,MID:2,LOW:3,UNCLASSIFIED:9})[v17Norm(base.rangeSales)]||99;case'jenis':return v17Norm(base.jenis);case'type':return v17Norm(base.type);case'spd':return v17Num(base.spd);case'hk':return v17Num(base.hk);case'period':var f=Object.values(obj.rows||{})[0];return String(f&&f.calculationWindowStart||'');case'branchCode':return v17Norm(obj.branch);case'kdStore':return v17Norm(base.kdStore);case'namaStore':return v17Norm(base.namaStore);case'nCalculated':return row?v17Num(row.nCalculated):0;default:return v17Norm(base.kdStore);}}var av=val(a,ab,ar),bv=val(b,bb,br);if(av<bv)return-dir;if(av>bv)return dir;return ka.localeCompare(kb,undefined,{numeric:true})*dir;});};
+  window.sortReviewStoreKeysV17_=function(keys,storeMap){var x=state.reviewMatrixSort||{key:'kdStore',direction:'asc',plu:''},dir=x.direction==='desc'?-1:1;return(keys||[]).slice().sort(function(ka,kb){var a=storeMap[ka],b=storeMap[kb],ab=a.base||{},bb=b.base||{},ar=x.plu&&a.rows?a.rows[String(x.plu)]:null,br=x.plu&&b.rows?b.rows[String(x.plu)]:null;function val(obj,base,row){switch(x.key){case'rangeSales':return({HIGH:1,MIDDLE:2,MID:2,LOW:3,UNCLASSIFIED:9})[v17Norm(base.rangeSales)]||99;case'jenis':return v17Norm(base.jenis);case'type':return v17Norm(base.type);case'spd':return numberOrZero(base.spd);case'hk':return numberOrZero(base.hk);case'period':var f=Object.values(obj.rows||{})[0];return String(f&&f.calculationWindowStart||'');case'branchCode':return v17Norm(obj.branch);case'kdStore':return v17Norm(base.kdStore);case'namaStore':return v17Norm(base.namaStore);case'nCalculated':return row?numberOrZero(row.nCalculated):0;default:return v17Norm(base.kdStore);}}var av=val(a,ab,ar),bv=val(b,bb,br);if(av<bv)return-dir;if(av>bv)return dir;return ka.localeCompare(kb,undefined,{numeric:true})*dir;});};
   function pendingProductsV17(area){var m={};(state.rows||[]).forEach(function(r){var ra=v17Norm(r.distributionType),rv=v17Norm(r.reviewStatus),st=v17Norm(r.status).replace(/_/g,' '),an=(Array.isArray(r.staticFlags)&&r.staticFlags.length)||['NEED REVIEW','WARNING','EXCEPTION','CONFIRMATION REQUIRED'].indexOf(st)>=0,res=rv==='RESOLVED'||rv==='CONFIRMED'||st==='ADJUSTED'||st==='FINALIZED';if(ra===v17Norm(area)&&an&&!res)m[String(r.plu||'')]=1;});return Object.keys(m);}
   function updateMatrixGateV17(){var area=state.reviewAreaMode||'NASIONAL',pending=pendingProductsV17(area),btn=document.getElementById('modeMatrix');if(btn){btn.disabled=pending.length>0;btn.title=pending.length?pending.length+' product masih perlu Product Review':'Product Review selesai — Matrix tersedia';btn.style.opacity=pending.length?'.45':'1';btn.innerHTML='<i class="bi bi-grid-3x3-gap"></i> Matrix'+(pending.length?' <span style="font-size:8px;font-weight:900">('+pending.length+')</span>':'');}var productBtn=document.getElementById('modeProductV16');if(productBtn)productBtn.title=pending.length?pending.length+' product masih perlu review':'Product Review selesai';return pending;}
   var setModeBeforeV17=window.setTableMode;
@@ -15872,11 +15873,10 @@
   'use strict';
 
   function norm28(v){return String(v==null?'':v).trim().toUpperCase().replace(/\s+/g,' ');}
-  function num28(v){var n=Number(v);return Number.isFinite(n)?n:0;}
   function esc28(v){return typeof escapeHtml==='function'?escapeHtml(v):String(v==null?'':v);}
   function fmt28(v,d){return typeof formatNumber==='function'?formatNumber(v,d):String(v==null?'':v);}
-  function before28(r){return typeof beforeValueV4_==='function'?beforeValueV4_(r):num28(r&&r.nCalculated);}
-  function after28(r){return typeof valAfterReviewV4_==='function'?valAfterReviewV4_(r):num28(r&&r.nFinal);}
+  function before28(r){return typeof beforeValueV4_==='function'?beforeValueV4_(r):numberOrZero(r&&r.nCalculated);}
+  function after28(r){return typeof valAfterReviewV4_==='function'?valAfterReviewV4_(r):numberOrZero(r&&r.nFinal);}
   function rowFlags28(r){return Array.isArray(r&&r.staticFlags)?r.staticFlags:(Array.isArray(r&&r.anomalyFlags)?r.anomalyFlags:[]);}
   function warningLabel28(f){
     if(typeof warningLabelForUser==='function')return warningLabelForUser((f&&f.code)||f||'');
@@ -16402,18 +16402,18 @@
       case'period':return String(first.calculationWindowStart||'');
       case'jenis':return norm28(b.jenis);
       case'type':return norm28(b.type);
-      case'spd':return num28(b.spd);
-      case'hk':return num28(b.hk);
+      case'spd':return numberOrZero(b.spd);
+      case'hk':return numberOrZero(b.hk);
       case'branch':return norm28(store.branch);
       case'store':return norm28(b.kdStore);
       case'name':return norm28(b.namaStore);
       case'status':return storeStatus28_(store);
       case'warning':return warningText28(first);
-      case'asq':return r?num28(r.asq):0;
-      case'cont':return r?num28(r.contAsqPct):0;
-      case'target':return r?num28(r.targetQtyToko):0;
-      case'contrib':return r?num28(r.nPlusContrib):0;
-      case'matrix':return r?num28(r.matrixNPlus):0;
+      case'asq':return r?numberOrZero(r.asq):0;
+      case'cont':return r?numberOrZero(r.contAsqPct):0;
+      case'target':return r?numberOrZero(r.targetQtyToko):0;
+      case'contrib':return r?numberOrZero(r.nPlusContrib):0;
+      case'matrix':return r?numberOrZero(r.matrixNPlus):0;
       case'final':
         if(!r)return 0;
         return mode==='BEFORE'?before28(r):after28(r);
@@ -16687,7 +16687,6 @@
   'use strict';
 
   function norm29(v){return String(v==null?'':v).trim().toUpperCase().replace(/\s+/g,' ');}
-  function num29(v){var n=Number(v);return Number.isFinite(n)?n:0;}
   function round29(v){var n=Number(v);return !Number.isFinite(n)||n<=0?0:Math.floor(n+.5);}
   function flags29(r){return Array.isArray(r&&r.staticFlags)?r.staticFlags:(Array.isArray(r&&r.anomalyFlags)?r.anomalyFlags:[]);}
   function area29(){return norm29(state.reviewAreaMode||((document.getElementById('filterDistribution')||{}).value)||'NASIONAL')==='TITIP'?'TITIP':'NASIONAL';}
@@ -16955,7 +16954,7 @@
       var preview=dirtyPlus.map(function(plu){
         var cap=Number(drafts[plu].value);
         var rows=source.filter(function(r){return String(r.plu||'')===String(plu)&&!r.isWhAllocation;});
-        var affected=rows.filter(function(r){return num29(r.nFinal)>cap;}).length;
+        var affected=rows.filter(function(r){return numberOrZero(r.nFinal)>cap;}).length;
         return plu+': '+affected+' store → max '+cap;
       });
       var ok=await appConfirmV2_(
