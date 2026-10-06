@@ -16731,13 +16731,12 @@
     });
   }
 
-  /* Matrix filter is completely independent from Product Review pending-anomaly semantics. */
-  function computeMatrixRows29_(){
+  // Shared display filters; workflow and summary scope remain selector-specific.
+  function readReviewFilterInputs(){
     var search=value29('searchInput','').trim().toLowerCase();
     var branch=value29('filterBranch','');
     var jenis=value29('filterJenis','');
     var type=value29('filterType','');
-    var status=value29('filterStatus','');
     var buyer=value29('filterBuyer','');
     var category=value29('filterCategory','');
     var division=value29('filterDivision','');
@@ -16748,30 +16747,55 @@
     var op=value29('filterNPlusOp','ANY')||'ANY';
     var rawN=value29('filterNPlusValue','');
     var nFilter=rawN===''?null:Number(rawN);
+    return { search:search, branch:branch, jenis:jenis, type:type, buyer:buyer, category:category, division:division, snd:snd, plu:plu, range:range, warning:warning, op:op, nFilter:nFilter };
+  }
+
+  function matchesReviewIdentity(r,filters){
+    var b=r.base||{};
+    if(filters.search){
+      var txt=[r.branchCode,b.kdStore,b.namaStore,b.jenis,b.type,r.plu,r.desc,b.rangeSales,
+        r.buyer,r.kategori,r.subKategori,r.divisi,r.prinsipal,r.distributionType,r.ruleMatched]
+        .join(' ').toLowerCase();
+      if(txt.indexOf(filters.search)<0)return false;
+    }
+    if(filters.branch&&String(r.branchCode||'')!==filters.branch)return false;
+    if(filters.jenis&&String(b.jenis||'')!==filters.jenis)return false;
+    if(filters.type&&String(b.type||'')!==filters.type)return false;
+    if(filters.buyer&&String(r.buyer||'')!==filters.buyer)return false;
+    if(filters.category&&String(r.kategori||'')!==filters.category)return false;
+    if(filters.division&&String(r.divisi||'')!==filters.division)return false;
+    if(filters.snd&&String(r.sndAction||'')!==filters.snd)return false;
+    if(filters.plu&&String(r.plu||'')!==String(filters.plu))return false;
+    if(filters.range&&String(b.rangeSales||'')!==String(filters.range))return false;
+    return true;
+  }
+
+  function matchesReviewNPlus(r,filters){
+    if(filters.op!=='ANY'&&filters.nFilter!==null&&Number.isFinite(filters.nFilter)){
+      var current=Number(r.nFinal);
+      if(!Number.isFinite(current))return false;
+      if(filters.op==='EQ'&&current!==filters.nFilter)return false;
+      if(filters.op==='GT'&&!(current>filters.nFilter))return false;
+      if(filters.op==='GTE'&&!(current>=filters.nFilter))return false;
+      if(filters.op==='LT'&&!(current<filters.nFilter))return false;
+      if(filters.op==='LTE'&&!(current<=filters.nFilter))return false;
+    }
+    return true;
+  }
+
+  /* Matrix filter is completely independent from Product Review pending-anomaly semantics. */
+  function computeMatrixRows29_(){
+    var filters=readReviewFilterInputs();
+    var status=value29('filterStatus','');
     var anomalyOnly=checked29('anomalyOnly');
     var adjustedOnly=checked29('adjustedOnly');
     var whOnly=checked29('whOnly');
     var currentArea=area29();
 
     return (state.rows||[]).filter(function(r){
-      var b=r.base||{};
       if(rowArea29(r)!==currentArea)return false;
 
-      if(search){
-        var txt=[r.branchCode,b.kdStore,b.namaStore,b.jenis,b.type,r.plu,r.desc,b.rangeSales,
-          r.buyer,r.kategori,r.subKategori,r.divisi,r.prinsipal,r.distributionType,r.ruleMatched]
-          .join(' ').toLowerCase();
-        if(txt.indexOf(search)<0)return false;
-      }
-      if(branch&&String(r.branchCode||'')!==branch)return false;
-      if(jenis&&String(b.jenis||'')!==jenis)return false;
-      if(type&&String(b.type||'')!==type)return false;
-      if(buyer&&String(r.buyer||'')!==buyer)return false;
-      if(category&&String(r.kategori||'')!==category)return false;
-      if(division&&String(r.divisi||'')!==division)return false;
-      if(snd&&String(r.sndAction||'')!==snd)return false;
-      if(plu&&String(r.plu||'')!==String(plu))return false;
-      if(range&&String(b.rangeSales||'')!==String(range))return false;
+      if(!matchesReviewIdentity(r,filters))return false;
 
       if(status){
         var rs=norm29(r.status).replace(/_/g,' ');
@@ -16782,18 +16806,10 @@
         }
       }
 
-      if(warning&&!flags29(r).some(function(f){return f&&f.code===warning;}))return false;
+      if(filters.warning&&!flags29(r).some(function(f){return f&&f.code===filters.warning;}))return false;
       if(state.anomalyCodeFilter&&!flags29(r).some(function(f){return f&&f.code===state.anomalyCodeFilter;}))return false;
 
-      if(op!=='ANY'&&nFilter!==null&&Number.isFinite(nFilter)){
-        var current=Number(r.nFinal);
-        if(!Number.isFinite(current))return false;
-        if(op==='EQ'&&current!==nFilter)return false;
-        if(op==='GT'&&!(current>nFilter))return false;
-        if(op==='GTE'&&!(current>=nFilter))return false;
-        if(op==='LT'&&!(current<nFilter))return false;
-        if(op==='LTE'&&!(current<=nFilter))return false;
-      }
+      if(!matchesReviewNPlus(r,filters))return false;
 
       if(anomalyOnly&&!anomaly29(r))return false;
       if(adjustedOnly&&norm29(r.status)!=='ADJUSTED')return false;
@@ -16805,52 +16821,16 @@
   /* Product Review keeps its own anomaly-only source and ignores matrix Status/Anomaly toggle. */
   function productReviewSource29_(){
     var currentArea=area29();
-    var search=value29('searchInput','').trim().toLowerCase();
-    var branch=value29('filterBranch','');
-    var jenis=value29('filterJenis','');
-    var type=value29('filterType','');
-    var buyer=value29('filterBuyer','');
-    var category=value29('filterCategory','');
-    var division=value29('filterDivision','');
-    var snd=value29('filterSnd','');
-    var plu=value29('filterPlu','');
-    var range=value29('filterRangeSales','');
-    var warning=value29('filterWarningV16','');
-    var op=value29('filterNPlusOp','ANY')||'ANY';
-    var rawN=value29('filterNPlusValue','');
-    var nFilter=rawN===''?null:Number(rawN);
+    var filters=readReviewFilterInputs();
     var whOnly=checked29('whOnly');
 
     return (state.rows||[]).filter(function(r){
-      var b=r.base||{};
       if(rowArea29(r)!==currentArea||!pending29(r))return false;
-      if(search){
-        var txt=[r.branchCode,b.kdStore,b.namaStore,b.jenis,b.type,r.plu,r.desc,b.rangeSales,
-          r.buyer,r.kategori,r.subKategori,r.divisi,r.prinsipal,r.distributionType,r.ruleMatched]
-          .join(' ').toLowerCase();
-        if(txt.indexOf(search)<0)return false;
-      }
-      if(branch&&String(r.branchCode||'')!==branch)return false;
-      if(jenis&&String(b.jenis||'')!==jenis)return false;
-      if(type&&String(b.type||'')!==type)return false;
-      if(buyer&&String(r.buyer||'')!==buyer)return false;
-      if(category&&String(r.kategori||'')!==category)return false;
-      if(division&&String(r.divisi||'')!==division)return false;
-      if(snd&&String(r.sndAction||'')!==snd)return false;
-      if(plu&&String(r.plu||'')!==String(plu))return false;
-      if(range&&String(b.rangeSales||'')!==String(range))return false;
+      if(!matchesReviewIdentity(r,filters))return false;
       if(whOnly&&!r.isWhAllocation)return false;
-      if(warning&&!flags29(r).some(function(f){return f&&f.code===warning;}))return false;
+      if(filters.warning&&!flags29(r).some(function(f){return f&&f.code===filters.warning;}))return false;
       if(state.anomalyCodeFilter&&!flags29(r).some(function(f){return f&&f.code===state.anomalyCodeFilter;}))return false;
-      if(op!=='ANY'&&nFilter!==null&&Number.isFinite(nFilter)){
-        var current=Number(r.nFinal);
-        if(!Number.isFinite(current))return false;
-        if(op==='EQ'&&current!==nFilter)return false;
-        if(op==='GT'&&!(current>nFilter))return false;
-        if(op==='GTE'&&!(current>=nFilter))return false;
-        if(op==='LT'&&!(current<nFilter))return false;
-        if(op==='LTE'&&!(current<=nFilter))return false;
-      }
+      if(!matchesReviewNPlus(r,filters))return false;
       return true;
     });
   }
