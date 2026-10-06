@@ -1,3 +1,6 @@
 .clasp.json
 node_modules/
 .env
+
+.refactor-baseline/
+.refactor-after/

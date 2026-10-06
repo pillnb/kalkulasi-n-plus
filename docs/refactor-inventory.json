@@ -1,0 +1,714 @@
+{
+  "baseline": "b8871bf",
+  "publicServerEndpoints": [
+    "finalizeAllSummary",
+    "doGet",
+    "include",
+    "getBootstrapInfo",
+    "getDatabaseInfo",
+    "createProject",
+    "listProjects",
+    "deleteProjectV9",
+    "getProject",
+    "loadProjectData",
+    "saveProjectRecordsBatch",
+    "updateProjectMetadata",
+    "updateProjectSummary",
+    "writeAuditLog",
+    "saveSourceFileMetadata",
+    "getCalculationSourceStatus",
+    "recalculateProjectFromArchivedSource",
+    "getProjectTargetOgmSummaryV24",
+    "getClassification",
+    "saveClassificationBatch",
+    "saveMasterData",
+    "getMasterDataStatus",
+    "getPromoTypeOptions",
+    "setProjectPromoType",
+    "resolveProjectPromoTypeForRecalculation",
+    "getBranchMapText",
+    "getUnclassifiedDiagnostics",
+    "getCalculationProgress",
+    "clearCalculationProgress",
+    "runProjectCalculation",
+    "saveProjectSnapshot",
+    "saveProjectRecord",
+    "consolidateProject",
+    "markResumeReviewed",
+    "getFinalizationStatus",
+    "finalizeProject",
+    "exportProject",
+    "markSndNotRequired",
+    "getResumeBranchSummary",
+    "getProjectExportData",
+    "beginProjectSnapshotSaveV7",
+    "appendProjectSnapshotChunkV7",
+    "finishProjectSnapshotSaveV7",
+    "abortProjectSnapshotSaveV7",
+    "syncWorkbookViewsAfterSaveV7",
+    "uploadSndFeedback",
+    "matchSndFeedback",
+    "applySndFeedbackActions",
+    "getSndFeedbackSummary"
+  ],
+  "frontendDefinitions": {
+    "readFileAsBase64": [
+      6204
+    ],
+    "readFileAsync": [
+      6236
+    ],
+    "renderSelectedFiles": [
+      6287
+    ],
+    "formatFileSize": [
+      6334
+    ],
+    "processCalculations": [
+      6361,
+      14745
+    ],
+    "setElementDisabled": [
+      6668
+    ],
+    "setProcessing": [
+      6678
+    ],
+    "clearWorkingState": [
+      6702
+    ],
+    "parseTargetData": [
+      6772
+    ],
+    "validateTargetData": [
+      6982
+    ],
+    "extractBranchCode": [
+      7081
+    ],
+    "renderAllSummaryPanel": [
+      7216,
+      15403
+    ],
+    "callServer": [
+      7239
+    ],
+    "findSheetByName": [
+      7262
+    ],
+    "refreshMasterDataStatus": [
+      7268
+    ],
+    "calculateBranchSheetServer": [
+      7319
+    ],
+    "adaptServerResult": [
+      7341
+    ],
+    "calculateBranchSheet": [
+      7436
+    ],
+    "findDataStartRow": [
+      7440
+    ],
+    "calculateStage3": [
+      7489
+    ],
+    "evaluateAnomalies": [
+      7498
+    ],
+    "isWhAllocation": [
+      7509
+    ],
+    "buildBranchSelector": [
+      7545
+    ],
+    "buildFilters": [
+      7586,
+      15772,
+      16191
+    ],
+    "populateSelect": [
+      7645
+    ],
+    "onBranchChange": [
+      7689
+    ],
+    "applyFilters": [
+      7703,
+      16183,
+      16554,
+      18293
+    ],
+    "clearFilters": [
+      7905,
+      17852,
+      18302
+    ],
+    "changePageSize": [
+      7970
+    ],
+    "sortBy": [
+      7991
+    ],
+    "sortFilteredRows": [
+      8024
+    ],
+    "getSortValue": [
+      8078
+    ],
+    "setTableMode": [
+      8121,
+      16535,
+      16943,
+      17004,
+      17832
+    ],
+    "renderReviewTable": [
+      8171,
+      16194,
+      16547,
+      16944,
+      17041,
+      17837,
+      18281,
+      19221
+    ],
+    "renderDetailTable": [
+      8257
+    ],
+    "sortableHeader": [
+      8600
+    ],
+    "getCurrentPageRows": [
+      8666
+    ],
+    "updatePagination": [
+      8684
+    ],
+    "addPageButton": [
+      8831
+    ],
+    "calculateVisiblePages": [
+      8879
+    ],
+    "openEditModal": [
+      8964
+    ],
+    "closeEditModal": [
+      9030
+    ],
+    "saveAdjustment": [
+      9044,
+      14842
+    ],
+    "reopenCurrentRecord": [
+      9227
+    ],
+    "showEditValidation": [
+      9317
+    ],
+    "loadRules": [
+      9348
+    ],
+    "openRulesModal": [
+      9351
+    ],
+    "closeRulesModal": [
+      9364
+    ],
+    "updateRulesInputs": [
+      9375
+    ],
+    "saveRules": [
+      9385
+    ],
+    "resetRules": [
+      9391
+    ],
+    "updateOverview": [
+      9401
+    ],
+    "renderBranchBars": [
+      9625
+    ],
+    "updateWhatIf": [
+      9794
+    ],
+    "renderValidation": [
+      9864
+    ],
+    "renderHistory": [
+      9947
+    ],
+    "consolidateToAll": [
+      10123
+    ],
+    "downloadExcel": [
+      10144,
+      14926,
+      15779
+    ],
+    "buildExportWorkbook": [
+      10193
+    ],
+    "appendSheet": [
+      10517
+    ],
+    "buildAllExportData": [
+      10554
+    ],
+    "buildBranchSummaryExport": [
+      10619
+    ],
+    "buildBranchMatrixExport": [
+      10796
+    ],
+    "toDetailExportObject": [
+      10922
+    ],
+    "toggleSidebar": [
+      11037
+    ],
+    "toggleMobileSidebar": [
+      11047
+    ],
+    "switchView": [
+      11051
+    ],
+    "updateContextActions": [
+      11172
+    ],
+    "updateAllViews": [
+      11182,
+      15942,
+      19227
+    ],
+    "renderEmptyDashboard": [
+      11223
+    ],
+    "openResetModal": [
+      11300
+    ],
+    "closeResetModal": [
+      11322
+    ],
+    "resetSession": [
+      11331
+    ],
+    "confirmResetSession": [
+      11337
+    ],
+    "getRecordById": [
+      11440
+    ],
+    "createRecordId": [
+      11456
+    ],
+    "createEmptySummary": [
+      11493
+    ],
+    "findDuplicates": [
+      11535
+    ],
+    "uniqueSorted": [
+      11574
+    ],
+    "calculateMedian": [
+      11602
+    ],
+    "autoColumnWidths": [
+      11662
+    ],
+    "isPendingReviewStatus": [
+      11734
+    ],
+    "isReviewResolvedV38_": [
+      11739
+    ],
+    "isUnresolvedReviewV38_": [
+      11746
+    ],
+    "isReviewedAcceptedV38_": [
+      11756
+    ],
+    "statusBadge": [
+      11769
+    ],
+    "getAnomalyTooltip": [
+      11815
+    ],
+    "deduplicateFlags": [
+      11835
+    ],
+    "truncate": [
+      11873
+    ],
+    "formatNumber": [
+      11900
+    ],
+    "formatDateTime": [
+      11945
+    ],
+    "setText": [
+      11992
+    ],
+    "emptyState": [
+      12014
+    ],
+    "showStatus": [
+      12056
+    ],
+    "escapeHtml": [
+      12076
+    ],
+    "escapeJs": [
+      12108
+    ],
+    "loadHistoricalPromoTypeOptions_": [
+      12156
+    ],
+    "updateHistoricalPromoFixUI_": [
+      12182
+    ],
+    "saveHistoricalPromoType": [
+      12206
+    ],
+    "updateProjectBarUI": [
+      12242
+    ],
+    "projectStatusBadgeClass": [
+      12301
+    ],
+    "formatPeriodShort": [
+      12310
+    ],
+    "loadPromoTypeOptions_": [
+      12329
+    ],
+    "openNewProjectModal": [
+      12350
+    ],
+    "closeNewProjectModal": [
+      12359
+    ],
+    "showNewProjectValidation": [
+      12363
+    ],
+    "submitNewProject": [
+      12367
+    ],
+    "refreshProjectsList": [
+      12428
+    ],
+    "renderProjectsList": [
+      12467
+    ],
+    "deleteHistoricalProject": [
+      12565
+    ],
+    "resumeProject": [
+      12630,
+      14879
+    ],
+    "normalizeForAppsScript": [
+      12785
+    ],
+    "mapRowToServerRecord": [
+      12817,
+      14586,
+      15174,
+      16969
+    ],
+    "hydrateAuditHistory": [
+      12865
+    ],
+    "mapServerRecordToClientRow": [
+      12963,
+      14537,
+      15147,
+      16968
+    ],
+    "markProjectDirty": [
+      13020
+    ],
+    "setSaveStatus": [
+      13033
+    ],
+    "saveProjectManually": [
+      13058
+    ],
+    "archiveSourceFilesIfAvailable": [
+      13259
+    ],
+    "persistRecordChange": [
+      13327
+    ],
+    "persistBatchFinalize": [
+      13331
+    ],
+    "persistInitialCalculation": [
+      13335
+    ],
+    "persistExport": [
+      13341
+    ],
+    "filterAndGoToStatus": [
+      13353
+    ],
+    "filterAndGoToAnomaly": [
+      13361
+    ],
+    "filterAndGoToBranch": [
+      13370
+    ],
+    "openPriorityRecord": [
+      13378
+    ],
+    "warningLabelForUser": [
+      13407
+    ],
+    "warningDetailForUser": [
+      13412
+    ],
+    "ruleExplanationForUser": [
+      13456
+    ],
+    "renderControlTower": [
+      13464
+    ],
+    "renderWorkflowVisualization": [
+      13473
+    ],
+    "computeAnomalyBreakdown": [
+      13529
+    ],
+    "renderAnomalyBreakdown": [
+      13550
+    ],
+    "computeReviewPriorityScore": [
+      13596
+    ],
+    "renderPriorityQueue": [
+      13609
+    ],
+    "renderImpactPanel": [
+      13674
+    ],
+    "renderDataQualitySnapshot": [
+      13723
+    ],
+    "requireActiveProject_": [
+      13761
+    ],
+    "renderConsolidationFlow_": [
+      13769
+    ],
+    "runConsolidation": [
+      13841
+    ],
+    "addClassificationRow": [
+      13899
+    ],
+    "saveClassificationRows": [
+      13903
+    ],
+    "loadClassificationTable": [
+      13907
+    ],
+    "setConsolidationMode": [
+      13930
+    ],
+    "consolidationRowsByMode_": [
+      13938
+    ],
+    "renderConsolidationSplitTable": [
+      13947,
+      15666
+    ],
+    "renderConsolidationView": [
+      14016
+    ],
+    "readSndFeedbackFile_": [
+      14076
+    ],
+    "updateSndFileName": [
+      14094,
+      16948
+    ],
+    "uploadSndFeedbackFile": [
+      14103,
+      16949,
+      18623
+    ],
+    "runSndMatch": [
+      14157,
+      16950,
+      18679
+    ],
+    "runSndProcess": [
+      14180,
+      16951,
+      18738
+    ],
+    "markSndNotNeeded": [
+      14201,
+      14900
+    ],
+    "renderSndFeedbackView": [
+      14221,
+      15110,
+      16952,
+      18963
+    ],
+    "renderResumeBranchView": [
+      14275,
+      15774
+    ],
+    "confirmResumeBranch": [
+      14304,
+      14907
+    ],
+    "renderFinalizationView": [
+      14328,
+      14993
+    ],
+    "finalizeProjectNow": [
+      14372,
+      14914
+    ],
+    "appConfirmResolveV2_": [
+      14453
+    ],
+    "appConfirmV2_": [
+      14460
+    ],
+    "countUnsavedChangesV2_": [
+      14479
+    ],
+    "updateSaveButtonUI": [
+      14487
+    ],
+    "markCurrentFinal": [
+      14859
+    ],
+    "finalizeReviewed": [
+      14873
+    ],
+    "openFinalizationActionV12_": [
+      14945
+    ],
+    "renderProjectProgressFlowV12_": [
+      15038
+    ],
+    "parseTargetPreviewV4_": [
+      15196
+    ],
+    "renderTargetPreviewV4_": [
+      15223
+    ],
+    "setCalculationBranchModeV4_": [
+      15256
+    ],
+    "renderCalculationView": [
+      15258
+    ],
+    "renderCalculationBranchDetailV4_": [
+      15270,
+      16817
+    ],
+    "setConsolidationAllBranchV27_": [
+      15375
+    ],
+    "sortConsolidationAllV27_": [
+      15380
+    ],
+    "setReviewAreaModeV4_": [
+      15686,
+      16561,
+      16945,
+      17047,
+      17841
+    ],
+    "syncReviewMatrixModeUi_": [
+      15688
+    ],
+    "setReviewMatrixDisplayMode_": [
+      15696
+    ],
+    "renderMatrixTable": [
+      15761
+    ],
+    "renderMatrixVisibleRows": [
+      15769
+    ],
+    "downloadStageExcelV13_": [
+      15895,
+      16965
+    ],
+    "onBulkActionChangeV15_": [
+      16102
+    ],
+    "quickBulkValueV15_": [
+      16106
+    ],
+    "toggleBulkRowSelectionV15_": [
+      16109
+    ],
+    "selectCurrentPageV15_": [
+      16112
+    ],
+    "clearBulkSelectionV15_": [
+      16116
+    ],
+    "updateBulkToolbarV15_": [
+      16117
+    ],
+    "previewBulkActionV15_": [
+      16122
+    ],
+    "closeBulkPreviewV15_": [
+      16160
+    ],
+    "applyBulkPreviewV15_": [
+      16162
+    ],
+    "sortProductReviewRowsV22_": [
+      16428,
+      18341
+    ],
+    "updateProductPreviewV16_": [
+      16487
+    ],
+    "applyProductCapV16_": [
+      16496
+    ],
+    "confirmProductNoAdjustmentV16_": [
+      16524
+    ],
+    "sortCalculationBranchV17_": [
+      16814
+    ],
+    "sortReviewMatrixV17_": [
+      16938
+    ],
+    "sortReviewStoreKeysV17_": [
+      16939
+    ],
+    "sortReviewMatrixV28_": [
+      17626
+    ],
+    "setReviewMatrixModeV28_": [
+      17812
+    ],
+    "saveAllProductAdjustmentsV29_": [
+      18144
+    ],
+    "confirmAllProductReviewedV29_": [
+      18235
+    ],
+    "confirmAllRemainingProjectV38_": [
+      19116
+    ]
+  }
+}

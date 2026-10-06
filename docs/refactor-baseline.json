@@ -1,0 +1,48 @@
+{
+  "commit": "b8871bf",
+  "lines": {
+    "Code.js": 7573,
+    "Index.html": 19245
+  },
+  "duplication": {
+    "detectionDate": "2026-10-06T03:42:58.889Z",
+    "formats": {
+      "javascript": {
+        "clones": 15,
+        "duplicatedLines": 140,
+        "duplicatedTokens": 1132,
+        "lines": 7542,
+        "newClones": 0,
+        "newDuplicatedLines": 0,
+        "percentage": 1.856271546009016,
+        "percentageTokens": 1.7193456765746746,
+        "sources": 1,
+        "tokens": 65839
+      },
+      "markup": {
+        "clones": 39,
+        "duplicatedLines": 453,
+        "duplicatedTokens": 3943,
+        "lines": 19244,
+        "newClones": 0,
+        "newDuplicatedLines": 0,
+        "percentage": 2.3539804614425277,
+        "percentageTokens": 2.5412968799345177,
+        "sources": 1,
+        "tokens": 155157
+      }
+    },
+    "total": {
+      "clones": 54,
+      "duplicatedLines": 593,
+      "duplicatedTokens": 5075,
+      "lines": 26786,
+      "newClones": 0,
+      "newDuplicatedLines": 0,
+      "percentage": 2.213843052340775,
+      "percentageTokens": 2.2964216546905827,
+      "sources": 2,
+      "tokens": 220996
+    }
+  }
+}
