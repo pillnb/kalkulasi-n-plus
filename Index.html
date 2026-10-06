@@ -10261,45 +10261,7 @@
     if (downloadReview) downloadReview.disabled = !canWork;
   }
 
-  function updateAllViews() {
 
-    updateOverview();
-
-    renderCalculationView();
-
-    renderValidation();
-
-    renderHistory();
-
-    if (
-      state.rows.length
-    ) {
-
-      state.filteredRows =
-        state.rows.slice();
-
-      applyFilters();
-
-    } else {
-
-      renderEmptyDashboard();
-
-    }
-
-    if (
-      state.lastUpdated
-    ) {
-
-      document.getElementById(
-        "lastUpdatedText"
-      ).textContent =
-        formatDateTime(
-          state.lastUpdated
-        );
-
-    }
-
-  }
 
 
   function renderEmptyDashboard() {
@@ -14283,8 +14245,8 @@
   };
 
   // Keep area buttons synchronized after every full update.
-  var oldUpdateAllV4_=window.updateAllViews;
-  if(typeof oldUpdateAllV4_==='function')window.updateAllViews=function(){oldUpdateAllV4_();setTimeout(function(){var sel=document.getElementById('filterDistribution');if(sel&&state.reviewAreaMode){sel.value=state.reviewAreaMode;applyFilters();}},0);};
+
+
 })();
 </script>
 
@@ -17553,9 +17515,46 @@
     setTimeout(updateDecisionUi38,0);
   };
 
-  var baseUpdateViews38=window.updateAllViews;
+
   window.updateAllViews=function(){
-    if(typeof baseUpdateViews38==='function')baseUpdateViews38();
+
+    updateOverview();
+
+    renderCalculationView();
+
+    renderValidation();
+
+    renderHistory();
+
+    if (
+      state.rows.length
+    ) {
+
+      state.filteredRows =
+        state.rows.slice();
+
+      applyFilters();
+
+    } else {
+
+      renderEmptyDashboard();
+
+    }
+
+    if (
+      state.lastUpdated
+    ) {
+
+      document.getElementById(
+        "lastUpdatedText"
+      ).textContent =
+        formatDateTime(
+          state.lastUpdated
+        );
+
+    }
+
+      setTimeout(function(){var sel=document.getElementById('filterDistribution');if(sel&&state.reviewAreaMode){sel.value=state.reviewAreaMode;applyFilters();}},0);
     setTimeout(updateDecisionUi38,0);
   };
 
