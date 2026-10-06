@@ -12118,50 +12118,7 @@
     return value;
   }
 
-  function mapRowToServerRecord(row) {
-    return {
-      recordId: row.id, branch: row.branchCode, kdStore: row.base.kdStore, namaStore: row.base.namaStore,
-      plu: row.plu, product: row.desc, rangeSales: row.base.rangeSales, jenis: row.base.jenis, type: row.base.type,
-      spd: row.base.spd, hk: row.base.hk, tanggalBuka: row.base.tanggalBuka,
-      asq: row.asq, contAsqPct: row.contAsqPct, targetQtyCabang: row.targetQtyCabang, targetQtyToko: row.targetQtyToko,
-      nPlusContrib: row.nPlusContrib, matrixNPlus: row.matrixNPlus, deviasiPct: row.deviasiPct, gap: row.gap, c2: row.c2,
-      nPlusCalculated: row.nCalculated, nPlusFinal: row.nFinal,
-      nPlusAdjusted: row.nAdjusted === undefined ? row.nAfterReview : row.nAdjusted,
-      originalNPlusFinal: row.originalNFinal === undefined ? row.nCalculated : row.originalNFinal,
-      preSndNPlusFinal: row.preSndNFinal === undefined ? row.nAfterReview : row.preSndNFinal,
-      nPlusAfterReview: row.nAfterReview === undefined ? row.nFinal : row.nAfterReview,
-      nPlusAfterSND: row.nAfterSND === null || row.nAfterSND === undefined ? "" : row.nAfterSND,
-      distributionType: row.distributionType || "",
-      reviewStatus: row.reviewStatus || (row.status === "NORMAL" ? "NOT_REVIEWED" : "PENDING"),
-      sndAction: row.sndAction || "", sndMatchStatus: row.sndMatchStatus || "",
-      ruleBoundsJson: row.ruleBounds ? JSON.stringify(row.ruleBounds) : "",
-      staticFlagsJson: JSON.stringify(row.staticFlags || row.anomalyFlags || []),
-      ruleMatched: row.ruleMatched || row.anomaly || "", ruleExplanation: row.ruleExplanation || "",
-      targetOgm: row.targetOgm === undefined ? "" : row.targetOgm,
-      calculationWindowNasStart: row.calculationWindowNasStart || "", calculationWindowNasEnd: row.calculationWindowNasEnd || "",
-      calculationWindowTitipStart: row.calculationWindowTitipStart || "", calculationWindowTitipEnd: row.calculationWindowTitipEnd || "",
-      calculationWindowPromo: row.calculationWindowPromo || "",
-      sourceRangeSales: row.sourceRangeSales === undefined ? row.base.rangeSales : row.sourceRangeSales,
-      sourceJenis: row.sourceJenis === undefined ? row.base.jenis : row.sourceJenis,
-      sourceType: row.sourceType === undefined ? row.base.type : row.sourceType,
-      sourceSpd: row.sourceSpd === undefined ? row.base.spd : row.sourceSpd,
-      sourceHk: row.sourceHk === undefined ? row.base.hk : row.sourceHk,
-      sourceTanggalBuka: row.sourceTanggalBuka === undefined ? row.base.tanggalBuka : row.sourceTanggalBuka,
-      sourceAsq: row.sourceAsq === undefined ? row.asq : row.sourceAsq,
-      sourceContAsqPct: row.sourceContAsqPct === undefined ? row.contAsqPct : row.sourceContAsqPct,
-      sourceTargetQty: row.sourceTargetQty === undefined ? row.targetQtyToko : row.sourceTargetQty,
-      classificationSource: row.classificationSource || "REKAP TOKO",
-      buyer: row.buyer || "", kategori: row.kategori || "", subKategori: row.subKategori || "",
-      divisi: row.divisi || "", prinsipal: row.prinsipal || "", tag: row.tag || "",
-      targetBranch: row.targetBranch || "", masterRangeSales: row.masterRangeSales || "", masterAreaToko: row.masterAreaToko || "",
-      calculationWindowStart: row.calculationWindowStart || "", calculationWindowEnd: row.calculationWindowEnd || "",
-      periodRuleKey: row.periodRuleKey || "", productMasterFound: row.productMasterFound || "",
-      adjustment: row.adjustment, status: row.status,
-      anomaly: (row.anomalyFlags || []).map(function (f) { return f.label || f.code || ""; }).filter(Boolean).join(" | "),
-      isWhAllocation: row.isWhAllocation ? "YES" : "NO", adjustmentReason: row.adjustmentReason || "",
-      formulaVersion: FORMULA_VERSION, ruleVersion: RULE_VERSION
-    };
-  }
+
 
   // Reconstruct status transitions for historical audit rows created by older
   // versions of the app that did not store PreviousStatus/NewStatus explicitly.
@@ -12264,58 +12221,7 @@
 
   }
 
-  function mapServerRecordToClientRow(rec) {
-    const row = {
-      id: rec.recordId, branchCode: rec.branch, storeIndex: 0,
-      base: {
-        rangeSales: rec.rangeSales || "", jenis: rec.jenis || "", type: rec.type || "",
-        spd: Number(rec.spd) || 0, hk: rec.hk || 0, tanggalBuka: rec.tanggalBuka || "",
-        branchCode: rec.branch, kdStore: rec.kdStore || "", namaStore: rec.namaStore || ""
-      },
-      plu: rec.plu, desc: rec.product || "",
-      targetQtyCabang: rec.targetQtyCabang === "" ? null : Number(rec.targetQtyCabang),
-      targetQtyToko: rec.targetQtyToko === "" ? null : Number(rec.targetQtyToko),
-      asq: rec.asq === "-" ? "-" : (rec.asq === "" ? "" : Number(rec.asq)),
-      contAsqPct: rec.contAsqPct === "" ? "" : Number(rec.contAsqPct),
-      nPlusContrib: rec.nPlusContrib === "" || rec.nPlusContrib === null ? null : Number(rec.nPlusContrib),
-      matrixNPlus: rec.matrixNPlus === "" || rec.matrixNPlus === null ? null : Number(rec.matrixNPlus),
-      deviasiPct: rec.deviasiPct === "" ? null : Number(rec.deviasiPct), gap: rec.gap === "" ? null : Number(rec.gap),
-      c2: rec.c2 === "" ? null : Number(rec.c2),
-      nCalculated: Number(rec.nPlusCalculated) || 0, nFinal: Number(rec.nPlusFinal) || 0,
-      originalNFinal: rec.originalNPlusFinal === "" || rec.originalNPlusFinal === undefined ? Number(rec.nPlusCalculated) || 0 : Number(rec.originalNPlusFinal) || 0,
-      nAdjusted: rec.nPlusAdjusted === "" || rec.nPlusAdjusted === undefined ? Number(rec.nPlusAfterReview || rec.nPlusCalculated) || 0 : Number(rec.nPlusAdjusted) || 0,
-      nAfterReview: rec.nPlusAfterReview === "" || rec.nPlusAfterReview === undefined ? Number(rec.nPlusCalculated) || 0 : Number(rec.nPlusAfterReview) || 0,
-      nAfterSND: rec.nPlusAfterSND === "" || rec.nPlusAfterSND === undefined ? null : Number(rec.nPlusAfterSND) || 0,
-      preSndNFinal: rec.preSndNPlusFinal === "" || rec.preSndNPlusFinal === undefined ? null : Number(rec.preSndNPlusFinal) || 0,
-      distributionType: rec.distributionType || "", sndAction: rec.sndAction || "", sndMatchStatus: rec.sndMatchStatus || "",
-      adjustment: Number(rec.adjustment) || 0, adjustmentReason: rec.adjustmentReason || "",
-      isWhAllocation: rec.isWhAllocation === "YES", status: rec.status || "NORMAL", reviewStatus: rec.reviewStatus || "",
-      ruleMatched: rec.ruleMatched || rec.anomaly || "", ruleExplanation: rec.ruleExplanation || "",
-      targetOgm: rec.targetOgm === "" || rec.targetOgm === undefined ? null : Number(rec.targetOgm),
-      buyer: rec.buyer || "", kategori: rec.kategori || "", subKategori: rec.subKategori || "", divisi: rec.divisi || "",
-      prinsipal: rec.prinsipal || "", tag: rec.tag || "", targetBranch: rec.targetBranch || "",
-      masterRangeSales: rec.masterRangeSales || "", masterAreaToko: rec.masterAreaToko || "", productMasterFound: rec.productMasterFound || "", rangeSalesRank: rec.rangeSalesRank === "" || rec.rangeSalesRank === undefined ? "" : Number(rec.rangeSalesRank), rangeSalesMethod: rec.rangeSalesMethod || "",
-      calculationWindowNasStart: rec.calculationWindowNasStart || "", calculationWindowNasEnd: rec.calculationWindowNasEnd || "",
-      calculationWindowTitipStart: rec.calculationWindowTitipStart || "", calculationWindowTitipEnd: rec.calculationWindowTitipEnd || "",
-      calculationWindowPromo: rec.calculationWindowPromo || "", calculationWindowStart: rec.calculationWindowStart || "",
-      calculationWindowEnd: rec.calculationWindowEnd || "", periodRuleKey: rec.periodRuleKey || "",
-      sourceRangeSales: rec.sourceRangeSales, sourceJenis: rec.sourceJenis, sourceType: rec.sourceType, sourceSpd: rec.sourceSpd,
-      sourceHk: rec.sourceHk, sourceTanggalBuka: rec.sourceTanggalBuka, sourceAsq: rec.sourceAsq,
-      sourceContAsqPct: rec.sourceContAsqPct, sourceTargetQty: rec.sourceTargetQty, classificationSource: rec.classificationSource || "",
-      ruleBounds: {}, staticFlags: [], anomalyFlags: []
-    };
 
-    try { if (rec.ruleBoundsJson) row.ruleBounds = JSON.parse(rec.ruleBoundsJson) || {}; } catch (e) { console.warn("Rule bounds rusak untuk " + rec.recordId, e); }
-    try { if (rec.staticFlagsJson) row.staticFlags = JSON.parse(rec.staticFlagsJson) || []; } catch (e) { console.warn("Rule flags rusak untuk " + rec.recordId, e); }
-    row.anomalyFlags = deduplicateFlags((row.staticFlags || []).map(function (f) {
-      return typeof f === "string" ? { code: "RULE", label: f } : { code: f.code || "RULE", label: f.label || f.code || "Rule flag" };
-    }));
-    if (!row.anomalyFlags.length && rec.anomaly) {
-      String(rec.anomaly).split(/\s*\|\s*/).filter(Boolean).forEach(function (label) { row.anomalyFlags.push({ code: "RULE", label: label }); });
-      row.anomalyFlags = deduplicateFlags(row.anomalyFlags);
-    }
-    return row;
-  }
 
   // =========================================================
   // MANUAL PERSISTENCE — NO AUTO SAVE
@@ -13533,89 +13439,9 @@
 
   // Client receives the server's anomaly/rule result as-is. It never rebuilds
   // business thresholds locally.
-  window.mapServerRecordToClientRow = function (rec) {
-    var flags = [];
-    try { flags = rec.staticFlagsJson ? JSON.parse(rec.staticFlagsJson) : []; } catch (e) { flags = []; }
-    var row = {
-      id: rec.recordId, branchCode: rec.branch, storeIndex: 0,
-      base: {
-        rangeSales: rec.rangeSales || '', jenis: rec.jenis || '', type: rec.type || '',
-        spd: Number(rec.spd) || 0, hk: rec.hk || 0, tanggalBuka: rec.tanggalBuka || '',
-        branchCode: rec.branch, kdStore: rec.kdStore || '', namaStore: rec.namaStore || ''
-      },
-      plu: rec.plu || '', desc: rec.product || '',
-      targetQtyCabang: rec.targetQtyCabang === '' ? null : Number(rec.targetQtyCabang) || 0,
-      targetQtyToko: rec.targetQtyToko === '' ? 0 : Number(rec.targetQtyToko) || 0,
-      sourceTargetQty: rec.sourceTargetQty,
-      sourceAsq: rec.sourceAsq, sourceContAsqPct: rec.sourceContAsqPct, sourceSpd: rec.sourceSpd,
-      asq: Number(rec.asq) || 0, contAsqPct: Number(rec.contAsqPct) || 0,
-      targetOgm: rec.targetOgm === '' ? null : Number(rec.targetOgm),
-      nPlusContrib: rec.nPlusContrib === '' ? null : Number(rec.nPlusContrib) || 0,
-      matrixNPlus: rec.matrixNPlus === '' ? null : Number(rec.matrixNPlus) || 0,
-      deviasiPct: rec.deviasiPct === '' ? null : Number(rec.deviasiPct) || 0,
-      gap: rec.gap === '' ? null : Number(rec.gap) || 0,
-      c2: rec.c2 === '' ? null : Number(rec.c2) || 0,
-      nCalculated: Number(rec.nPlusCalculated) || 0,
-      originalNFinal: Number(rec.originalNPlusFinal) || Number(rec.nPlusCalculated) || 0,
-      nFinal: Number(rec.nPlusFinal) || 0,
-      nAdjusted: rec.nPlusAdjusted === '' || rec.nPlusAdjusted === undefined ? Number(rec.nPlusAfterReview || rec.nPlusCalculated) || 0 : Number(rec.nPlusAdjusted) || 0,
-      nAfterReview: rec.nPlusAfterReview === '' || rec.nPlusAfterReview === undefined ? Number(rec.nPlusCalculated) || 0 : Number(rec.nPlusAfterReview) || 0,
-      nAfterSND: rec.nPlusAfterSND === '' || rec.nPlusAfterSND === undefined ? null : Number(rec.nPlusAfterSND) || 0,
-      distributionType: rec.distributionType || '',
-      sndAction: rec.sndAction || '', sndMatchStatus: rec.sndMatchStatus || '',
-      adjustment: Number(rec.adjustment) || 0, adjustmentReason: rec.adjustmentReason || '',
-      isWhAllocation: rec.isWhAllocation === 'YES',
-      status: rec.status || 'NORMAL',
-      reviewStatus: rec.reviewStatus || '',
-      ruleMatched: rec.ruleMatched || rec.anomaly || '',
-      ruleExplanation: rec.ruleExplanation || '',
-      ruleBounds: {}, staticFlags: flags,
-      anomalyFlags: flags,
-      calcWindowNasStart: rec.calculationWindowNasStart || '', calcWindowNasEnd: rec.calculationWindowNasEnd || '',
-      calcWindowTitipStart: rec.calculationWindowTitipStart || '', calcWindowTitipEnd: rec.calculationWindowTitipEnd || '',
-      calculationWindowPromo: rec.calculationWindowPromo || '',
-      formulaVersion: rec.formulaVersion || FORMULA_VERSION, ruleVersion: rec.ruleVersion || RULE_VERSION
-    };
-    try { row.ruleBounds = rec.ruleBoundsJson ? JSON.parse(rec.ruleBoundsJson) : {}; } catch (e2) { row.ruleBounds = {}; }
-    // Persisted anomaly is the authoritative status. Do not call evaluateAnomalies().
-    if (!row.anomalyFlags.length && rec.anomaly) row.anomalyFlags = [{ code:'SERVER_RULE', label:String(rec.anomaly) }];
-    return row;
-  };
 
-  window.mapRowToServerRecord = function (row) {
-    return {
-      recordId: row.id, branch: row.branchCode, kdStore: row.base.kdStore, namaStore: row.base.namaStore,
-      plu: row.plu, product: row.desc, rangeSales: row.base.rangeSales, jenis: row.base.jenis, type: row.base.type,
-      spd: row.base.spd, hk: row.base.hk, tanggalBuka: row.base.tanggalBuka,
-      asq: row.asq, contAsqPct: row.contAsqPct, targetQtyCabang: row.targetQtyCabang, targetQtyToko: row.targetQtyToko,
-      nPlusContrib: row.nPlusContrib, matrixNPlus: row.matrixNPlus, deviasiPct: row.deviasiPct, gap: row.gap, c2: row.c2,
-      targetOgm: row.targetOgm, nPlusCalculated: row.nCalculated, nPlusFinal: row.nFinal,
-      originalNPlusFinal: row.originalNFinal || row.nCalculated,
-      nPlusAdjusted: row.nAdjusted === undefined ? row.nFinal : row.nAdjusted,
-      nPlusAfterReview: row.nAfterReview === undefined ? row.nFinal : row.nAfterReview,
-      nPlusAfterSND: row.nAfterSND === null || row.nAfterSND === undefined ? '' : row.nAfterSND,
-      preSndNPlusFinal: row.nAfterReview === undefined ? row.nFinal : row.nAfterReview,
-      adjustment: row.adjustment, status: row.status, reviewStatus: row.reviewStatus || (row.status === 'ADJUSTED' ? 'RESOLVED' : ''),
-      anomaly: row.anomalyFlags.map(function(f){return f.label;}).join(' | '),
-      isWhAllocation: row.isWhAllocation ? 'YES' : 'NO', adjustmentReason: row.adjustmentReason || '',
-      distributionType: row.distributionType || '', sndAction: row.sndAction || '', sndMatchStatus: row.sndMatchStatus || '',
-      ruleBoundsJson: JSON.stringify(row.ruleBounds || {}), staticFlagsJson: JSON.stringify(row.staticFlags || row.anomalyFlags || []),
-      ruleMatched: row.ruleMatched || row.anomaly || '', ruleExplanation: row.ruleExplanation || '',
-      calculationWindowNasStart: row.calcWindowNasStart || '', calculationWindowNasEnd: row.calcWindowNasEnd || '',
-      calculationWindowTitipStart: row.calcWindowTitipStart || '', calculationWindowTitipEnd: row.calcWindowTitipEnd || '',
-      calculationWindowPromo: row.calculationWindowPromo || '',
-      sourceRangeSales: row.sourceRangeSales === undefined ? row.base.rangeSales : row.sourceRangeSales,
-      sourceJenis: row.sourceJenis === undefined ? row.base.jenis : row.sourceJenis,
-      sourceType: row.sourceType === undefined ? row.base.type : row.sourceType,
-      sourceSpd: row.sourceSpd === undefined ? row.base.spd : row.sourceSpd,
-      sourceHk: row.sourceHk === undefined ? row.base.hk : row.sourceHk,
-      sourceTanggalBuka: row.sourceTanggalBuka === undefined ? row.base.tanggalBuka : row.sourceTanggalBuka,
-      sourceAsq: row.sourceAsq === undefined ? row.asq : row.sourceAsq,
-      sourceContAsqPct: row.sourceContAsqPct === undefined ? row.contAsqPct : row.sourceContAsqPct,
-      sourceTargetQty: row.sourceTargetQty === undefined ? row.targetQtyToko : row.sourceTargetQty,
-      classificationSource: row.classificationSource || 'REKAP TOKO'
-    };
-  };
+
+
 
   // =========================================================
   // CALCULATION PROGRESS UI
@@ -14128,41 +13954,9 @@
   // Preserve every enrichment / period field when moving records between
   // backend and browser. Earlier versions dropped these fields during manual Save,
   // which made historical projects lose Category/Buyer/Period information.
-  window.mapServerRecordToClientRow = function(rec){
-    var flags=[];try{flags=rec.staticFlagsJson?JSON.parse(rec.staticFlagsJson):[];}catch(e){flags=[];}
-    var row={
-      id:rec.recordId,branchCode:rec.branch,storeIndex:0,
-      base:{rangeSales:rec.rangeSales||'',jenis:rec.jenis||'',type:rec.type||'',spd:Number(rec.spd)||0,hk:rec.hk||0,tanggalBuka:rec.tanggalBuka||'',branchCode:rec.branch,kdStore:rec.kdStore||'',namaStore:rec.namaStore||''},
-      plu:rec.plu||'',desc:rec.product||'',targetQtyCabang:rec.targetQtyCabang===''?null:(Number(rec.targetQtyCabang)||0),targetQtyToko:rec.targetQtyToko===''?0:(Number(rec.targetQtyToko)||0),
-      asq:rec.asq==='-'?'-':(rec.asq===''?'':Number(rec.asq)),contAsqPct:rec.contAsqPct===''?'':Number(rec.contAsqPct),
-      nPlusContrib:rec.nPlusContrib===''||rec.nPlusContrib===null?null:Number(rec.nPlusContrib),matrixNPlus:rec.matrixNPlus===''||rec.matrixNPlus===null?null:Number(rec.matrixNPlus),
-      deviasiPct:rec.deviasiPct===''?null:Number(rec.deviasiPct),gap:rec.gap===''?null:Number(rec.gap),c2:rec.c2===''?null:Number(rec.c2),
-      targetOgm:rec.targetOgm===''||rec.targetOgm===undefined?null:Number(rec.targetOgm),nCalculated:Number(rec.nPlusCalculated)||0,nFinal:Number(rec.nPlusFinal)||0,
-      originalNFinal:rec.originalNPlusFinal===''||rec.originalNPlusFinal===undefined?(Number(rec.nPlusCalculated)||0):(Number(rec.originalNPlusFinal)||0),
-      nAdjusted:rec.nPlusAdjusted===''||rec.nPlusAdjusted===undefined?(Number(rec.nPlusAfterReview||rec.nPlusCalculated)||0):(Number(rec.nPlusAdjusted)||0),
-      nAfterReview:rec.nPlusAfterReview===''||rec.nPlusAfterReview===undefined?(Number(rec.nPlusCalculated)||0):(Number(rec.nPlusAfterReview)||0),
-      nAfterSND:rec.nPlusAfterSND===''||rec.nPlusAfterSND===undefined?null:(Number(rec.nPlusAfterSND)||0),preSndNFinal:rec.preSndNPlusFinal===''||rec.preSndNPlusFinal===undefined?null:(Number(rec.preSndNPlusFinal)||0),
-      distributionType:rec.distributionType||'',sndAction:rec.sndAction||'',sndMatchStatus:rec.sndMatchStatus||'',adjustment:Number(rec.adjustment)||0,adjustmentReason:rec.adjustmentReason||'',isWhAllocation:rec.isWhAllocation==='YES',status:rec.status||'NORMAL',reviewStatus:rec.reviewStatus||'',
-      ruleMatched:rec.ruleMatched||rec.anomaly||'',ruleExplanation:rec.ruleExplanation||'',ruleBounds:{},staticFlags:flags,anomalyFlags:flags,
-      buyer:rec.buyer||'',kategori:rec.kategori||'',subKategori:rec.subKategori||'',divisi:rec.divisi||'',prinsipal:rec.prinsipal||'',tag:rec.tag||'',targetBranch:rec.targetBranch||'',masterRangeSales:rec.masterRangeSales||'',masterAreaToko:rec.masterAreaToko||'',productMasterFound:rec.productMasterFound||'',rangeSalesRank:rec.rangeSalesRank===''||rec.rangeSalesRank===undefined?'':Number(rec.rangeSalesRank),rangeSalesMethod:rec.rangeSalesMethod||'',
-      calculationWindowNasStart:rec.calculationWindowNasStart||'',calculationWindowNasEnd:rec.calculationWindowNasEnd||'',calculationWindowTitipStart:rec.calculationWindowTitipStart||'',calculationWindowTitipEnd:rec.calculationWindowTitipEnd||'',calculationWindowPromo:rec.calculationWindowPromo||'',calculationWindowStart:rec.calculationWindowStart||'',calculationWindowEnd:rec.calculationWindowEnd||'',periodRuleKey:rec.periodRuleKey||'',
-      sourceRangeSales:rec.sourceRangeSales,sourceJenis:rec.sourceJenis,sourceType:rec.sourceType,sourceSpd:rec.sourceSpd,sourceHk:rec.sourceHk,sourceTanggalBuka:rec.sourceTanggalBuka,sourceAsq:rec.sourceAsq,sourceContAsqPct:rec.sourceContAsqPct,sourceTargetQty:rec.sourceTargetQty,classificationSource:rec.classificationSource||'',
-      formulaVersion:rec.formulaVersion||FORMULA_VERSION,ruleVersion:rec.ruleVersion||RULE_VERSION,calcStats:rec.branchStats||null
-    };
-    try{row.ruleBounds=rec.ruleBoundsJson?JSON.parse(rec.ruleBoundsJson):{};}catch(e2){row.ruleBounds={};}
-    row.anomalyFlags=deduplicateFlags((row.anomalyFlags||[]).map(function(f){return typeof f==='string'?{code:'RULE',label:f}:{code:f.code||'RULE',label:f.label||f.code||'Rule flag'};}));
-    if(!row.anomalyFlags.length&&rec.anomaly)row.anomalyFlags=deduplicateFlags(String(rec.anomaly).split(/\s*\|\s*/).filter(Boolean).map(function(label){return{code:'SERVER_RULE',label:label};}));
-    return row;
-  };
 
-  window.mapRowToServerRecord = function(row){
-    return {recordId:row.id,branch:row.branchCode,kdStore:row.base.kdStore,namaStore:row.base.namaStore,plu:row.plu,product:row.desc,rangeSales:row.base.rangeSales,jenis:row.base.jenis,type:row.base.type,spd:row.base.spd,hk:row.base.hk,tanggalBuka:row.base.tanggalBuka,
-      asq:row.asq,contAsqPct:row.contAsqPct,targetQtyCabang:row.targetQtyCabang,targetQtyToko:row.targetQtyToko,nPlusContrib:row.nPlusContrib,matrixNPlus:row.matrixNPlus,deviasiPct:row.deviasiPct,gap:row.gap,c2:row.c2,targetOgm:row.targetOgm,nPlusCalculated:row.nCalculated,nPlusFinal:row.nFinal,originalNPlusFinal:row.originalNFinal||row.nCalculated,nPlusAdjusted:row.nAdjusted===undefined?row.nFinal:row.nAdjusted,nPlusAfterReview:row.nAfterReview===undefined?row.nFinal:row.nAfterReview,nPlusAfterSND:row.nAfterSND==null?'':row.nAfterSND,preSndNPlusFinal:row.preSndNFinal==null?(row.nAfterReview===undefined?row.nFinal:row.nAfterReview):row.preSndNFinal,
-      adjustment:row.adjustment,status:row.status,reviewStatus:row.reviewStatus||(row.status==='ADJUSTED'?'RESOLVED':''),anomaly:(row.anomalyFlags||[]).map(function(f){return f.label;}).join(' | '),isWhAllocation:row.isWhAllocation?'YES':'NO',adjustmentReason:row.adjustmentReason||'',distributionType:row.distributionType||'',sndAction:row.sndAction||'',sndMatchStatus:row.sndMatchStatus||'',ruleBoundsJson:JSON.stringify(row.ruleBounds||{}),staticFlagsJson:JSON.stringify(row.staticFlags||row.anomalyFlags||[]),ruleMatched:row.ruleMatched||'',ruleExplanation:row.ruleExplanation||'',
-      calculationWindowNasStart:row.calculationWindowNasStart||row.calcWindowNasStart||'',calculationWindowNasEnd:row.calculationWindowNasEnd||row.calcWindowNasEnd||'',calculationWindowTitipStart:row.calculationWindowTitipStart||row.calcWindowTitipStart||'',calculationWindowTitipEnd:row.calculationWindowTitipEnd||row.calcWindowTitipEnd||'',calculationWindowPromo:row.calculationWindowPromo||'',
-      sourceRangeSales:row.sourceRangeSales===undefined?row.base.rangeSales:row.sourceRangeSales,sourceJenis:row.sourceJenis===undefined?row.base.jenis:row.sourceJenis,sourceType:row.sourceType===undefined?row.base.type:row.sourceType,sourceSpd:row.sourceSpd===undefined?row.base.spd:row.sourceSpd,sourceHk:row.sourceHk===undefined?row.base.hk:row.sourceHk,sourceTanggalBuka:row.sourceTanggalBuka===undefined?row.base.tanggalBuka:row.sourceTanggalBuka,sourceAsq:row.sourceAsq===undefined?row.asq:row.sourceAsq,sourceContAsqPct:row.sourceContAsqPct===undefined?row.contAsqPct:row.sourceContAsqPct,sourceTargetQty:row.sourceTargetQty===undefined?row.targetQtyToko:row.sourceTargetQty,classificationSource:row.classificationSource||'REKAP TOKO',
-      buyer:row.buyer||'',kategori:row.kategori||'',subKategori:row.subKategori||'',divisi:row.divisi||'',prinsipal:row.prinsipal||'',tag:row.tag||'',targetBranch:row.targetBranch||'',masterRangeSales:row.masterRangeSales||'',masterAreaToko:row.masterAreaToko||'',calculationWindowStart:row.calculationWindowStart||'',calculationWindowEnd:row.calculationWindowEnd||'',periodRuleKey:row.periodRuleKey||'',productMasterFound:row.productMasterFound||'',rangeSalesRank:row.rangeSalesRank==null?'':row.rangeSalesRank,rangeSalesMethod:row.rangeSalesMethod||'SPD_40_40_20',formulaVersion:row.formulaVersion||FORMULA_VERSION,ruleVersion:row.ruleVersion||RULE_VERSION};
-  };
+
+
 
   function targetOgmByPluV4_(allRows){
     var by={},seen={};
@@ -15931,8 +15725,46 @@
   window.downloadStageExcelV13_=async function(stage){stage=String(stage||'').toUpperCase();if(stage!=='NAS_TITIP'){return oldDownloadStageV17(stage);}if(!state.rows||!state.rows.length){showStatus('Belum ada data Nasional/Titip.','warning');return;}if(String((state.currentProjectMeta||{}).consolidationStatus||'')!=='COMPLETED'){showStatus('Jalankan Consolidation terlebih dahulu sebelum download Nasional/Titip.','warning');return;}try{var groups=[{area:'NASIONAL',range:'HIGH'},{area:'NASIONAL',range:'MIDDLE'},{area:'NASIONAL',range:'LOW'},{area:'TITIP',range:'ALL'}],count=0;groups.forEach(function(g){var rows=(state.rows||[]).filter(function(r){if(v17Norm(r.distributionType)!==g.area)return false;return g.area==='TITIP'||v17Norm(r.base&&r.base.rangeSales)===g.range;});if(!rows.length)return;var wb=XLSX.utils.book_new();addAoaSheetExportV17_(wb,(g.area+'_'+g.range).slice(0,31),areaRowsExportV17_(rows));XLSX.writeFile(wb,exportNameV17(g.area,g.range,rows));count++;});showStatus('Export per Range Sales dibuat: '+count+' file. Nama file memuat periode promo dan periode setting.','success');}catch(e){showStatus('Download per Range gagal: '+(e.message||e),'danger');}};
 
   // Keep new fields through save/reload regardless of which mapper version is called later.
-  var mapperToClientV17=window.mapServerRecordToClientRow;window.mapServerRecordToClientRow=function(rec){var r=mapperToClientV17(rec);r.rangeSalesRank=rec.rangeSalesRank===''||rec.rangeSalesRank===undefined?'':Number(rec.rangeSalesRank);r.rangeSalesMethod=rec.rangeSalesMethod||'SPD_40_40_20';if(!r.reviewStatus&&v17Norm(r.status)==='ADJUSTED')r.reviewStatus='RESOLVED';return r;};
-  var mapperToServerV17=window.mapRowToServerRecord;window.mapRowToServerRecord=function(row){var r=mapperToServerV17(row);r.rangeSalesRank=row.rangeSalesRank==null?'':row.rangeSalesRank;r.rangeSalesMethod=row.rangeSalesMethod||'SPD_40_40_20';return r;};
+  window.mapServerRecordToClientRow = function(rec){
+    var flags=[];try{flags=rec.staticFlagsJson?JSON.parse(rec.staticFlagsJson):[];}catch(e){flags=[];}
+    var row={
+      id:rec.recordId,branchCode:rec.branch,storeIndex:0,
+      base:{rangeSales:rec.rangeSales||'',jenis:rec.jenis||'',type:rec.type||'',spd:Number(rec.spd)||0,hk:rec.hk||0,tanggalBuka:rec.tanggalBuka||'',branchCode:rec.branch,kdStore:rec.kdStore||'',namaStore:rec.namaStore||''},
+      plu:rec.plu||'',desc:rec.product||'',targetQtyCabang:rec.targetQtyCabang===''?null:(Number(rec.targetQtyCabang)||0),targetQtyToko:rec.targetQtyToko===''?0:(Number(rec.targetQtyToko)||0),
+      asq:rec.asq==='-'?'-':(rec.asq===''?'':Number(rec.asq)),contAsqPct:rec.contAsqPct===''?'':Number(rec.contAsqPct),
+      nPlusContrib:rec.nPlusContrib===''||rec.nPlusContrib===null?null:Number(rec.nPlusContrib),matrixNPlus:rec.matrixNPlus===''||rec.matrixNPlus===null?null:Number(rec.matrixNPlus),
+      deviasiPct:rec.deviasiPct===''?null:Number(rec.deviasiPct),gap:rec.gap===''?null:Number(rec.gap),c2:rec.c2===''?null:Number(rec.c2),
+      targetOgm:rec.targetOgm===''||rec.targetOgm===undefined?null:Number(rec.targetOgm),nCalculated:Number(rec.nPlusCalculated)||0,nFinal:Number(rec.nPlusFinal)||0,
+      originalNFinal:rec.originalNPlusFinal===''||rec.originalNPlusFinal===undefined?(Number(rec.nPlusCalculated)||0):(Number(rec.originalNPlusFinal)||0),
+      nAdjusted:rec.nPlusAdjusted===''||rec.nPlusAdjusted===undefined?(Number(rec.nPlusAfterReview||rec.nPlusCalculated)||0):(Number(rec.nPlusAdjusted)||0),
+      nAfterReview:rec.nPlusAfterReview===''||rec.nPlusAfterReview===undefined?(Number(rec.nPlusCalculated)||0):(Number(rec.nPlusAfterReview)||0),
+      nAfterSND:rec.nPlusAfterSND===''||rec.nPlusAfterSND===undefined?null:(Number(rec.nPlusAfterSND)||0),preSndNFinal:rec.preSndNPlusFinal===''||rec.preSndNPlusFinal===undefined?null:(Number(rec.preSndNPlusFinal)||0),
+      distributionType:rec.distributionType||'',sndAction:rec.sndAction||'',sndMatchStatus:rec.sndMatchStatus||'',adjustment:Number(rec.adjustment)||0,adjustmentReason:rec.adjustmentReason||'',isWhAllocation:rec.isWhAllocation==='YES',status:rec.status||'NORMAL',reviewStatus:rec.reviewStatus||'',
+      ruleMatched:rec.ruleMatched||rec.anomaly||'',ruleExplanation:rec.ruleExplanation||'',ruleBounds:{},staticFlags:flags,anomalyFlags:flags,
+      buyer:rec.buyer||'',kategori:rec.kategori||'',subKategori:rec.subKategori||'',divisi:rec.divisi||'',prinsipal:rec.prinsipal||'',tag:rec.tag||'',targetBranch:rec.targetBranch||'',masterRangeSales:rec.masterRangeSales||'',masterAreaToko:rec.masterAreaToko||'',productMasterFound:rec.productMasterFound||'',rangeSalesRank:rec.rangeSalesRank===''||rec.rangeSalesRank===undefined?'':Number(rec.rangeSalesRank),rangeSalesMethod:rec.rangeSalesMethod||'',
+      calculationWindowNasStart:rec.calculationWindowNasStart||'',calculationWindowNasEnd:rec.calculationWindowNasEnd||'',calculationWindowTitipStart:rec.calculationWindowTitipStart||'',calculationWindowTitipEnd:rec.calculationWindowTitipEnd||'',calculationWindowPromo:rec.calculationWindowPromo||'',calculationWindowStart:rec.calculationWindowStart||'',calculationWindowEnd:rec.calculationWindowEnd||'',periodRuleKey:rec.periodRuleKey||'',
+      sourceRangeSales:rec.sourceRangeSales,sourceJenis:rec.sourceJenis,sourceType:rec.sourceType,sourceSpd:rec.sourceSpd,sourceHk:rec.sourceHk,sourceTanggalBuka:rec.sourceTanggalBuka,sourceAsq:rec.sourceAsq,sourceContAsqPct:rec.sourceContAsqPct,sourceTargetQty:rec.sourceTargetQty,classificationSource:rec.classificationSource||'',
+      formulaVersion:rec.formulaVersion||FORMULA_VERSION,ruleVersion:rec.ruleVersion||RULE_VERSION,calcStats:rec.branchStats||null
+    };
+    try{row.ruleBounds=rec.ruleBoundsJson?JSON.parse(rec.ruleBoundsJson):{};}catch(e2){row.ruleBounds={};}
+    row.anomalyFlags=deduplicateFlags((row.anomalyFlags||[]).map(function(f){return typeof f==='string'?{code:'RULE',label:f}:{code:f.code||'RULE',label:f.label||f.code||'Rule flag'};}));
+    if(!row.anomalyFlags.length&&rec.anomaly)row.anomalyFlags=deduplicateFlags(String(rec.anomaly).split(/\s*\|\s*/).filter(Boolean).map(function(label){return{code:'SERVER_RULE',label:label};}));
+    row.rangeSalesRank = rec.rangeSalesRank === '' || rec.rangeSalesRank === undefined ? '' : Number(rec.rangeSalesRank);
+    row.rangeSalesMethod = rec.rangeSalesMethod || 'SPD_40_40_20';
+    if (!row.reviewStatus && v17Norm(row.status) === 'ADJUSTED') row.reviewStatus = 'RESOLVED';
+    return row;
+  };
+  window.mapRowToServerRecord = function(row){
+    var record = {recordId:row.id,branch:row.branchCode,kdStore:row.base.kdStore,namaStore:row.base.namaStore,plu:row.plu,product:row.desc,rangeSales:row.base.rangeSales,jenis:row.base.jenis,type:row.base.type,spd:row.base.spd,hk:row.base.hk,tanggalBuka:row.base.tanggalBuka,
+      asq:row.asq,contAsqPct:row.contAsqPct,targetQtyCabang:row.targetQtyCabang,targetQtyToko:row.targetQtyToko,nPlusContrib:row.nPlusContrib,matrixNPlus:row.matrixNPlus,deviasiPct:row.deviasiPct,gap:row.gap,c2:row.c2,targetOgm:row.targetOgm,nPlusCalculated:row.nCalculated,nPlusFinal:row.nFinal,originalNPlusFinal:row.originalNFinal||row.nCalculated,nPlusAdjusted:row.nAdjusted===undefined?row.nFinal:row.nAdjusted,nPlusAfterReview:row.nAfterReview===undefined?row.nFinal:row.nAfterReview,nPlusAfterSND:row.nAfterSND==null?'':row.nAfterSND,preSndNPlusFinal:row.preSndNFinal==null?(row.nAfterReview===undefined?row.nFinal:row.nAfterReview):row.preSndNFinal,
+      adjustment:row.adjustment,status:row.status,reviewStatus:row.reviewStatus||(row.status==='ADJUSTED'?'RESOLVED':''),anomaly:(row.anomalyFlags||[]).map(function(f){return f.label;}).join(' | '),isWhAllocation:row.isWhAllocation?'YES':'NO',adjustmentReason:row.adjustmentReason||'',distributionType:row.distributionType||'',sndAction:row.sndAction||'',sndMatchStatus:row.sndMatchStatus||'',ruleBoundsJson:JSON.stringify(row.ruleBounds||{}),staticFlagsJson:JSON.stringify(row.staticFlags||row.anomalyFlags||[]),ruleMatched:row.ruleMatched||'',ruleExplanation:row.ruleExplanation||'',
+      calculationWindowNasStart:row.calculationWindowNasStart||row.calcWindowNasStart||'',calculationWindowNasEnd:row.calculationWindowNasEnd||row.calcWindowNasEnd||'',calculationWindowTitipStart:row.calculationWindowTitipStart||row.calcWindowTitipStart||'',calculationWindowTitipEnd:row.calculationWindowTitipEnd||row.calcWindowTitipEnd||'',calculationWindowPromo:row.calculationWindowPromo||'',
+      sourceRangeSales:row.sourceRangeSales===undefined?row.base.rangeSales:row.sourceRangeSales,sourceJenis:row.sourceJenis===undefined?row.base.jenis:row.sourceJenis,sourceType:row.sourceType===undefined?row.base.type:row.sourceType,sourceSpd:row.sourceSpd===undefined?row.base.spd:row.sourceSpd,sourceHk:row.sourceHk===undefined?row.base.hk:row.sourceHk,sourceTanggalBuka:row.sourceTanggalBuka===undefined?row.base.tanggalBuka:row.sourceTanggalBuka,sourceAsq:row.sourceAsq===undefined?row.asq:row.sourceAsq,sourceContAsqPct:row.sourceContAsqPct===undefined?row.contAsqPct:row.sourceContAsqPct,sourceTargetQty:row.sourceTargetQty===undefined?row.targetQtyToko:row.sourceTargetQty,classificationSource:row.classificationSource||'REKAP TOKO',
+      buyer:row.buyer||'',kategori:row.kategori||'',subKategori:row.subKategori||'',divisi:row.divisi||'',prinsipal:row.prinsipal||'',tag:row.tag||'',targetBranch:row.targetBranch||'',masterRangeSales:row.masterRangeSales||'',masterAreaToko:row.masterAreaToko||'',calculationWindowStart:row.calculationWindowStart||'',calculationWindowEnd:row.calculationWindowEnd||'',periodRuleKey:row.periodRuleKey||'',productMasterFound:row.productMasterFound||'',rangeSalesRank:row.rangeSalesRank==null?'':row.rangeSalesRank,rangeSalesMethod:row.rangeSalesMethod||'SPD_40_40_20',formulaVersion:row.formulaVersion||FORMULA_VERSION,ruleVersion:row.ruleVersion||RULE_VERSION};
+    record.rangeSalesRank = row.rangeSalesRank == null ? '' : row.rangeSalesRank;
+    record.rangeSalesMethod = row.rangeSalesMethod || 'SPD_40_40_20';
+    return record;
+  };
 
   function initV17(){state.tableMode='product';state.calculationSort=state.calculationSort||{key:'kdStore',direction:'asc',plu:''};state.reviewMatrixSort=state.reviewMatrixSort||{key:'kdStore',direction:'asc',plu:''};var btn=document.getElementById('btnCalculate');if(btn&&!state.rows.length)btn.innerHTML='<i class="bi bi-arrow-repeat"></i> Run / Recalculate';updateMatrixGateV17();}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(initV17,20);});else setTimeout(initV17,20);
