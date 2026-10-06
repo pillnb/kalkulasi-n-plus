@@ -6513,13 +6513,23 @@ function normalizeSndPluV35_(value) {
   return s;
 }
 
-function latestSndBatchByAreaV35_(ss, projectId) {
+// Operation-local snapshot for read-only summaries. Write workflows continue
+// to perform their own reads, including revalidation inside ScriptLock.
+function readSndFeedbackSnapshot_(sh) {
+  if (!sh || sh.getLastRow() <= 1) return { headerMap: {}, values: [] };
+  return {
+    headerMap: headerIndexMap_(sh),
+    values: sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getValues()
+  };
+}
+
+function latestSndBatchByAreaV35_(ss, projectId, snapshot) {
   var sh = (ss || getDb_()).getSheetByName(SHEET_SND_FEEDBACK);
   var out = { NASIONAL: '', TITIP: '' };
   if (!sh || sh.getLastRow() <= 1) return out;
 
-  var hm = headerIndexMap_(sh);
-  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getValues();
+  var hm = snapshot ? snapshot.headerMap : headerIndexMap_(sh);
+  var vals = snapshot ? snapshot.values : sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getValues();
 
   vals.forEach(function (r) {
     if (String(r[hm['ProjectID']] || '') !== String(projectId)) return;
@@ -7049,7 +7059,7 @@ function matchSndFeedback(projectId, feedbackArea, userName) {
   }
 }
 
-function computeSndRollup_(ss, projectId) {
+function computeSndRollup_(ss, projectId, snapshot) {
   ss = ss || getDb_();
   var sh = ss.getSheetByName(SHEET_SND_FEEDBACK);
 
@@ -7062,9 +7072,9 @@ function computeSndRollup_(ss, projectId) {
 
   if (!sh || sh.getLastRow() <= 1) return rollup;
 
-  var latest = latestSndBatchByAreaV35_(ss, projectId);
-  var hm = headerIndexMap_(sh);
-  var vals = sh.getRange(2,1,sh.getLastRow()-1,sh.getLastColumn()).getValues();
+  var latest = latestSndBatchByAreaV35_(ss, projectId, snapshot);
+  var hm = snapshot ? snapshot.headerMap : headerIndexMap_(sh);
+  var vals = snapshot ? snapshot.values : sh.getRange(2,1,sh.getLastRow()-1,sh.getLastColumn()).getValues();
 
   vals.forEach(function (r) {
     if (String(r[hm['ProjectID']] || '') !== String(projectId)) return;
@@ -7108,10 +7118,10 @@ function sndAreaDoneV17_(bucket) {
   return !!(bucket && bucket.total>0 && bucket.processed===bucket.total && bucket.unmatched===0 && bucket.duplicate===0 && bucket.conflict===0 && bucket.matched===0 && bucket.pending===0);
 }
 
-function computeSndOverallStatusV17_(ss, projectId) {
+function computeSndOverallStatusV17_(ss, projectId, snapshot) {
   var found=findProjectRow_(ss||getDb_(),projectId);
   if(found&&String(found.data.sndStatus||'')==='NOT_REQUIRED')return 'NOT_REQUIRED';
-  var roll=computeSndRollup_(ss,projectId);
+  var roll=computeSndRollup_(ss,projectId,snapshot);
   // Backward compatibility: historical SND rows created before FeedbackArea
   // existed remain valid when every row was already processed cleanly.
   if(found&&String(found.data.sndStatus||'')==='PROCESSED'&&roll.total>0&&roll.processed===roll.total&&roll.unmatched===0&&roll.duplicate===0&&roll.conflict===0&&roll.matched===0&&roll.pending===0)return 'PROCESSED';
@@ -7501,13 +7511,14 @@ function getSndFeedbackSummary(projectId) {
     var ss = getDb_();
     var sh = ensureSndFeedbackSchema_(ss);
     var last = sh.getLastRow();
+    var snapshot = readSndFeedbackSnapshot_(sh);
     var rows = [];
     var historyCount = 0;
-    var latest = latestSndBatchByAreaV35_(ss, projectId);
+    var latest = latestSndBatchByAreaV35_(ss, projectId, snapshot);
 
     if (last > 1) {
-      var hm = headerIndexMap_(sh);
-      var vals = sh.getRange(2,1,last-1,sh.getLastColumn()).getValues();
+      var hm = snapshot.headerMap;
+      var vals = snapshot.values;
 
       vals.forEach(function (r) {
         if (String(r[hm['ProjectID']] || '') !== String(projectId)) return;
@@ -7532,8 +7543,8 @@ function getSndFeedbackSummary(projectId) {
       rows: rows,
       historyCount: historyCount,
       currentBatchByArea: latest,
-      rollup: computeSndRollup_(ss, projectId),
-      overallStatus: computeSndOverallStatusV17_(ss, projectId),
+      rollup: computeSndRollup_(ss, projectId, snapshot),
+      overallStatus: computeSndOverallStatusV17_(ss, projectId, snapshot),
       requiredAreas: sndAreaRequiredV17_(ss, projectId)
     });
   } catch(err) {
