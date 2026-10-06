@@ -13120,51 +13120,6 @@
 
   }
 
-  function updateSaveButtonUI() {
-
-    const btn = document.getElementById("btnSaveProject");
-    if (!btn) return;
-
-    const sndBusyV40 =
-      !!(state.sndBusyV40 && state.sndBusyV40.active);
-
-    const disabled =
-      !state.currentProjectId ||
-      !state.rows.length ||
-      state.saveInProgress ||
-      sndBusyV40 ||
-      !state.isDirty;
-
-    btn.disabled = disabled;
-    const reviewSave = document.getElementById("btnSaveFromReview");
-    if (reviewSave) reviewSave.disabled = disabled;
-
-    const topSave = document.getElementById("btnSaveTopV40");
-    if (topSave) {
-      topSave.disabled = disabled;
-
-      if (state.saveInProgress) {
-        topSave.innerHTML = '<span class="loader-v40"></span>';
-        topSave.title = 'Sedang menyimpan project...';
-      } else if (sndBusyV40) {
-        topSave.innerHTML = '<i class="bi bi-save2"></i>';
-        topSave.title = 'Save dinonaktifkan sementara proses SND berjalan';
-      } else {
-        topSave.innerHTML = '<i class="bi bi-save2"></i>';
-        topSave.title = state.isDirty
-          ? 'Simpan perubahan project'
-          : 'Tidak ada perubahan yang perlu disimpan';
-      }
-    }
-
-    if (state.saveInProgress) {
-      btn.innerHTML = '<span class="loader"></span> Saving...';
-    } else {
-      btn.innerHTML = '<i class="bi bi-cloud-arrow-up"></i> ' +
-        (state.isDirty ? 'Save to Spreadsheet' : 'Saved');
-    }
-
-  }
 
   function setSaveStatus(status, message) {
 
@@ -14620,9 +14575,48 @@
 
   // Keep existing save indicator, add the requested unsaved count without
   // changing the existing button contract.
-  var oldUpdateSaveButtonUI_V2_ = window.updateSaveButtonUI;
   window.updateSaveButtonUI = function () {
-    if (typeof oldUpdateSaveButtonUI_V2_ === 'function') oldUpdateSaveButtonUI_V2_();
+    const btn = document.getElementById("btnSaveProject");
+    if (btn) {
+      const sndBusyV40 =
+        !!(state.sndBusyV40 && state.sndBusyV40.active);
+
+      const disabled =
+        !state.currentProjectId ||
+        !state.rows.length ||
+        state.saveInProgress ||
+        sndBusyV40 ||
+        !state.isDirty;
+
+      btn.disabled = disabled;
+      const reviewSave = document.getElementById("btnSaveFromReview");
+      if (reviewSave) reviewSave.disabled = disabled;
+
+      const topSave = document.getElementById("btnSaveTopV40");
+      if (topSave) {
+        topSave.disabled = disabled;
+
+        if (state.saveInProgress) {
+          topSave.innerHTML = '<span class="loader-v40"></span>';
+          topSave.title = 'Sedang menyimpan project...';
+        } else if (sndBusyV40) {
+          topSave.innerHTML = '<i class="bi bi-save2"></i>';
+          topSave.title = 'Save dinonaktifkan sementara proses SND berjalan';
+        } else {
+          topSave.innerHTML = '<i class="bi bi-save2"></i>';
+          topSave.title = state.isDirty
+            ? 'Simpan perubahan project'
+            : 'Tidak ada perubahan yang perlu disimpan';
+        }
+      }
+
+      if (state.saveInProgress) {
+        btn.innerHTML = '<span class="loader"></span> Saving...';
+      } else {
+        btn.innerHTML = '<i class="bi bi-cloud-arrow-up"></i> ' +
+          (state.isDirty ? 'Save to Spreadsheet' : 'Saved');
+      }
+    }
     var textEl = document.getElementById('saveStatusText');
     if (!textEl) return;
     if (state.saveInProgress) return;
