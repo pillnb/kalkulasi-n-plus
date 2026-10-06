@@ -1,0 +1,39 @@
+{
+  "baseline": "b8871bf",
+  "lines": {
+    "Code.js": 7582,
+    "Index.html": 17574
+  },
+  "remainingRepeatedFrontend": {
+    "renderReviewTable": [
+      7477,
+      14551,
+      14892,
+      15278,
+      15372,
+      16160,
+      16574,
+      17513
+    ],
+    "downloadStageExcelV13_": [
+      14202,
+      15294
+    ],
+    "sortProductReviewRowsV22_": [
+      14784,
+      16633
+    ]
+  },
+  "duplication": {
+    "clones": 42,
+    "duplicatedLines": 453,
+    "duplicatedTokens": 2952,
+    "lines": 25124,
+    "newClones": 0,
+    "newDuplicatedLines": 0,
+    "percentage": 1.8030568380831078,
+    "percentageTokens": 1.4311547654253953,
+    "sources": 2,
+    "tokens": 206267
+  }
+}

@@ -1,0 +1,1203 @@
+{
+  "note": "Active or conservatively retained. Public endpoints, persistence contracts and closure-local helpers keep their names. See refactor-report.md for exceptions and domain rationale.",
+  "backend": [
+    {
+      "name": "normalizeRangeSalesV17_",
+      "line": 604
+    },
+    {
+      "name": "buildRangeSales402020V17_",
+      "line": 611
+    },
+    {
+      "name": "projectFieldKeyByHeaderV2_",
+      "line": 1824
+    },
+    {
+      "name": "buildProjectRowForActualHeadersV2_",
+      "line": 1829
+    },
+    {
+      "name": "isWorkflowStageValueV2_",
+      "line": 1841
+    },
+    {
+      "name": "deleteRowsForProjectV9_",
+      "line": 2021
+    },
+    {
+      "name": "deleteProjectOutputSheetsV9_",
+      "line": 2043
+    },
+    {
+      "name": "trashProjectSourceFolderV9_",
+      "line": 2066
+    },
+    {
+      "name": "deleteProjectV9",
+      "line": 2088
+    },
+    {
+      "name": "saveCalculationSourceSnapshotV17_",
+      "line": 2610
+    },
+    {
+      "name": "loadCalculationSourceSnapshotV17_",
+      "line": 2637
+    },
+    {
+      "name": "targetOgmSummaryFromTargetRowsV24_",
+      "line": 2692
+    },
+    {
+      "name": "targetOgmSummaryFromPersistedRecordsV24_",
+      "line": 2732
+    },
+    {
+      "name": "getProjectTargetOgmSummaryV24",
+      "line": 2764
+    },
+    {
+      "name": "projectOutputSheetNameV2_",
+      "line": 2895
+    },
+    {
+      "name": "assertWorkflowV2_",
+      "line": 2902
+    },
+    {
+      "name": "normV2_",
+      "line": 3089
+    },
+    {
+      "name": "findSheetV2_",
+      "line": 3093
+    },
+    {
+      "name": "masterHeaderRowV2_",
+      "line": 3102
+    },
+    {
+      "name": "normalizeMasterRowsV2_",
+      "line": 3123
+    },
+    {
+      "name": "readSheet2DV2_",
+      "line": 3129
+    },
+    {
+      "name": "readMasterSourceRowsV2_",
+      "line": 3134
+    },
+    {
+      "name": "loadMasterDataLegacyV2_",
+      "line": 3142
+    },
+    {
+      "name": "ensureMasterSheetV2_",
+      "line": 3156
+    },
+    {
+      "name": "saveMasterDataLegacyV2_",
+      "line": 3163
+    },
+    {
+      "name": "validateMasterHeaderV2_",
+      "line": 3199
+    },
+    {
+      "name": "activeRuleV3_",
+      "line": 3249
+    },
+    {
+      "name": "headerIndexV3_",
+      "line": 3256
+    },
+    {
+      "name": "cellV3_",
+      "line": 3263
+    },
+    {
+      "name": "parseCategoryCodeV3_",
+      "line": 3271
+    },
+    {
+      "name": "normalizeAreaV3_",
+      "line": 3276
+    },
+    {
+      "name": "parsePeriodeNPlusV3_",
+      "line": 3283
+    },
+    {
+      "name": "resolveWindowV3_",
+      "line": 3338
+    },
+    {
+      "name": "parseRuleCategoryPromoV3_",
+      "line": 3359
+    },
+    {
+      "name": "parseRuleTagV3_",
+      "line": 3408
+    },
+    {
+      "name": "parseRulePromoParameterV3_",
+      "line": 3428
+    },
+    {
+      "name": "parseRuleBuyerV3_",
+      "line": 3455
+    },
+    {
+      "name": "buildRuleSetV3_",
+      "line": 3481
+    },
+    {
+      "name": "getPromoTypeOptionsInternalV2_",
+      "line": 3549
+    },
+    {
+      "name": "inferPromoTypeFromTextV2_",
+      "line": 3559
+    },
+    {
+      "name": "inferPromoTypeFromTargetRowsV2_",
+      "line": 3572
+    },
+    {
+      "name": "parseBranchMapV2_",
+      "line": 3701
+    },
+    {
+      "name": "getActiveBranchMapV2_",
+      "line": 3712
+    },
+    {
+      "name": "parseTargetV2_",
+      "line": 3721
+    },
+    {
+      "name": "parseRekapTokoV2_",
+      "line": 3779
+    },
+    {
+      "name": "normalizeStoreNameV14_",
+      "line": 3818
+    },
+    {
+      "name": "distributionFromAreaV14_",
+      "line": 3822
+    },
+    {
+      "name": "buildRekapTokoNameIndexV14_",
+      "line": 3829
+    },
+    {
+      "name": "classificationIssueLabelV14_",
+      "line": 3842
+    },
+    {
+      "name": "diagnosticCandidateV14_",
+      "line": 3856
+    },
+    {
+      "name": "diagnoseStoreClassificationV14_",
+      "line": 3867
+    },
+    {
+      "name": "parseRekapItemV2_",
+      "line": 4008
+    },
+    {
+      "name": "parsePeriodeNPlusV2_",
+      "line": 4037
+    },
+    {
+      "name": "getPromoDurationRuleV2_",
+      "line": 4104
+    },
+    {
+      "name": "inclusiveDaysV2_",
+      "line": 4109
+    },
+    {
+      "name": "ruleConfigSignatureV2_",
+      "line": 4117
+    },
+    {
+      "name": "parseAdjustRulesV2_",
+      "line": 4122
+    },
+    {
+      "name": "matchingCategoryRulesV2_",
+      "line": 4244
+    },
+    {
+      "name": "matchingBuyerWarningsV2_",
+      "line": 4261
+    },
+    {
+      "name": "ruleConflictForRecordV2_",
+      "line": 4271
+    },
+    {
+      "name": "evaluateParameter1V2_",
+      "line": 4282
+    },
+    {
+      "name": "evaluateRuleV2_",
+      "line": 4292
+    },
+    {
+      "name": "roundNPlusV2_",
+      "line": 4379
+    },
+    {
+      "name": "medianV2_",
+      "line": 4386
+    },
+    {
+      "name": "calcBranchPluV2_",
+      "line": 4393
+    },
+    {
+      "name": "parsePromoStartV2_",
+      "line": 4468
+    },
+    {
+      "name": "resolveWindowV2_",
+      "line": 4474
+    },
+    {
+      "name": "branchTargetQtyV2_",
+      "line": 4501
+    },
+    {
+      "name": "buildValidationV2_",
+      "line": 4539
+    },
+    {
+      "name": "rowObjByRecordHeaderV2_",
+      "line": 5033
+    },
+    {
+      "name": "getProjectRecordsV2_",
+      "line": 5042
+    },
+    {
+      "name": "recalcClassificationV2_",
+      "line": 5049
+    },
+    {
+      "name": "deriveProjectStageV2_",
+      "line": 5128
+    },
+    {
+      "name": "updateProjectRowV2_",
+      "line": 5142
+    },
+    {
+      "name": "buildRecordAuditV2_",
+      "line": 5167
+    },
+    {
+      "name": "buildFinalizationDiagnosticsV12_",
+      "line": 5359
+    },
+    {
+      "name": "computeFinalizationChecklistV2_",
+      "line": 5448
+    },
+    {
+      "name": "buildAllSummaryFromPersistedRecordsV2_",
+      "line": 5567
+    },
+    {
+      "name": "nV4_",
+      "line": 5613
+    },
+    {
+      "name": "beforeNPlusV4_",
+      "line": 5618
+    },
+    {
+      "name": "afterReviewNPlusV4_",
+      "line": 5622
+    },
+    {
+      "name": "postSndNPlusV4_",
+      "line": 5628
+    },
+    {
+      "name": "itemOrderV4_",
+      "line": 5633
+    },
+    {
+      "name": "targetOgmMapV4_",
+      "line": 5643
+    },
+    {
+      "name": "productSummaryV4_",
+      "line": 5658
+    },
+    {
+      "name": "writeMatrixRowsV4_",
+      "line": 5676
+    },
+    {
+      "name": "medianV4_",
+      "line": 5687
+    },
+    {
+      "name": "buildBranchCalculationMatrixRowsV4_",
+      "line": 5689
+    },
+    {
+      "name": "writeBranchCalculationSheetsV4_",
+      "line": 5710
+    },
+    {
+      "name": "buildAllMatrixRowsV4_",
+      "line": 5716
+    },
+    {
+      "name": "buildAreaReviewMatrixRowsV4_",
+      "line": 5739
+    },
+    {
+      "name": "writeObjectRowsV4_",
+      "line": 5748
+    },
+    {
+      "name": "writeConsolidationOutputsV2_",
+      "line": 5750
+    },
+    {
+      "name": "formatResumeDateV42_",
+      "line": 5756
+    },
+    {
+      "name": "buildResumePivotV4_",
+      "line": 5786
+    },
+    {
+      "name": "resumeRowsFromPivotV4_",
+      "line": 5798
+    },
+    {
+      "name": "writeResumeBranchSheetV2_",
+      "line": 5800
+    },
+    {
+      "name": "saveV7SessionKey_",
+      "line": 5838
+    },
+    {
+      "name": "readSaveV7Session_",
+      "line": 5842
+    },
+    {
+      "name": "writeSaveV7Session_",
+      "line": 5848
+    },
+    {
+      "name": "deleteSaveV7Session_",
+      "line": 5852
+    },
+    {
+      "name": "cleanupSaveV7Sessions_",
+      "line": 5856
+    },
+    {
+      "name": "beginProjectSnapshotSaveV7",
+      "line": 5879
+    },
+    {
+      "name": "compactChunkToRecordRowsV7_",
+      "line": 5934
+    },
+    {
+      "name": "appendProjectSnapshotChunkV7",
+      "line": 5965
+    },
+    {
+      "name": "appendAuditEntriesBulkV7_",
+      "line": 6007
+    },
+    {
+      "name": "finishProjectSnapshotSaveV7",
+      "line": 6024
+    },
+    {
+      "name": "abortProjectSnapshotSaveV7",
+      "line": 6134
+    },
+    {
+      "name": "syncWorkbookViewsAfterSaveV7",
+      "line": 6153
+    },
+    {
+      "name": "buildRuleSetV16_",
+      "line": 6208
+    },
+    {
+      "name": "c2PatternV16_",
+      "line": 6227
+    },
+    {
+      "name": "resolveTargetQtyForLowerV16_",
+      "line": 6242
+    },
+    {
+      "name": "rangeBucketV16_",
+      "line": 6262
+    },
+    {
+      "name": "applyLowerBoundV16_",
+      "line": 6271
+    },
+    {
+      "name": "upperRuleCandidatesV16_",
+      "line": 6370
+    },
+    {
+      "name": "evaluateRuleV16_",
+      "line": 6379
+    },
+    {
+      "name": "normalizeSndAreaV17_",
+      "line": 6500
+    },
+    {
+      "name": "normalizeSndPluV35_",
+      "line": 6508
+    },
+    {
+      "name": "latestSndBatchByAreaV35_",
+      "line": 6524
+    },
+    {
+      "name": "normalizeSndActionV32_",
+      "line": 6543
+    },
+    {
+      "name": "sndScopeV32_",
+      "line": 6550
+    },
+    {
+      "name": "sndBranchPluKeyV32_",
+      "line": 6557
+    },
+    {
+      "name": "sndStorePluKeyV32_",
+      "line": 6561
+    },
+    {
+      "name": "getEffectiveSndBranchMapV37_",
+      "line": 6566
+    },
+    {
+      "name": "sndBranchAliasesV36_",
+      "line": 6588
+    },
+    {
+      "name": "sndIndexRecordAliasesV36_",
+      "line": 6625
+    },
+    {
+      "name": "sndAreaRequiredV17_",
+      "line": 7107
+    },
+    {
+      "name": "sndAreaDoneV17_",
+      "line": 7115
+    },
+    {
+      "name": "computeSndOverallStatusV17_",
+      "line": 7119
+    }
+  ],
+  "frontend": [
+    {
+      "name": "isReviewResolvedV38_",
+      "line": 10783
+    },
+    {
+      "name": "isUnresolvedReviewV38_",
+      "line": 10790
+    },
+    {
+      "name": "isReviewedAcceptedV38_",
+      "line": 10800
+    },
+    {
+      "name": "escapeAttrV2_",
+      "line": 12906
+    },
+    {
+      "name": "appConfirmResolveV2_",
+      "line": 12910
+    },
+    {
+      "name": "appConfirmV2_",
+      "line": 12917
+    },
+    {
+      "name": "countUnsavedChangesV2_",
+      "line": 12936
+    },
+    {
+      "name": "formatElapsedV2_",
+      "line": 13019
+    },
+    {
+      "name": "renderCalculationProgressV2_",
+      "line": 13026
+    },
+    {
+      "name": "setLocalCalculationProgressV2_",
+      "line": 13074
+    },
+    {
+      "name": "startCalculationProgressV2_",
+      "line": 13078
+    },
+    {
+      "name": "stopCalculationProgressPollingV2_",
+      "line": 13096
+    },
+    {
+      "name": "fetchFinalCalculationProgressV2_",
+      "line": 13108
+    },
+    {
+      "name": "openFinalizationActionV12_",
+      "line": 13307
+    },
+    {
+      "name": "renderProjectProgressFlowV12_",
+      "line": 13400
+    },
+    {
+      "name": "normV4_",
+      "line": 13483
+    },
+    {
+      "name": "valAfterReviewV4_",
+      "line": 13484
+    },
+    {
+      "name": "itemOrderV4_",
+      "line": 13489
+    },
+    {
+      "name": "pctV4_",
+      "line": 13497
+    },
+    {
+      "name": "beforeValueV4_",
+      "line": 13498
+    },
+    {
+      "name": "targetOgmByPluV4_",
+      "line": 13507
+    },
+    {
+      "name": "summaryByPluV4_",
+      "line": 13512
+    },
+    {
+      "name": "parseTargetPreviewV4_",
+      "line": 13520
+    },
+    {
+      "name": "renderTargetPreviewV4_",
+      "line": 13547
+    },
+    {
+      "name": "bindTargetPreviewV4_",
+      "line": 13558
+    },
+    {
+      "name": "computeGroupStatsV4_",
+      "line": 13567
+    },
+    {
+      "name": "setCalculationBranchModeV4_",
+      "line": 13580
+    },
+    {
+      "name": "consolidationStatsV27_",
+      "line": 13598
+    },
+    {
+      "name": "consolidationSortValueV27_",
+      "line": 13659
+    },
+    {
+      "name": "setConsolidationAllBranchV27_",
+      "line": 13684
+    },
+    {
+      "name": "sortConsolidationAllV27_",
+      "line": 13689
+    },
+    {
+      "name": "consolidationHeadV27_",
+      "line": 13703
+    },
+    {
+      "name": "classificationReasonClassV14_",
+      "line": 13908
+    },
+    {
+      "name": "candidateHtmlV14_",
+      "line": 13915
+    },
+    {
+      "name": "renderUnclassifiedDiagnosticsV14_",
+      "line": 13927
+    },
+    {
+      "name": "reviewMetricValueV11_",
+      "line": 14012
+    },
+    {
+      "name": "reviewSummaryCellV11_",
+      "line": 14026
+    },
+    {
+      "name": "reviewCellV11_",
+      "line": 14032
+    },
+    {
+      "name": "renderReviewWorkbookHtmlV4_",
+      "line": 14053
+    },
+    {
+      "name": "safeFilePartV13_",
+      "line": 14112
+    },
+    {
+      "name": "safeSheetNameV13_",
+      "line": 14115
+    },
+    {
+      "name": "addAoaSheetV13_",
+      "line": 14118
+    },
+    {
+      "name": "medianExportV13_",
+      "line": 14134
+    },
+    {
+      "name": "branchCalculationRowsV13_",
+      "line": 14138
+    },
+    {
+      "name": "allRowsV13_",
+      "line": 14160
+    },
+    {
+      "name": "areaRowsV13_",
+      "line": 14179
+    },
+    {
+      "name": "resumeRowsV13_",
+      "line": 14194
+    },
+    {
+      "name": "downloadStageExcelV13_",
+      "line": 14202
+    },
+    {
+      "name": "v15Norm_",
+      "line": 14262
+    },
+    {
+      "name": "v15Round_",
+      "line": 14263
+    },
+    {
+      "name": "v15Esc_",
+      "line": 14264
+    },
+    {
+      "name": "v15Fmt_",
+      "line": 14265
+    },
+    {
+      "name": "bulkLockedV15_",
+      "line": 14266
+    },
+    {
+      "name": "bulkRowsForScopeV15_",
+      "line": 14270
+    },
+    {
+      "name": "bulkActionV15_",
+      "line": 14284
+    },
+    {
+      "name": "bulkValueV15_",
+      "line": 14285
+    },
+    {
+      "name": "bulkReasonV15_",
+      "line": 14286
+    },
+    {
+      "name": "bulkNewValueV15_",
+      "line": 14287
+    },
+    {
+      "name": "bulkActionLabelV15_",
+      "line": 14294
+    },
+    {
+      "name": "bulkBatchIdV15_",
+      "line": 14300
+    },
+    {
+      "name": "bulkFilterSummaryV15_",
+      "line": 14304
+    },
+    {
+      "name": "targetOgmMapFromParsedTargetV24_",
+      "line": 14314
+    },
+    {
+      "name": "targetOgmMapFromRowsV24_",
+      "line": 14330
+    },
+    {
+      "name": "ensureTargetOgmMasterV24_",
+      "line": 14345
+    },
+    {
+      "name": "projectTotalsByPluV15_",
+      "line": 14393
+    },
+    {
+      "name": "onBulkActionChangeV15_",
+      "line": 14408
+    },
+    {
+      "name": "quickBulkValueV15_",
+      "line": 14412
+    },
+    {
+      "name": "toggleBulkRowSelectionV15_",
+      "line": 14415
+    },
+    {
+      "name": "selectCurrentPageV15_",
+      "line": 14418
+    },
+    {
+      "name": "clearBulkSelectionV15_",
+      "line": 14422
+    },
+    {
+      "name": "updateBulkToolbarV15_",
+      "line": 14423
+    },
+    {
+      "name": "previewBulkActionV15_",
+      "line": 14428
+    },
+    {
+      "name": "closeBulkPreviewV15_",
+      "line": 14466
+    },
+    {
+      "name": "applyBulkPreviewV15_",
+      "line": 14468
+    },
+    {
+      "name": "initBulkV15_",
+      "line": 14555
+    },
+    {
+      "name": "escV16_",
+      "line": 14606
+    },
+    {
+      "name": "normV16_",
+      "line": 14607
+    },
+    {
+      "name": "roundV16_",
+      "line": 14608
+    },
+    {
+      "name": "fmtV16_",
+      "line": 14609
+    },
+    {
+      "name": "currentAreaV16_",
+      "line": 14610
+    },
+    {
+      "name": "flagsV16_",
+      "line": 14611
+    },
+    {
+      "name": "resolvedV16_",
+      "line": 14612
+    },
+    {
+      "name": "isAnomalyV16_",
+      "line": 14613
+    },
+    {
+      "name": "pendingAnomalyV16_",
+      "line": 14614
+    },
+    {
+      "name": "rowAreaV16_",
+      "line": 14615
+    },
+    {
+      "name": "productRowsV16_",
+      "line": 14616
+    },
+    {
+      "name": "warningLabelV16_",
+      "line": 14617
+    },
+    {
+      "name": "actionableFlagsV16_",
+      "line": 14618
+    },
+    {
+      "name": "statusFromFlagsV16_",
+      "line": 14619
+    },
+    {
+      "name": "c2PatternValidClientV16_",
+      "line": 14628
+    },
+    {
+      "name": "refreshDynamicFlagsAfterCapV16_",
+      "line": 14629
+    },
+    {
+      "name": "batchV16_",
+      "line": 14635
+    },
+    {
+      "name": "ensureUiV16_",
+      "line": 14637
+    },
+    {
+      "name": "syncProductReviewFilterUiV19_",
+      "line": 14658
+    },
+    {
+      "name": "productReviewSourceV19_",
+      "line": 14675
+    },
+    {
+      "name": "productSortStateV22_",
+      "line": 14729
+    },
+    {
+      "name": "productSortValueV22_",
+      "line": 14734
+    },
+    {
+      "name": "sortProductRowsV22_",
+      "line": 14754
+    },
+    {
+      "name": "productSortableHeadV22_",
+      "line": 14773
+    },
+    {
+      "name": "sortProductReviewRowsV22_",
+      "line": 14784
+    },
+    {
+      "name": "renderProductReviewV16_",
+      "line": 14798
+    },
+    {
+      "name": "cardHtmlV16_",
+      "line": 14813
+    },
+    {
+      "name": "updateProductPreviewV16_",
+      "line": 14843
+    },
+    {
+      "name": "applyProductCapV16_",
+      "line": 14852
+    },
+    {
+      "name": "confirmProductNoAdjustmentV16_",
+      "line": 14880
+    },
+    {
+      "name": "initProductReviewV16_",
+      "line": 14900
+    },
+    {
+      "name": "v17Norm",
+      "line": 15099
+    },
+    {
+      "name": "v17Esc",
+      "line": 15100
+    },
+    {
+      "name": "v17DateToken",
+      "line": 15101
+    },
+    {
+      "name": "v17PeriodLabel",
+      "line": 15102
+    },
+    {
+      "name": "itemsV17",
+      "line": 15105
+    },
+    {
+      "name": "medV17",
+      "line": 15106
+    },
+    {
+      "name": "statsV17",
+      "line": 15107
+    },
+    {
+      "name": "calcSortValueV17",
+      "line": 15149
+    },
+    {
+      "name": "sortCalculationBranchV17_",
+      "line": 15150
+    },
+    {
+      "name": "calcHeadV17",
+      "line": 15151
+    },
+    {
+      "name": "renderCalculationBranchDetailV4_",
+      "line": 15153
+    },
+    {
+      "name": "metricV18_",
+      "line": 15168
+    },
+    {
+      "name": "productSummaryV18_",
+      "line": 15171
+    },
+    {
+      "name": "sortReviewMatrixV17_",
+      "line": 15274
+    },
+    {
+      "name": "sortReviewStoreKeysV17_",
+      "line": 15275
+    },
+    {
+      "name": "pendingProductsV17",
+      "line": 15276
+    },
+    {
+      "name": "updateMatrixGateV17",
+      "line": 15277
+    },
+    {
+      "name": "addAoaSheetExportV17_",
+      "line": 15284
+    },
+    {
+      "name": "areaRowsExportV17_",
+      "line": 15285
+    },
+    {
+      "name": "exportNameV17",
+      "line": 15292
+    },
+    {
+      "name": "downloadStageExcelV13_",
+      "line": 15294
+    },
+    {
+      "name": "initV17",
+      "line": 15338
+    },
+    {
+      "name": "unlockMatrixV21_",
+      "line": 15350
+    },
+    {
+      "name": "enableDetailMatrixFiltersV21_",
+      "line": 15361
+    },
+    {
+      "name": "initMatrixV21_",
+      "line": 15378
+    },
+    {
+      "name": "updateAreaUiV28_",
+      "line": 15422
+    },
+    {
+      "name": "createCompactFiltersV28_",
+      "line": 15436
+    },
+    {
+      "name": "createProductSectionV28_",
+      "line": 15493
+    },
+    {
+      "name": "createMatrixHeadV28_",
+      "line": 15525
+    },
+    {
+      "name": "updateReviewCopyV28_",
+      "line": 15558
+    },
+    {
+      "name": "ensureLayoutV28_",
+      "line": 15572
+    },
+    {
+      "name": "saveFilterUiV28_",
+      "line": 15585
+    },
+    {
+      "name": "restoreFilterUiV28_",
+      "line": 15596
+    },
+    {
+      "name": "renderProductSectionV28_",
+      "line": 15603
+    },
+    {
+      "name": "itemsV28_",
+      "line": 15620
+    },
+    {
+      "name": "summaryRowsV31_",
+      "line": 15632
+    },
+    {
+      "name": "ensureReviewTargetMasterV36_",
+      "line": 15645
+    },
+    {
+      "name": "reviewBusinessSummaryV31_",
+      "line": 15704
+    },
+    {
+      "name": "reviewProductStatsV28_",
+      "line": 15803
+    },
+    {
+      "name": "productHeaderV28_",
+      "line": 15814
+    },
+    {
+      "name": "storeMapV28_",
+      "line": 15903
+    },
+    {
+      "name": "sortReviewMatrixV28_",
+      "line": 15949
+    },
+    {
+      "name": "renderWorkbookV28_",
+      "line": 15987
+    },
+    {
+      "name": "bindMatrixClicksV28_",
+      "line": 16069
+    },
+    {
+      "name": "bindSplitSyncV28_",
+      "line": 16079
+    },
+    {
+      "name": "reviewRowsV28_",
+      "line": 16091
+    },
+    {
+      "name": "renderMatrixV28_",
+      "line": 16097
+    },
+    {
+      "name": "setReviewMatrixModeV28_",
+      "line": 16135
+    },
+    {
+      "name": "renderReviewDashboardV28_",
+      "line": 16143
+    },
+    {
+      "name": "setReviewAreaModeV4_",
+      "line": 16164
+    },
+    {
+      "name": "initReviewV28_",
+      "line": 16175
+    },
+    {
+      "name": "saveAllProductAdjustmentsV29_",
+      "line": 16437
+    },
+    {
+      "name": "confirmAllProductReviewedV29_",
+      "line": 16528
+    },
+    {
+      "name": "sortProductReviewRowsV22_",
+      "line": 16633
+    },
+    {
+      "name": "parseSndWorkbookV32_",
+      "line": 16686
+    },
+    {
+      "name": "sndSuffixV40_",
+      "line": 16803
+    },
+    {
+      "name": "sndButtonIdV40_",
+      "line": 16807
+    },
+    {
+      "name": "sndActionLabelV40_",
+      "line": 16813
+    },
+    {
+      "name": "updateSndBusyMessageV40_",
+      "line": 16819
+    },
+    {
+      "name": "setSndBusyV40_",
+      "line": 16830
+    },
+    {
+      "name": "reloadAfterSndV32_",
+      "line": 16887
+    },
+    {
+      "name": "sndWhPreviewStatusV43_",
+      "line": 17102
+    },
+    {
+      "name": "renderSndWhPreviewV43_",
+      "line": 17118
+    },
+    {
+      "name": "confirmAllRemainingProjectV38_",
+      "line": 17408
+    }
+  ]
+}
