@@ -2492,24 +2492,33 @@ function updateProjectSummary(projectId) {
 // AUDIT LOG (append-only)
 // =========================================================
 
-function writeAuditRow_(ss, entry) {
-  var sh = ensureAuditSchema_(ss);
-  var row = [
-    nowIso_(),
-    entry.projectId || '',
+function auditEntryToRow_(entry, context) {
+  return [
+    context.timestamp,
+    context.projectId,
     entry.recordId || '',
-    entry.user || 'Dashboard User',
+    context.user,
     entry.field || '',
     (entry.oldValue === undefined || entry.oldValue === null) ? '' : entry.oldValue,
     (entry.newValue === undefined || entry.newValue === null) ? '' : entry.newValue,
-    (entry.delta === undefined || entry.delta === null) ? '' : entry.delta,
+    context.delta,
     entry.action || '',
     entry.reason || '',
-    entry.formulaVersion || FORMULA_VERSION,
-    entry.ruleVersion || RULE_VERSION,
+    entry.formulaVersion || context.formulaVersion,
+    entry.ruleVersion || context.ruleVersion,
     entry.previousStatus || '',
     entry.newStatus || ''
   ];
+}
+
+function writeAuditRow_(ss, entry) {
+  var sh = ensureAuditSchema_(ss);
+  var row = auditEntryToRow_(entry, {
+    timestamp: nowIso_(), projectId: entry.projectId || '',
+    user: entry.user || 'Dashboard User',
+    delta: entry.delta === undefined || entry.delta === null ? '' : entry.delta,
+    formulaVersion: FORMULA_VERSION, ruleVersion: RULE_VERSION
+  });
   sh.getRange(sh.getLastRow() + 1, 1, 1, AUDIT_HEADERS.length).setValues([row]);
 }
 
@@ -6000,22 +6009,11 @@ function appendAuditEntriesBulkV7_(ss, projectId, auditEntries, user, now) {
   var rows = [];
   auditEntries.forEach(function(entry) {
     if (!entry) return;
-    rows.push([
-      entry.timestamp || now,
-      projectId,
-      entry.recordId || '',
-      user,
-      entry.field || '',
-      entry.oldValue === undefined || entry.oldValue === null ? '' : entry.oldValue,
-      entry.newValue === undefined || entry.newValue === null ? '' : entry.newValue,
-      entry.delta === undefined || entry.delta === null ? (entry.adjustment === undefined || entry.adjustment === null ? '' : entry.adjustment) : entry.delta,
-      entry.action || '',
-      entry.reason || '',
-      entry.formulaVersion || FORMULA_VERSION_V2,
-      entry.ruleVersion || RULE_VERSION_V2,
-      entry.previousStatus || '',
-      entry.newStatus || ''
-    ]);
+    rows.push(auditEntryToRow_(entry, {
+      timestamp: entry.timestamp || now, projectId: projectId, user: user,
+      delta: entry.delta === undefined || entry.delta === null ? (entry.adjustment === undefined || entry.adjustment === null ? '' : entry.adjustment) : entry.delta,
+      formulaVersion: FORMULA_VERSION_V2, ruleVersion: RULE_VERSION_V2
+    }));
   });
   if (!rows.length) return 0;
   var sh = ensureAuditSchema_(ss);
