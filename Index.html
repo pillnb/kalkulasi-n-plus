@@ -7256,63 +7256,7 @@
   }
 
 
-  function buildFilters() {
 
-    populateSelect(
-
-      "filterBranch",
-
-      uniqueSorted(
-        state.rows.map(
-          function (r) {
-            return r.branchCode;
-          }
-        )
-      ),
-
-      "All Branch"
-
-    );
-
-    populateSelect(
-
-      "filterJenis",
-
-      uniqueSorted(
-        state.rows.map(
-          function (r) {
-            return r.base.jenis;
-          }
-        )
-      ),
-
-      "All Jenis"
-
-    );
-
-    populateSelect(
-
-      "filterType",
-
-      uniqueSorted(
-        state.rows.map(
-          function (r) {
-            return r.base.type;
-          }
-        )
-      ),
-
-      "All Type"
-
-    );
-
-    populateSelect("filterBuyer", uniqueSorted(state.rows.map(function (r) { return r.buyer || ""; })), "All Buyer");
-    populateSelect("filterCategory", uniqueSorted(state.rows.map(function (r) { return r.kategori || ""; })), "All Kategori");
-    populateSelect("filterDivision", uniqueSorted(state.rows.map(function (r) { return r.divisi || ""; })), "All Divisi");
-    populateSelect("filterPlu", uniqueSorted(state.rows.map(function (r) { return String(r.plu || ""); })), "All PLU");
-    populateSelect("filterRangeSales", uniqueSorted(state.rows.map(function (r) { return (r.base && r.base.rangeSales) || ""; })), "All Range Sales");
-
-  }
 
 
   function populateSelect(
@@ -14535,8 +14479,7 @@
   };
   window.renderMatrixVisibleRows=function(){};
 
-  var oldBuildFiltersV4_=window.buildFilters;
-  if(typeof oldBuildFiltersV4_==='function')window.buildFilters=function(){oldBuildFiltersV4_();var sel=document.getElementById('filterDistribution');if(sel&&state.reviewAreaMode)sel.value=state.reviewAreaMode;};
+
 
   window.renderResumeBranchView = function(){
     if(!state.currentProjectId)return;var c=document.getElementById('resumeBranchTableContainer'),m=document.getElementById('resumeBranchMeta');if(!c)return;c.innerHTML='<div class="empty-state">Memuat Resume Branch...</div>';
@@ -14953,8 +14896,66 @@
     window.updateBulkToolbarV15_();
   };
 
-  var baseBuildFiltersV15_=window.buildFilters;
-  window.buildFilters=function(){if(typeof baseBuildFiltersV15_==='function')baseBuildFiltersV15_();window.updateBulkToolbarV15_();};
+  window.buildFilters = function () {
+
+    populateSelect(
+
+      "filterBranch",
+
+      uniqueSorted(
+        state.rows.map(
+          function (r) {
+            return r.branchCode;
+          }
+        )
+      ),
+
+      "All Branch"
+
+    );
+
+    populateSelect(
+
+      "filterJenis",
+
+      uniqueSorted(
+        state.rows.map(
+          function (r) {
+            return r.base.jenis;
+          }
+        )
+      ),
+
+      "All Jenis"
+
+    );
+
+    populateSelect(
+
+      "filterType",
+
+      uniqueSorted(
+        state.rows.map(
+          function (r) {
+            return r.base.type;
+          }
+        )
+      ),
+
+      "All Type"
+
+    );
+
+    populateSelect("filterBuyer", uniqueSorted(state.rows.map(function (r) { return r.buyer || ""; })), "All Buyer");
+    populateSelect("filterCategory", uniqueSorted(state.rows.map(function (r) { return r.kategori || ""; })), "All Kategori");
+    populateSelect("filterDivision", uniqueSorted(state.rows.map(function (r) { return r.divisi || ""; })), "All Divisi");
+    populateSelect("filterPlu", uniqueSorted(state.rows.map(function (r) { return String(r.plu || ""); })), "All PLU");
+    populateSelect("filterRangeSales", uniqueSorted(state.rows.map(function (r) { return (r.base && r.base.rangeSales) || ""; })), "All Range Sales");
+
+      var sel = document.getElementById('filterDistribution');
+    if (sel && state.reviewAreaMode) sel.value = state.reviewAreaMode;
+    window.updateBulkToolbarV15_();
+  };
 
   var baseRenderReviewTableV15_=window.renderReviewTable;
   window.renderReviewTable=function(){if(typeof baseRenderReviewTableV15_==='function')baseRenderReviewTableV15_();window.updateBulkToolbarV15_();};
