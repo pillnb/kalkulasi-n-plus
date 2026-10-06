@@ -7472,54 +7472,6 @@
   // TABLE MODE
   // =========================================================
 
-  function setTableMode(
-    mode
-  ) {
-
-    state.tableMode =
-      mode;
-
-    document
-      .getElementById(
-        "modeDetail"
-      )
-      .classList.toggle(
-        "active",
-        mode === "detail"
-      );
-
-    document
-      .getElementById(
-        "modeMatrix"
-      )
-      .classList.toggle(
-        "active",
-        mode === "matrix"
-      );
-
-    document.getElementById(
-      "detailTableContainer"
-    ).style.display =
-      mode === "detail"
-        ? "block"
-        : "none";
-
-    document.getElementById(
-      "matrixTableContainer"
-    ).style.display =
-      mode === "matrix"
-        ? "block"
-        : "none";
-
-    const matrixControls = document.getElementById("reviewMatrixViewControls");
-    const matrixLegend = document.getElementById("reviewMatrixLegend");
-    if (matrixControls) matrixControls.style.display = mode === "matrix" ? "flex" : "none";
-    if (matrixLegend) matrixLegend.style.display = mode === "matrix" ? "flex" : "none";
-    if (typeof window.syncReviewMatrixModeUi_ === "function") window.syncReviewMatrixModeUi_();
-
-    renderReviewTable();
-
-  }
 
 
   function renderReviewTable() {
@@ -14078,7 +14030,6 @@
     container.innerHTML=renderReviewWorkbookHtmlV4_(rows,mode,false,'BEFORE');
   };
 
-  window.setReviewAreaModeV4_ = function(mode){state.reviewAreaMode=mode==='TITIP'?'TITIP':'NASIONAL';var sel=document.getElementById('filterDistribution');if(sel)sel.value=state.reviewAreaMode;var n=document.getElementById('reviewAreaNasional'),t=document.getElementById('reviewAreaTitip');if(n)n.classList.toggle('active',state.reviewAreaMode==='NASIONAL');if(t)t.classList.toggle('active',state.reviewAreaMode==='TITIP');state.currentPage=1;applyFilters();};
 
   window.syncReviewMatrixModeUi_ = function(){
     var mode=(state.reviewMatrixMode||'COMPARE').toUpperCase();
@@ -14974,17 +14925,6 @@
     }catch(e){showStatus(e.message||String(e),'warning');}
   };
 
-  var baseSetTableModeV16_=window.setTableMode;
-  window.setTableMode=function(mode){
-    ensureUiV16_();
-    if(mode!=='product'){syncProductReviewFilterUiV19_(false);if(typeof baseSetTableModeV16_==='function')baseSetTableModeV16_(mode);var pc=document.getElementById('productReviewContainerV16');if(pc)pc.style.display='none';var mp=document.getElementById('modeProductV16');if(mp)mp.classList.remove('active');var bp=document.getElementById('bulkReviewPanel');if(bp)bp.style.display='block';return;}
-    syncProductReviewFilterUiV19_(true);
-    state.tableMode='product';
-    var d=document.getElementById('detailTableContainer'),m=document.getElementById('matrixTableContainer'),p=document.getElementById('productReviewContainerV16');if(d)d.style.display='none';if(m)m.style.display='none';if(p)p.style.display='grid';
-    var md=document.getElementById('modeDetail'),mm=document.getElementById('modeMatrix'),mp2=document.getElementById('modeProductV16');if(md)md.classList.remove('active');if(mm)mm.classList.remove('active');if(mp2)mp2.classList.add('active');
-    var mc=document.getElementById('reviewMatrixViewControls'),ml=document.getElementById('reviewMatrixLegend'),bp2=document.getElementById('bulkReviewPanel');if(mc)mc.style.display='none';if(ml)ml.style.display='none';if(bp2)bp2.style.display='none';
-    renderProductReviewV16_();
-  };
 
   var baseRenderReviewV16_=window.renderReviewTable;
   window.renderReviewTable=function(){
@@ -14994,8 +14934,6 @@
   };
 
 
-  var baseSetAreaV16_=window.setReviewAreaModeV4_;
-  window.setReviewAreaModeV4_=function(mode){if(typeof baseSetAreaV16_==='function')baseSetAreaV16_(mode);if(state.tableMode==='product')renderProductReviewV16_();};
 
   function initProductReviewV16_(){
     ensureUiV16_();
@@ -15375,10 +15313,7 @@
   window.sortReviewStoreKeysV17_=function(keys,storeMap){var x=state.reviewMatrixSort||{key:'kdStore',direction:'asc',plu:''},dir=x.direction==='desc'?-1:1;return(keys||[]).slice().sort(function(ka,kb){var a=storeMap[ka],b=storeMap[kb],ab=a.base||{},bb=b.base||{},ar=x.plu&&a.rows?a.rows[String(x.plu)]:null,br=x.plu&&b.rows?b.rows[String(x.plu)]:null;function val(obj,base,row){switch(x.key){case'rangeSales':return({HIGH:1,MIDDLE:2,MID:2,LOW:3,UNCLASSIFIED:9})[v17Norm(base.rangeSales)]||99;case'jenis':return v17Norm(base.jenis);case'type':return v17Norm(base.type);case'spd':return numberOrZero(base.spd);case'hk':return numberOrZero(base.hk);case'period':var f=Object.values(obj.rows||{})[0];return String(f&&f.calculationWindowStart||'');case'branchCode':return v17Norm(obj.branch);case'kdStore':return v17Norm(base.kdStore);case'namaStore':return v17Norm(base.namaStore);case'nCalculated':return row?numberOrZero(row.nCalculated):0;default:return v17Norm(base.kdStore);}}var av=val(a,ab,ar),bv=val(b,bb,br);if(av<bv)return-dir;if(av>bv)return dir;return ka.localeCompare(kb,undefined,{numeric:true})*dir;});};
   function pendingProductsV17(area){var m={};(state.rows||[]).forEach(function(r){var ra=v17Norm(r.distributionType),rv=v17Norm(r.reviewStatus),st=v17Norm(r.status).replace(/_/g,' '),an=(Array.isArray(r.staticFlags)&&r.staticFlags.length)||['NEED REVIEW','WARNING','EXCEPTION','CONFIRMATION REQUIRED'].indexOf(st)>=0,res=rv==='RESOLVED'||rv==='CONFIRMED'||st==='ADJUSTED'||st==='FINALIZED';if(ra===v17Norm(area)&&an&&!res)m[String(r.plu||'')]=1;});return Object.keys(m);}
   function updateMatrixGateV17(){var area=state.reviewAreaMode||'NASIONAL',pending=pendingProductsV17(area),btn=document.getElementById('modeMatrix');if(btn){btn.disabled=pending.length>0;btn.title=pending.length?pending.length+' product masih perlu Product Review':'Product Review selesai — Matrix tersedia';btn.style.opacity=pending.length?'.45':'1';btn.innerHTML='<i class="bi bi-grid-3x3-gap"></i> Matrix'+(pending.length?' <span style="font-size:8px;font-weight:900">('+pending.length+')</span>':'');}var productBtn=document.getElementById('modeProductV16');if(productBtn)productBtn.title=pending.length?pending.length+' product masih perlu review':'Product Review selesai';return pending;}
-  var setModeBeforeV17=window.setTableMode;
-  window.setTableMode=function(mode){if(mode==='matrix'){var pending=updateMatrixGateV17();if(pending.length){showStatus('Matrix Review dikunci sampai Product Review '+(state.reviewAreaMode||'')+' selesai. Masih ada '+pending.length+' product.','warning');if(typeof setModeBeforeV17==='function')setModeBeforeV17('product');return;}}if(typeof setModeBeforeV17==='function')setModeBeforeV17(mode);updateMatrixGateV17();};
   var renderReviewBeforeV17=window.renderReviewTable;window.renderReviewTable=function(){if(typeof renderReviewBeforeV17==='function')renderReviewBeforeV17();updateMatrixGateV17();};
-  var areaBeforeV17=window.setReviewAreaModeV4_;window.setReviewAreaModeV4_=function(mode){if(typeof areaBeforeV17==='function')areaBeforeV17(mode);state.tableMode='product';if(typeof window.setTableMode==='function')window.setTableMode('product');updateMatrixGateV17();};
 
   // ---------- SND split UI ----------
   window.updateSndFileName=function(area){area=v17Norm(area);var suffix=area==='TITIP'?'Titip':'Nasional',input=document.getElementById('sndFeedbackFile'+suffix),label=document.getElementById('sndFileName'+suffix),file=input&&input.files&&input.files[0];if(label){label.textContent=file?file.name:'Belum ada file';label.title=file?file.name:'';}};
@@ -15470,42 +15405,6 @@
     if(anomaly){anomaly.disabled=false;anomaly.title='';}
   }
 
-  var beforeSetTableModeV21_=window.setTableMode;
-  window.setTableMode=function(mode){
-    if(mode!=='matrix'){
-      if(typeof beforeSetTableModeV21_==='function')beforeSetTableModeV21_(mode);
-      setTimeout(unlockMatrixV21_,0);
-      return;
-    }
-
-    enableDetailMatrixFiltersV21_();
-    state.tableMode='matrix';
-
-    var product=document.getElementById('productReviewContainerV16');
-    var detail=document.getElementById('detailTableContainer');
-    var matrix=document.getElementById('matrixTableContainer');
-    if(product)product.style.display='none';
-    if(detail)detail.style.display='none';
-    if(matrix)matrix.style.display='block';
-
-    var productBtn=document.getElementById('modeProductV16');
-    var detailBtn=document.getElementById('modeDetail');
-    var matrixBtn=document.getElementById('modeMatrix');
-    if(productBtn)productBtn.classList.remove('active');
-    if(detailBtn)detailBtn.classList.remove('active');
-    if(matrixBtn)matrixBtn.classList.add('active');
-
-    var controls=document.getElementById('reviewMatrixViewControls');
-    var legend=document.getElementById('reviewMatrixLegend');
-    var bulk=document.getElementById('bulkReviewPanel');
-    if(controls)controls.style.display='flex';
-    if(legend)legend.style.display='flex';
-    if(bulk)bulk.style.display='block';
-    if(typeof window.syncReviewMatrixModeUi_==='function')window.syncReviewMatrixModeUi_();
-
-    if(typeof window.renderReviewTable==='function')window.renderReviewTable();
-    unlockMatrixV21_();
-  };
 
   var beforeRenderReviewV21_=window.renderReviewTable;
   window.renderReviewTable=function(){
@@ -15513,11 +15412,6 @@
     unlockMatrixV21_();
   };
 
-  var beforeAreaV21_=window.setReviewAreaModeV4_;
-  window.setReviewAreaModeV4_=function(mode){
-    if(typeof beforeAreaV21_==='function')beforeAreaV21_(mode);
-    unlockMatrixV21_();
-  };
 
   function initMatrixV21_(){
     unlockMatrixV21_();
@@ -15562,7 +15456,6 @@
   function activeArea28(){return norm28(state.reviewAreaMode||'NASIONAL')==='TITIP'?'TITIP':'NASIONAL';}
 
   var baseRenderReviewV28_=window.renderReviewTable;
-  var baseSetAreaV28_=window.setReviewAreaModeV4_;
 
   function updateAreaUiV28_(){
     var area=activeArea28();
