@@ -3,7 +3,7 @@ for (const file of ['check-contracts', 'compare-primitives', 'compare-mappers',
   'compare-filters', 'compare-build-filters', 'compare-update-views',
   'compare-snd-summary', 'compare-audit', 'compare-finalize-batch',
   'check-search-debounce', 'check-targeted-review-refresh',
-  'compare-matrix-context']) {
+  'compare-matrix-context', 'check-matrix-windowing']) {
   cp.execFileSync(process.execPath, ['scripts/' + file + '.cjs'], { stdio: 'inherit' });
 }
 cp.execFileSync('git', ['diff', '--check'], { stdio: 'inherit' });

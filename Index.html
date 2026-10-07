@@ -15643,6 +15643,9 @@
   }
 
   var reviewMatrixRenderContextV44_=null;
+  var REVIEW_MATRIX_VIRTUAL_THRESHOLD_V45_=150;
+  var REVIEW_MATRIX_WINDOW_ROWS_V45_=120;
+  var REVIEW_MATRIX_ROW_HEIGHT_V45_=32;
 
   function prepareReviewMatrixContextV44_(rows){
     var items=itemsV28_(rows),groups={},storesMap=storeMapV28_(rows),summaryRowsByPlu={};
@@ -15660,7 +15663,10 @@
       summaryRowsByPlu[plu].push(r);
     });
 
-    return {rows:rows,items:items,groups:groups,storesMap:storesMap,summaryRowsByPlu:summaryRowsByPlu};
+    return {
+      rows:rows,items:items,groups:groups,storesMap:storesMap,summaryRowsByPlu:summaryRowsByPlu,
+      sortedStores:{},windowStarts:{COMPARE:0,BEFORE:0,AFTER:0},virtualActive:false
+    };
   }
 
   async function ensureReviewTargetMasterV36_(){
@@ -16007,13 +16013,9 @@
     return '<td class="'+cls+'" data-record-id="'+esc28(r.id)+'"><strong>'+fmt28(v)+'</strong></td>';
   }
 
-  function renderWorkbookV28_(rows,mode,compactSplit){
-    var context=reviewMatrixRenderContextV44_&&reviewMatrixRenderContextV44_.rows===rows
-      ?reviewMatrixRenderContextV44_
-      :prepareReviewMatrixContextV44_(rows);
-    var items=context.items,groups=context.groups,storesMap=context.storesMap;
-
-    var stores=Object.keys(storesMap).map(function(k){return storesMap[k];});
+  function sortedReviewStoresV45_(context,mode){
+    if(context.sortedStores[mode])return context.sortedStores[mode];
+    var stores=Object.keys(context.storesMap).map(function(k){return context.storesMap[k];});
     var s=state.reviewMatrixV28Sort||{key:'store',direction:'asc',plu:''},dir=s.direction==='desc'?-1:1;
     stores.sort(function(a,b){
       var av=sortVal28(a,s.key,s.plu,mode),bv=sortVal28(b,s.key,s.plu,mode);
@@ -16023,9 +16025,71 @@
       if(!cmp)cmp=String(a.key).localeCompare(String(b.key),undefined,{numeric:true,sensitivity:'base'});
       return cmp*dir;
     });
+    context.sortedStores[mode]=stores;
+    return stores;
+  }
+
+  function reviewMatrixStoreRowsHtmlV45_(stores,items,mode,markRows){
+    var html='';
+    stores.forEach(function(x){
+      var b=x.base||{},f=x.first||{};
+      html+='<tr'+(markRows?' data-matrix-store-v45="'+esc28(x.key)+'"':'')+'>'+
+        '<td class="identity"><strong>'+esc28(b.rangeSales||'-')+'</strong></td>'+
+        '<td>'+esc28(f.rangeSalesRank||'-')+'</td>'+
+        '<td class="identity">'+esc28(period28(f))+'</td>'+
+        '<td class="identity">'+esc28(b.jenis||'-')+'</td>'+
+        '<td class="identity">'+esc28(b.type||'-')+'</td>'+
+        '<td>'+fmt28(b.spd)+'</td>'+
+        '<td>'+esc28(String(b.hk||'-'))+'</td>'+
+        '<td class="identity">'+esc28(x.branch||'-')+'</td>'+
+        '<td class="identity">'+esc28(b.kdStore||'-')+'</td>'+
+        '<td class="identity">'+esc28(b.namaStore||'-')+'</td>'+
+        '<td class="status-cell-v28">'+statusBadge28(storeStatus28_(x))+'</td>';
+
+      items.forEach(function(it){
+        var r=x.rows[it.plu];
+        if(!r){html+='<td colspan="6">-</td>';return;}
+        var cellClass='review-click-v28'+(pending28(r)?' review-cell-anomaly-v28':'');
+        var id=' data-record-id="'+esc28(r.id)+'"';
+        html+='<td class="'+cellClass+'"'+id+'>'+fmt28(r.asq,2)+'</td>'+
+          '<td class="'+cellClass+'"'+id+'>'+fmt28(r.contAsqPct,2)+'</td>'+
+          '<td class="'+cellClass+'"'+id+'>'+fmt28(r.targetQtyToko)+'</td>'+
+          '<td class="'+cellClass+'"'+id+'>'+(r.nPlusContrib==null?'-':fmt28(r.nPlusContrib))+'</td>'+
+          '<td class="'+cellClass+'"'+id+'>'+(r.matrixNPlus==null?'-':fmt28(r.matrixNPlus))+'</td>'+
+          (mode==='COMPARE'?compareCell28(r):singleFinalCell28(r,mode));
+      });
+      html+='</tr>';
+    });
+    return html;
+  }
+
+  function reviewMatrixWindowHtmlV45_(context,mode,start,rowHeight){
+    var stores=sortedReviewStoresV45_(context,mode),items=context.items;
+    if(stores.length<=REVIEW_MATRIX_VIRTUAL_THRESHOLD_V45_){
+      return reviewMatrixStoreRowsHtmlV45_(stores,items,mode,false);
+    }
+    var size=Math.min(REVIEW_MATRIX_WINDOW_ROWS_V45_,stores.length);
+    start=Math.max(0,Math.min(Number(start)||0,stores.length-size));
+    context.windowStarts[mode]=start;
+    var end=Math.min(stores.length,start+size),cols=11+(items.length*6),height=Number(rowHeight)||REVIEW_MATRIX_ROW_HEIGHT_V45_;
+    var html='';
+    if(start>0)html+='<tr data-matrix-spacer-v45="top"><td colspan="'+cols+'" style="height:'+(start*height)+'px;padding:0;border:0"></td></tr>';
+    html+=reviewMatrixStoreRowsHtmlV45_(stores.slice(start,end),items,mode,true);
+    if(end<stores.length)html+='<tr data-matrix-spacer-v45="bottom"><td colspan="'+cols+'" style="height:'+((stores.length-end)*height)+'px;padding:0;border:0"></td></tr>';
+    return html;
+  }
+
+  function renderWorkbookV28_(rows,mode,compactSplit){
+    var context=reviewMatrixRenderContextV44_&&reviewMatrixRenderContextV44_.rows===rows
+      ?reviewMatrixRenderContextV44_
+      :prepareReviewMatrixContextV44_(rows);
+    var items=context.items,groups=context.groups;
+    var stores=sortedReviewStoresV45_(context,mode);
+    var virtual=stores.length>REVIEW_MATRIX_VIRTUAL_THRESHOLD_V45_;
+    if(virtual)context.virtualActive=true;
 
     var idCols=11;
-    var html='<div class="review-matrix-scroll-v28"><table class="review-matrix-table-v28">'+
+    var html='<div class="review-matrix-scroll-v28"'+(virtual?' data-matrix-virtual-v45="'+mode+'"':'')+'><table class="review-matrix-table-v28">'+
       '<thead><tr class="review-product-row-v28">'+
       '<th class="review-identity-head-v28" colspan="'+idCols+'"><strong>'+esc28(activeArea28())+' — IDENTITAS STORE</strong>'+
       '<small>'+esc28(mode==='COMPARE'?'N+ Final menampilkan Before → After dalam satu cell.':'Tabel '+mode+' menggunakan struktur yang sama agar mudah dibandingkan.')+'</small></th>';
@@ -16055,37 +16119,8 @@
         head28('Matrix N+','matrix',it.plu,'review-product-sub-v28')+
         head28(mode==='COMPARE'?'N+ Before → After':('N+ Final '+mode),'final',it.plu,'review-product-sub-v28');
     });
-    html+='</tr></thead><tbody>';
-
-    stores.forEach(function(x){
-      var b=x.base||{},f=x.first||{};
-      html+='<tr>'+
-        '<td class="identity"><strong>'+esc28(b.rangeSales||'-')+'</strong></td>'+
-        '<td>'+esc28(f.rangeSalesRank||'-')+'</td>'+
-        '<td class="identity">'+esc28(period28(f))+'</td>'+
-        '<td class="identity">'+esc28(b.jenis||'-')+'</td>'+
-        '<td class="identity">'+esc28(b.type||'-')+'</td>'+
-        '<td>'+fmt28(b.spd)+'</td>'+
-        '<td>'+esc28(String(b.hk||'-'))+'</td>'+
-        '<td class="identity">'+esc28(x.branch||'-')+'</td>'+
-        '<td class="identity">'+esc28(b.kdStore||'-')+'</td>'+
-        '<td class="identity">'+esc28(b.namaStore||'-')+'</td>'+
-        '<td class="status-cell-v28">'+statusBadge28(storeStatus28_(x))+'</td>';
-
-      items.forEach(function(it){
-        var r=x.rows[it.plu];
-        if(!r){html+='<td colspan="6">-</td>';return;}
-        var cellClass='review-click-v28'+(pending28(r)?' review-cell-anomaly-v28':'');
-        var id=' data-record-id="'+esc28(r.id)+'"';
-        html+='<td class="'+cellClass+'"'+id+'>'+fmt28(r.asq,2)+'</td>'+
-          '<td class="'+cellClass+'"'+id+'>'+fmt28(r.contAsqPct,2)+'</td>'+
-          '<td class="'+cellClass+'"'+id+'>'+fmt28(r.targetQtyToko)+'</td>'+
-          '<td class="'+cellClass+'"'+id+'>'+(r.nPlusContrib==null?'-':fmt28(r.nPlusContrib))+'</td>'+
-          '<td class="'+cellClass+'"'+id+'>'+(r.matrixNPlus==null?'-':fmt28(r.matrixNPlus))+'</td>'+
-          (mode==='COMPARE'?compareCell28(r):singleFinalCell28(r,mode));
-      });
-      html+='</tr>';
-    });
+    html+='</tr></thead><tbody'+(virtual?' data-matrix-body-v45="'+mode+'"':'')+'>'+
+      reviewMatrixWindowHtmlV45_(context,mode,context.windowStarts[mode],REVIEW_MATRIX_ROW_HEIGHT_V45_);
 
     html+='</tbody></table></div>';
     return html;
@@ -16111,6 +16146,34 @@
     }
     left.addEventListener('scroll',function(){sync(left,right);},{passive:true});
     right.addEventListener('scroll',function(){sync(right,left);},{passive:true});
+  }
+
+  function bindMatrixVirtualScrollV45_(){
+    var context=reviewMatrixRenderContextV44_;
+    if(!context||!context.virtualActive)return;
+    var wrappers=document.querySelectorAll('#matrixTableContainer [data-matrix-virtual-v45]');
+    Array.prototype.forEach.call(wrappers,function(wrapper){
+      var scheduled=false;
+      wrapper.addEventListener('scroll',function(){
+        if(scheduled)return;
+        scheduled=true;
+        requestAnimationFrame(function(){
+          scheduled=false;
+          if(reviewMatrixRenderContextV44_!==context)return;
+          var mode=wrapper.getAttribute('data-matrix-virtual-v45');
+          var body=wrapper.querySelector('[data-matrix-body-v45="'+mode+'"]');
+          if(!body)return;
+          var row=body.querySelector('[data-matrix-store-v45]');
+          var measured=row&&row.getBoundingClientRect?row.getBoundingClientRect().height:0;
+          var rowHeight=measured>0?measured:REVIEW_MATRIX_ROW_HEIGHT_V45_;
+          var stores=sortedReviewStoresV45_(context,mode),size=Math.min(REVIEW_MATRIX_WINDOW_ROWS_V45_,stores.length);
+          var first=Math.floor(wrapper.scrollTop/rowHeight);
+          var start=Math.max(0,Math.min(Math.floor(first/20)*20-20,stores.length-size));
+          if(start===context.windowStarts[mode])return;
+          body.innerHTML=reviewMatrixWindowHtmlV45_(context,mode,start,rowHeight);
+        });
+      },{passive:true});
+    });
   }
 
   function reviewRowsV28_(){
@@ -16140,6 +16203,7 @@
     var rows=(state.filteredRows||[]).filter(function(r){return norm28(r.distributionType||'')===activeArea28();});
     var count=document.getElementById('recordCounter');if(count)count.textContent=fmt28(rows.length)+' record';
     if(!rows.length){
+      reviewMatrixRenderContextV44_=null;
       c.innerHTML=typeof emptyState==='function'?emptyState('Tidak ada data '+activeArea28(),'Ubah filter atau pastikan hasil Consolidation sudah tersedia.'):'Tidak ada data.';
       return;
     }
@@ -16155,7 +16219,8 @@
     }else{
       c.innerHTML=renderWorkbookV28_(rows,'COMPARE',false);
     }
-    reviewMatrixRenderContextV44_=null;
+    bindMatrixVirtualScrollV45_();
+    if(!reviewMatrixRenderContextV44_.virtualActive)reviewMatrixRenderContextV44_=null;
     bindMatrixClicksV28_();
   }
 
