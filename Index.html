@@ -13224,12 +13224,12 @@
     newValue=Math.floor(newValue+0.5);
     var oldValue=Number(row.nFinal)||0;
     if(newValue!==oldValue&&!reason){showEditValidation('Adjustment Reason wajib diisi ketika N+ berubah.','danger');return;}
-    if(newValue===oldValue){row.reviewStatus='RESOLVED';closeEditModal();updateAllViews();return;}
+    if(newValue===oldValue){row.reviewStatus='RESOLVED';closeEditModal();refreshReviewMutationV44_();return;}
     var previousStatus=row.status;
     row.nAdjusted=newValue; row.nAfterReview=newValue; row.nFinal=newValue; row.adjustment=newValue-(Number(row.nCalculated)||0); row.adjustmentReason=reason; row.reviewStatus='RESOLVED'; row.status='ADJUSTED';
     state.auditLog.push({timestamp:new Date().toISOString(),action:'MANUAL_ADJUSTMENT',user:'Dashboard User',recordId:row.id,branchCode:row.branchCode,kdStore:row.base.kdStore,namaStore:row.base.namaStore,plu:row.plu,product:row.desc,oldValue:oldValue,newValue:newValue,adjustment:row.adjustment,previousStatus:previousStatus,newStatus:'ADJUSTED',reason:reason});
     markProjectDirty('Adjustment '+row.branchCode+'/'+row.base.kdStore+'/'+row.plu+' belum disimpan.');
-    closeEditModal(); updateAllViews();
+    closeEditModal(); refreshReviewMutationV44_();
   };
 
   // Record-level final decision is a review checkpoint, not the project lock.
@@ -13244,7 +13244,7 @@
     if(!ok)return;
     var oldStatus=row.status; row.status='FINALIZED'; row.reviewStatus='CONFIRMED';
     state.auditLog.push({timestamp:new Date().toISOString(),action:'FINALIZE',user:'Dashboard User',recordId:row.id,branchCode:row.branchCode,kdStore:row.base.kdStore,namaStore:row.base.namaStore,plu:row.plu,product:row.desc,oldValue:row.nFinal,newValue:row.nFinal,adjustment:row.adjustment||0,previousStatus:oldStatus,newStatus:'FINALIZED',reason:'Record review checkpoint confirmed.'});
-    markProjectDirty('Status record berubah menjadi FINALIZED.'); closeEditModal(); updateAllViews();
+    markProjectDirty('Status record berubah menjadi FINALIZED.'); closeEditModal(); refreshReviewMutationV44_();
   };
 
   window.finalizeReviewed = async function () {
@@ -14481,7 +14481,7 @@
     var count=p.action==='CONFIRM'?confirmed:changed;if(!count){window.closeBulkPreviewV15_();showStatus('Tidak ada perubahan yang diterapkan.','info');return;}
     markProjectDirty((p.action==='CONFIRM'?'Bulk confirm ':'Bulk adjustment ')+p.batchId+' • '+count+' record belum disimpan.');
     state.bulkPreview=null;var m=document.getElementById('bulkPreviewModalV15');if(m){m.classList.remove('show');m.setAttribute('aria-hidden','true');}document.body.classList.remove('modal-open-app');
-    updateAllViews();window.updateBulkToolbarV15_();showStatus((p.action==='CONFIRM'?'Bulk confirm':'Bulk adjustment')+' berhasil diterapkan ke '+v15Fmt_(count)+' record. Klik Save to Spreadsheet untuk menyimpan.','success');
+    refreshReviewMutationV44_();window.updateBulkToolbarV15_();showStatus((p.action==='CONFIRM'?'Bulk confirm':'Bulk adjustment')+' berhasil diterapkan ke '+v15Fmt_(count)+' record. Klik Save to Spreadsheet untuk menyimpan.','success');
   };
 
   // Preserve original filters but add PLU / Range Sales / N+ filtering.
@@ -14872,7 +14872,7 @@
       });
       if(!changed&&!resolvedUpper)throw new Error('Tidak ada upper-limit warning atau nilai yang perlu diproses untuk produk ini.');
       markProjectDirty('Product review '+plu+' • '+changed+' adjustment • '+resolvedUpper+' upper warning direview.');
-      updateAllViews();setTimeout(function(){state.tableMode='product';window.renderReviewTable();},0);
+      refreshReviewMutationV44_();setTimeout(function(){state.tableMode='product';window.renderReviewTable();},0);
       showStatus('Produk '+plu+': '+changed+' nilai di-cap ke '+cap+'. '+(remaining?remaining+' record masih punya warning lain (C2/TAG/Buyer).':'Semua upper-limit review produk ini selesai.')+' Klik Save untuk menyimpan.','success');
     }catch(e){showStatus(e.message||String(e),'warning');}
   };
@@ -14883,7 +14883,7 @@
       var ok=await appConfirmV2_('Confirm product review','Tandai seluruh warning yang masih tersisa untuk PLU '+plu+' sebagai sudah direview tanpa mengubah nilai N+?','Gunakan ini setelah warning C2, TAG, Buyer, atau warning lain sudah benar-benar diperiksa.','Confirm Reviewed');if(!ok)return;
       var batch='PRODUCT-REVIEW-'+plu+'-'+Date.now(),now=new Date().toISOString(),count=0;
       rows.forEach(function(row){var prev=row.status||'NORMAL';row.reviewStatus='RESOLVED';count++;state.auditLog.push({timestamp:now,action:'PRODUCT_REVIEW_CONFIRMED',user:'Dashboard User',recordId:row.id,branchCode:row.branchCode,kdStore:row.base.kdStore,namaStore:row.base.namaStore,plu:row.plu,product:row.desc,oldValue:roundV16_(row.nFinal),newValue:roundV16_(row.nFinal),adjustment:0,previousStatus:prev,newStatus:prev,reason:'['+batch+'] Warning produk dikonfirmasi reviewed tanpa perubahan N+.'});});
-      markProjectDirty('Product '+plu+' confirmed reviewed • '+count+' record.');updateAllViews();setTimeout(function(){state.tableMode='product';window.renderReviewTable();},0);showStatus('Produk '+plu+' berhasil ditandai reviewed tanpa adjustment. Klik Save untuk menyimpan.','success');
+      markProjectDirty('Product '+plu+' confirmed reviewed • '+count+' record.');refreshReviewMutationV44_();setTimeout(function(){state.tableMode='product';window.renderReviewTable();},0);showStatus('Produk '+plu+' berhasil ditandai reviewed tanpa adjustment. Klik Save untuk menyimpan.','success');
     }catch(e){showStatus(e.message||String(e),'warning');}
   };
 
@@ -16353,7 +16353,8 @@
 
   function updateAllStatus29_(){
     try{
-      if(typeof updateAllViews==='function')updateAllViews();
+      if(typeof window.refreshReviewMutationV44_==='function')window.refreshReviewMutationV44_();
+      else if(typeof updateAllViews==='function')updateAllViews();
       else if(typeof window.renderReviewTable==='function')window.renderReviewTable();
     }catch(e){
       if(typeof window.renderReviewTable==='function')window.renderReviewTable();
@@ -17384,6 +17385,13 @@
     return (state.rows||[]).filter(pending38);
   }
 
+  window.refreshReviewMutationV44_=function(){
+    if(typeof updateOverview==='function')updateOverview();
+    if(typeof renderHistory==='function')renderHistory();
+    if(typeof window.applyFilters==='function')window.applyFilters();
+    if(typeof updateContextActions==='function')updateContextActions('review');
+  };
+
   function updateDecisionUi38(){
     var pending=pendingProjectRows38();
     var products={}, areas={};
@@ -17510,9 +17518,7 @@
         ' record Reviewed/Accepted tanpa perubahan N+.'
       );
 
-      if(typeof updateAllViews==='function')updateAllViews();
-      if(typeof window.renderReviewTable==='function')window.renderReviewTable();
-      setTimeout(updateDecisionUi38,0);
+      window.refreshReviewMutationV44_();
 
       showStatus(
         formatNumber(rows.length)+' record berhasil ditandai Reviewed/Accepted tanpa mengubah N+. Klik Save project sebelum lanjut ke SND.',
