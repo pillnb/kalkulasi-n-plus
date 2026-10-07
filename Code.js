@@ -5116,8 +5116,9 @@ function recomputeProjectSummary_(ss, projectId) {
     summary.totalStore=Object.keys(stores).length;summary.totalPLU=Object.keys(plus).length;summary.totalBranch=Object.keys(branches).length;
     summary.reviewProgress=summary.totalRecords?Math.round(((summary.totalRecords-summary.needReview)/summary.totalRecords)*1000)/10:0;
     summary.calculationComplete=summary.totalRecords>0&&rows.every(function(x){var v=x.values[info.map['NPlusCalculated']];return v!==''&&v!==null&&Number.isFinite(Number(v));});
-    var fp=findProjectRow_(ss,projectId),sndStatus=fp&&fp.data?String(fp.data.sndStatus||''):'',consolidationStatus=fp&&fp.data?String(fp.data.consolidationStatus||''):'',resumeStatus=fp&&fp.data?String(fp.data.resumeStatus||''):'';
-    var sndRollup=computeSndRollup_(ss,projectId),sndDone=sndStatus==='PROCESSED'||sndStatus==='NOT_REQUIRED';
+    var fp=found,sndStatus=fp&&fp.data?String(fp.data.sndStatus||''):'',consolidationStatus=fp&&fp.data?String(fp.data.consolidationStatus||''):'',resumeStatus=fp&&fp.data?String(fp.data.resumeStatus||''):'';
+    var sndSnapshot=readSndFeedbackSnapshot_(ss.getSheetByName(SHEET_SND_FEEDBACK));
+    var sndRollup=computeSndRollup_(ss,projectId,sndSnapshot),sndDone=sndStatus==='PROCESSED'||sndStatus==='NOT_REQUIRED';
     summary.allReady=summary.calculationComplete&&consolidationStatus==='COMPLETED';
     summary.finalizationProgress=[summary.targetOgmInvalidCount===0,summary.rawComplete,summary.calculationComplete,summary.allReady,summary.classificationComplete,summary.unresolvedAnomalyCount===0,sndDone&&sndRollup.unmatched===0&&sndRollup.duplicate===0&&sndRollup.conflict===0,resumeStatus==='READY'].filter(Boolean).length*100/8;
     summary.derivedStatus=deriveProjectStageV2_(fp?fp.data:{},summary);
@@ -6540,17 +6541,23 @@ function normalizeSndPluV35_(value) {
 // Operation-local snapshot for read-only summaries. Write workflows continue
 // to perform their own reads, including revalidation inside ScriptLock.
 function readSndFeedbackSnapshot_(sh) {
-  if (!sh || sh.getLastRow() <= 1) return { headerMap: {}, values: [] };
+  if (!sh) return { headerMap: {}, values: [] };
+  var lastRow = sh.getLastRow();
+  if (lastRow <= 1) return { headerMap: {}, values: [] };
+  var lastColumn = sh.getLastColumn();
+  var headers = sh.getRange(1, 1, 1, lastColumn).getValues()[0];
+  var headerMap = {};
+  headers.forEach(function (header, index) { headerMap[String(header)] = index; });
   return {
-    headerMap: headerIndexMap_(sh),
-    values: sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getValues()
+    headerMap: headerMap,
+    values: sh.getRange(2, 1, lastRow - 1, lastColumn).getValues()
   };
 }
 
 function latestSndBatchByAreaV35_(ss, projectId, snapshot) {
   var sh = (ss || getDb_()).getSheetByName(SHEET_SND_FEEDBACK);
   var out = { NASIONAL: '', TITIP: '' };
-  if (!sh || sh.getLastRow() <= 1) return out;
+  if (!sh || (snapshot ? !snapshot.values.length : sh.getLastRow() <= 1)) return out;
 
   var hm = snapshot ? snapshot.headerMap : headerIndexMap_(sh);
   var vals = snapshot ? snapshot.values : sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getValues();
@@ -7094,7 +7101,7 @@ function computeSndRollup_(ss, projectId, snapshot) {
   var rollup = blank();
   rollup.byArea = { NASIONAL: blank(), TITIP: blank() };
 
-  if (!sh || sh.getLastRow() <= 1) return rollup;
+  if (!sh || (snapshot ? !snapshot.values.length : sh.getLastRow() <= 1)) return rollup;
 
   var latest = latestSndBatchByAreaV35_(ss, projectId, snapshot);
   var hm = snapshot ? snapshot.headerMap : headerIndexMap_(sh);
