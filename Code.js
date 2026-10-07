@@ -7768,6 +7768,7 @@ function getSndFeedbackSummary(projectId) {
     var last = sh.getLastRow();
     var snapshot = readSndFeedbackSnapshot_(sh);
     var rows = [];
+    var processedHistoryRows = [];
     var historyCount = 0;
     var latest = latestSndBatchByAreaV35_(ss, projectId, snapshot);
 
@@ -7780,22 +7781,34 @@ function getSndFeedbackSummary(projectId) {
 
         var area = normalizeSndAreaV17_(r[hm['FeedbackArea']]);
         var batch = String(r[hm['UploadBatchID']] || '');
+        var o = {};
+        SND_FEEDBACK_HEADERS.forEach(function (h, i) {
+          o[SND_FEEDBACK_FIELD_KEYS[i]] = r[hm[h]];
+        });
+
+        if (String(r[hm['MatchStatus']] || '') === SND_MATCH_PROCESSED) {
+          processedHistoryRows.push(o);
+        }
+
         if (!area || !latest[area] || batch !== latest[area]) {
           historyCount++;
           return;
         }
 
-        var o = {};
-        SND_FEEDBACK_HEADERS.forEach(function (h, i) {
-          o[SND_FEEDBACK_FIELD_KEYS[i]] = r[hm[h]];
-        });
         rows.push(o);
       });
     }
 
+    processedHistoryRows.sort(function (a, b) {
+      var aTime = String(a.processedAt || a.uploadedAt || '');
+      var bTime = String(b.processedAt || b.uploadedAt || '');
+      return bTime.localeCompare(aTime);
+    });
+
     return jsonSafeForClient_({
       success: true,
       rows: rows,
+      processedHistoryRows: processedHistoryRows,
       historyCount: historyCount,
       currentBatchByArea: latest,
       rollup: computeSndRollup_(ss, projectId, snapshot),

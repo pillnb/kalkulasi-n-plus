@@ -1531,15 +1531,6 @@
       display: none;
     }
 
-    .sidebar-mobile-toggle {
-      display: none;
-      position: absolute;
-      left: 10px;
-      top: 50%;
-      transform: translateY(-50%);
-      z-index: 2;
-    }
-
     /* Upload + context/filter area stays compact; actions remain below. */
     .workspace-input-row {
       display: grid;
@@ -1621,39 +1612,58 @@
     }
 
     @media (max-width: 900px) {
-      :root { --sidebar-width: 0px; }
+      :root { --sidebar-width: 70px; }
 
       .app-sidebar {
-        width: 232px;
-        transform: translateX(-100%);
-        top: 0;
+        width: var(--sidebar-width);
+        transform: none;
+        padding-left: 10px;
+        padding-right: 10px;
       }
 
-      body.sidebar-mobile-open .app-sidebar {
-        transform: translateX(0);
+      .sidebar-brand {
+        justify-content: center;
+        padding-left: 0;
+        padding-right: 0;
+      }
+
+      .sidebar-logo {
+        width: 50px;
+        height: 50px;
+      }
+
+      .sidebar-logo .sidebar-logo-expanded {
+        display: none;
+      }
+
+      .sidebar-logo .sidebar-logo-collapsed {
+        display: block;
+      }
+
+      .sidebar-brand-copy,
+      .sidebar-section-label,
+      .sidebar-nav .nav-tab span,
+      .sidebar-workflow,
+      .sidebar-footer,
+      .sidebar-toggle {
+        display: none;
+      }
+
+      .sidebar-nav .nav-tab {
+        justify-content: center;
+        padding: 11px 6px;
+      }
+
+      .sidebar-nav .nav-tab i {
+        width: auto;
+        font-size: 16px;
       }
 
       .page,
       .topbar,
       body.sidebar-collapsed .page,
       body.sidebar-collapsed .topbar {
-        margin-left: 0;
-      }
-
-      .sidebar-mobile-toggle {
-        display: grid;
-        place-items: center;
-        width: 34px;
-        height: 34px;
-        border: 1px solid var(--line);
-        border-radius: 9px;
-        background: #fff;
-        color: var(--alf-blue);
-        cursor: pointer;
-      }
-
-      .topbar {
-        padding: 0 15px 0 54px;
+        margin-left: var(--sidebar-width);
       }
 
       .workspace-input-row {
@@ -2823,7 +2833,7 @@
 
     @media (max-width: 600px) {
       .topbar {
-        padding: 0 10px 0 54px;
+        padding: 0 10px;
       }
 
       .topbar-context {
@@ -4284,12 +4294,65 @@
     color:var(--muted);
     font-size:9px;
   }
+  .snd-decision-history-v49{
+    margin-top:16px;
+    border:1px solid var(--line);
+    border-radius:14px;
+    background:#fff;
+    overflow:hidden;
+  }
+  .snd-history-head-v49{
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:12px;
+    padding:14px 16px;
+    border-bottom:1px solid var(--line);
+    background:#fbfcfe;
+  }
+  .snd-history-title-v49{
+    font-size:13px;
+    font-weight:900;
+  }
+  .snd-history-sub-v49{
+    margin-top:3px;
+    color:var(--muted);
+    font-size:9px;
+  }
+  .snd-history-filters-v49{
+    display:flex;
+    gap:7px;
+    flex-wrap:wrap;
+  }
+  .snd-history-filters-v49 .filter-control{
+    min-width:140px;
+  }
+  .snd-history-summary-v49{
+    display:flex;
+    flex-wrap:wrap;
+    gap:7px;
+    padding:10px 16px;
+    border-bottom:1px solid var(--line);
+  }
+  .snd-history-impact-v49{
+    font-weight:850;
+    white-space:nowrap;
+  }
+  .snd-history-impact-v49.wh{color:#b42318;}
+  .snd-history-impact-v49.setting{color:#157347;}
   @media(max-width:800px){
     .snd-wh-preview-head-v43{
       flex-direction:column;
     }
     .snd-wh-preview-kpis-v43{
       justify-content:flex-start;
+    }
+    .snd-history-head-v49{
+      align-items:stretch;
+      flex-direction:column;
+    }
+    .snd-history-filters-v49 .filter-control{
+      flex:1 1 140px;
     }
   }
 </style>
@@ -4323,49 +4386,49 @@
     <div class="sidebar-scroll-area" id="sidebarScrollArea">
     <div class="sidebar-section-label">Project</div>
     <nav class="sidebar-nav" aria-label="Project navigation">
-      <button class="nav-tab" data-view="prep" onclick="switchView('prep')">
+      <button class="nav-tab" data-view="prep" onclick="switchView('prep')" title="Data Preparation">
         <i class="bi bi-cloud-arrow-up"></i><span>Data Preparation</span>
       </button>
-      <button class="nav-tab" data-view="projects" onclick="switchView('projects')">
+      <button class="nav-tab" data-view="projects" onclick="switchView('projects')" title="Historical Calculation">
         <i class="bi bi-calendar3"></i><span>Historical Calculation</span>
       </button>
     </nav>
 
     <div class="sidebar-section-label">Workspace</div>
     <nav class="sidebar-nav" aria-label="Workspace navigation">
-      <button class="nav-tab active" data-view="overview" onclick="switchView('overview')">
+      <button class="nav-tab active" data-view="overview" onclick="switchView('overview')" title="Overview">
         <i class="bi bi-grid-1x2-fill"></i><span>Overview</span>
       </button>
-      <button class="nav-tab" data-view="calculation" onclick="switchView('calculation')">
+      <button class="nav-tab" data-view="calculation" onclick="switchView('calculation')" title="Calculation">
         <i class="bi bi-calculator"></i><span>Calculation</span>
       </button>
-      <button class="nav-tab" data-view="consolidation" onclick="switchView('consolidation')">
+      <button class="nav-tab" data-view="consolidation" onclick="switchView('consolidation')" title="Consolidation">
         <i class="bi bi-diagram-3"></i><span>Consolidation</span>
       </button>
-      <button class="nav-tab" data-view="review" onclick="switchView('review')">
+      <button class="nav-tab" data-view="review" onclick="switchView('review')" title="Review Data">
         <i class="bi bi-table"></i><span>Review Data</span>
       </button>
-      <button class="nav-tab" data-view="validation" onclick="switchView('validation')">
+      <button class="nav-tab" data-view="validation" onclick="switchView('validation')" title="Validation">
         <i class="bi bi-shield-check"></i><span>Validation</span>
       </button>
-      <button class="nav-tab" data-view="sndfeedback" onclick="switchView('sndfeedback')">
+      <button class="nav-tab" data-view="sndfeedback" onclick="switchView('sndfeedback')" title="SND Feedback">
         <i class="bi bi-arrow-left-right"></i><span>SND Feedback</span>
       </button>
-      <button class="nav-tab" data-view="resume" onclick="switchView('resume')">
+      <button class="nav-tab" data-view="resume" onclick="switchView('resume')" title="Resume Branch">
         <i class="bi bi-list-check"></i><span>Resume Branch</span>
       </button>
     </nav>
 
     <div class="sidebar-section-label">Audit</div>
     <nav class="sidebar-nav" aria-label="Audit navigation">
-      <button class="nav-tab" data-view="history" onclick="switchView('history')">
+      <button class="nav-tab" data-view="history" onclick="switchView('history')" title="Adjustment History">
         <i class="bi bi-clock-history"></i><span>Adjustment History</span>
       </button>
     </nav>
 
     <div class="sidebar-section-label">Output</div>
     <nav class="sidebar-nav" aria-label="Output navigation">
-      <button class="nav-tab" data-view="finalization" onclick="switchView('finalization')">
+      <button class="nav-tab" data-view="finalization" onclick="switchView('finalization')" title="Finalization">
         <i class="bi bi-flag-fill"></i><span>Finalization</span>
       </button>
     </nav>
@@ -4385,10 +4448,6 @@
   </aside>
 
   <header class="topbar">
-    <button class="sidebar-mobile-toggle" type="button" onclick="toggleMobileSidebar()" title="Open Menu">
-      <i class="bi bi-list"></i>
-    </button>
-
     <div class="topbar-context">
       <div class="topbar-eyebrow">KALKULASI N PLUS</div>
       <div class="topbar-project-name" id="topProjectName">Belum ada project aktif</div>
@@ -4427,7 +4486,7 @@
       </a>
       <button class="app-btn btn-outline-app" type="button" onclick="openResetModal()" title="Reset tampilan tanpa menghapus project">
         <i class="bi bi-arrow-counterclockwise"></i>
-        Reset Tampilan
+        Reset Sesi
       </button>
     </div>
   </header>
@@ -5756,6 +5815,31 @@
           <div class="empty-state">Belum ada data.</div>
         </div>
 
+        <div class="snd-decision-history-v49">
+          <div class="snd-history-head-v49">
+            <div>
+              <div class="snd-history-title-v49"><i class="bi bi-clock-history"></i> Riwayat Keputusan SND</div>
+              <div class="snd-history-sub-v49">Branch dan produk dari seluruh feedback yang sudah diproses</div>
+            </div>
+            <div class="snd-history-filters-v49">
+              <select id="sndHistoryAreaV49" class="filter-control" onchange="renderSndDecisionHistoryV49_()">
+                <option value="">Semua Area</option>
+                <option value="NASIONAL">NASIONAL</option>
+                <option value="TITIP">TITIP</option>
+              </select>
+              <select id="sndHistoryActionV49" class="filter-control" onchange="renderSndDecisionHistoryV49_()">
+                <option value="">Semua Aksi</option>
+                <option value="Alokasi WH">Alokasi WH</option>
+                <option value="Setting N+">Setting N+</option>
+              </select>
+            </div>
+          </div>
+          <div id="sndHistorySummaryV49" class="snd-history-summary-v49"></div>
+          <div id="sndHistoryTableV49" class="history-wrap">
+            <div class="empty-state">Belum ada feedback yang diproses.</div>
+          </div>
+        </div>
+
         <div id="sndWhPreviewV43" class="snd-wh-preview-v43">
           <div class="snd-wh-preview-head-v43">
             <div>
@@ -6149,7 +6233,8 @@
 
     // Bulk Review V15 — local UI selection + preview only.
     selectedRecordIds: new Set(),
-    bulkPreview: null
+    bulkPreview: null,
+    sndProcessedHistoryV49: []
   };
 
 
@@ -6439,6 +6524,8 @@
 
     state.selectedRecordIds = new Set();
     state.bulkPreview = null;
+    state.sndProcessedHistoryV49 = [];
+    if (typeof window.renderSndDecisionHistoryV49_ === "function") window.renderSndDecisionHistoryV49_();
 
     state.tableMode = "product";
     state.reviewMatrixMode = "COMPARE";
@@ -10131,14 +10218,9 @@
     }
   }
 
-  function toggleMobileSidebar() {
-    document.body.classList.toggle("sidebar-mobile-open");
-  }
-
   function switchView(
     viewName
   ) {
-    document.body.classList.remove("sidebar-mobile-open");
     updateContextActions(viewName);
 
     document
@@ -10426,6 +10508,8 @@
     state.isDirty = false;
     state.saveInProgress = false;
     state.savedAuditLength = 0;
+    state.sndProcessedHistoryV49 = [];
+    if (typeof window.renderSndDecisionHistoryV49_ === "function") window.renderSndDecisionHistoryV49_();
 
     // Clear local file inputs and selectors.
     const targetFile = document.getElementById("targetFile");
@@ -17476,6 +17560,80 @@
     body.innerHTML=html||'<div class="snd-wh-empty-v43">Belum ada branch Alokasi WH yang dapat ditampilkan.</div>';
   }
 
+  window.renderSndDecisionHistoryV49_=function(){
+    var table=document.getElementById('sndHistoryTableV49');
+    var summary=document.getElementById('sndHistorySummaryV49');
+    if(!table||!summary)return;
+
+    var areaEl=document.getElementById('sndHistoryAreaV49');
+    var actionEl=document.getElementById('sndHistoryActionV49');
+    var area=u32(areaEl&&areaEl.value);
+    var action=String(actionEl&&actionEl.value||'');
+    var all=Array.isArray(state.sndProcessedHistoryV49)?state.sndProcessedHistoryV49:[];
+    var rows=all.filter(function(row){
+      if(area&&u32(row.feedbackArea)!==area)return false;
+      if(action&&String(row.sndAction||'')!==action)return false;
+      return true;
+    });
+
+    var branchSet={},pluSet={},whCount=0,settingCount=0,storeCount=0;
+    rows.forEach(function(row){
+      var branch=String(row.branch||'').trim();
+      var plu=String(row.plu||'').trim();
+      if(branch)branchSet[u32(row.feedbackArea)+'|'+u32(branch)]=1;
+      if(plu)pluSet[plu]=1;
+      if(u32(row.sndAction)==='ALOKASI WH')whCount++;
+      if(u32(row.sndAction)==='SETTING N+')settingCount++;
+      storeCount+=Number(row.matchedStoreCount||0);
+    });
+
+    summary.innerHTML=
+      '<span class="snd-wh-chip-v43"><strong>'+formatNumber(rows.length)+'</strong> keputusan</span>'+
+      '<span class="snd-wh-chip-v43"><strong>'+formatNumber(Object.keys(branchSet).length)+'</strong> branch</span>'+
+      '<span class="snd-wh-chip-v43"><strong>'+formatNumber(Object.keys(pluSet).length)+'</strong> PLU</span>'+
+      '<span class="snd-wh-chip-v43"><strong>'+formatNumber(storeCount)+'</strong> store</span>'+
+      '<span class="snd-wh-chip-v43"><strong>'+formatNumber(whCount)+'</strong> Alokasi WH</span>'+
+      '<span class="snd-wh-chip-v43"><strong>'+formatNumber(settingCount)+'</strong> Setting N+</span>';
+
+    if(!rows.length){
+      table.innerHTML=emptyState(
+        all.length?'Tidak ada riwayat sesuai filter':'Belum ada feedback yang diproses',
+        all.length?'Ubah filter area atau aksi.':'Riwayat akan tampil setelah Process SND berhasil.'
+      );
+      return;
+    }
+
+    var productByPlu={};
+    (state.rows||[]).forEach(function(row){
+      var plu=String(row.plu||'').trim();
+      if(plu&&!productByPlu[plu])productByPlu[plu]=String(row.desc||row.product||'').trim();
+    });
+
+    var h='<table><thead><tr>'+
+      '<th>Diproses</th><th>Area</th><th>Branch</th><th>Produk</th><th>Aksi SND</th>'+
+      '<th>Dampak N+</th><th>Store</th><th>File</th><th>Diproses Oleh</th>'+
+      '</tr></thead><tbody>';
+
+    rows.forEach(function(row){
+      var wh=u32(row.sndAction)==='ALOKASI WH';
+      var plu=String(row.plu||'-');
+      var product=productByPlu[plu]||'';
+      h+='<tr>'+
+        '<td>'+formatDateTime(row.processedAt)+'</td>'+
+        '<td><strong>'+esc32(row.feedbackArea||'-')+'</strong></td>'+
+        '<td><strong>'+esc32(row.branch||'-')+'</strong></td>'+
+        '<td><strong>'+esc32(plu)+'</strong>'+(product?'<div class="text-muted">'+esc32(product)+'</div>':'')+'</td>'+
+        '<td><span class="badge-app '+(wh?'badge-danger':'badge-normal')+'">'+esc32(row.sndAction||'-')+'</span></td>'+
+        '<td><span class="snd-history-impact-v49 '+(wh?'wh':'setting')+'">'+(wh?'N+ Final = 0':'Nilai review dipertahankan')+'</span></td>'+
+        '<td>'+formatNumber(row.matchedStoreCount||0)+'</td>'+
+        '<td>'+esc32(row.sourceFileName||'-')+'</td>'+
+        '<td>'+esc32(row.processedBy||'-')+'</td>'+
+        '</tr>';
+    });
+
+    table.innerHTML=h+'</tbody></table>';
+  };
+
   window.renderSndFeedbackView=function(){
     if(!state.currentProjectId)return;
     callServer('getSndFeedbackSummary',[state.currentProjectId]).then(function(res){
@@ -17484,6 +17642,8 @@
       if(!res||!res.success)throw new Error(res&&res.message||'Gagal memuat SND.');
 
       var roll=res.rollup||{},by=roll.byArea||{},req=res.requiredAreas||{};
+      state.sndProcessedHistoryV49=Array.isArray(res.processedHistoryRows)?res.processedHistoryRows:[];
+      window.renderSndDecisionHistoryV49_();
       renderSndWhPreviewV43_(res.rows||[]);
       function areaUi(area,suffix){
         var r=by[area]||{total:0,pending:0,matched:0,unmatched:0,duplicate:0,conflict:0,processed:0};
@@ -17557,6 +17717,8 @@
       if(x)x.innerHTML=emptyState('Gagal memuat data SND',e.message||'');
       var p=document.getElementById('sndWhPreviewBodyV43');
       if(p)p.innerHTML='<div class="snd-wh-empty-v43">Gagal memuat preview Alokasi WH: '+esc32(e.message||e)+'</div>';
+      var h=document.getElementById('sndHistoryTableV49');
+      if(h)h.innerHTML=emptyState('Gagal memuat riwayat SND',e.message||'');
     });
   };
 
