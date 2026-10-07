@@ -12,6 +12,7 @@ function parse(source) {
 const oldNodes = parse(original), newNodes = parse(current);
 const changed = new Set(['writeAuditRow_', 'appendAuditEntriesBulkV7_',
   'readSndFeedbackSnapshot_', 'recomputeProjectSummary_',
+  'buildFinalizationDiagnosticsV12_', 'computeFinalizationChecklistV2_', 'canFinalizeProject_',
   'latestSndBatchByAreaV35_', 'computeSndRollup_', 'computeSndOverallStatusV17_', 'getSndFeedbackSummary',
   'finalizeProject']);
 const functions = new Map(newNodes.filter(n => n.type === 'FunctionDeclaration').map(n => [n.id.name, n]));

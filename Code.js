@@ -5076,10 +5076,11 @@ function recalcClassificationV2_(ss, projectId, records) {
   return { records: records, missing: missing };
 }
 
-function recomputeProjectSummary_(ss, projectId) {
+function recomputeProjectSummary_(ss, projectId, operationContext) {
   try {
-    var found = findProjectRow_(ss, projectId);
-    var sh = ensureRecordSchema_(ss, projectId), info = rowObjByRecordHeaderV2_(sh), rows = info.rows;
+    var found = operationContext && operationContext.found !== undefined ? operationContext.found : findProjectRow_(ss, projectId);
+    var sh = operationContext && operationContext.recordSheet ? operationContext.recordSheet : ensureRecordSchema_(ss, projectId);
+    var info = operationContext && operationContext.recordInfo ? operationContext.recordInfo : rowObjByRecordHeaderV2_(sh), rows = info.rows;
     var summary = {totalRecords:0,totalStore:0,totalPLU:0,totalBranch:0,normal:0,needReview:0,adjusted:0,finalized:0,reviewProgress:0,nPlusCalculated:0,nPlusFinal:0,nPlusChange:0,nationalRecords:0,titipRecords:0,unclassifiedRecords:0,finalizationProgress:0,targetOgmReady:true,targetOgmInvalidCount:0,rawComplete:true,calculationComplete:false,allReady:false,classificationComplete:true,validationBlockingCount:0,unresolvedAnomalyCount:0,adjustmentCount:0,resumeGeneratedAt:found&&found.data?found.data.resumeGeneratedAt||'':'',exportGeneratedAt:found&&found.data?found.data.exportGeneratedAt||'':''};
     if (!rows.length) { summary.derivedStatus='DRAFT'; return summary; }
     var stores={},plus={},branches={};
@@ -5117,8 +5118,8 @@ function recomputeProjectSummary_(ss, projectId) {
     summary.reviewProgress=summary.totalRecords?Math.round(((summary.totalRecords-summary.needReview)/summary.totalRecords)*1000)/10:0;
     summary.calculationComplete=summary.totalRecords>0&&rows.every(function(x){var v=x.values[info.map['NPlusCalculated']];return v!==''&&v!==null&&Number.isFinite(Number(v));});
     var fp=found,sndStatus=fp&&fp.data?String(fp.data.sndStatus||''):'',consolidationStatus=fp&&fp.data?String(fp.data.consolidationStatus||''):'',resumeStatus=fp&&fp.data?String(fp.data.resumeStatus||''):'';
-    var sndSnapshot=readSndFeedbackSnapshot_(ss.getSheetByName(SHEET_SND_FEEDBACK));
-    var sndRollup=computeSndRollup_(ss,projectId,sndSnapshot),sndDone=sndStatus==='PROCESSED'||sndStatus==='NOT_REQUIRED';
+    var sndSnapshot=operationContext&&operationContext.sndSnapshot?operationContext.sndSnapshot:readSndFeedbackSnapshot_(ss.getSheetByName(SHEET_SND_FEEDBACK));
+    var sndRollup=operationContext&&operationContext.sndRollup?operationContext.sndRollup:computeSndRollup_(ss,projectId,sndSnapshot),sndDone=sndStatus==='PROCESSED'||sndStatus==='NOT_REQUIRED';
     summary.allReady=summary.calculationComplete&&consolidationStatus==='COMPLETED';
     summary.finalizationProgress=[summary.targetOgmInvalidCount===0,summary.rawComplete,summary.calculationComplete,summary.allReady,summary.classificationComplete,summary.unresolvedAnomalyCount===0,sndDone&&sndRollup.unmatched===0&&sndRollup.duplicate===0&&sndRollup.conflict===0,resumeStatus==='READY'].filter(Boolean).length*100/8;
     summary.derivedStatus=deriveProjectStageV2_(fp?fp.data:{},summary);
@@ -5357,11 +5358,24 @@ function markResumeReviewed(projectId, userName) {
   } catch (err) { return friendlyError_('markResumeReviewedV2', err); }
 }
 
-function buildFinalizationDiagnosticsV12_(ss, projectId) {
+function buildFinalizationContextV46_(ss, projectId) {
   var found = findProjectRow_(ss, projectId);
+  if (!found) return { found:null, recordSheet:null, recordInfo:{map:{},rows:[]}, records:[], sndSnapshot:null, sndRollup:null };
+  var recordSheet = ensureRecordSchema_(ss, projectId);
+  var recordInfo = rowObjByRecordHeaderV2_(recordSheet);
+  var records = recordInfo.rows.map(function(x){ return recordRowToObject_(recordInfo.map, x.values); });
+  var sndSnapshot = readSndFeedbackSnapshot_(ss.getSheetByName(SHEET_SND_FEEDBACK));
+  return {
+    found:found, recordSheet:recordSheet, recordInfo:recordInfo, records:records,
+    sndSnapshot:sndSnapshot, sndRollup:computeSndRollup_(ss, projectId, sndSnapshot)
+  };
+}
+
+function buildFinalizationDiagnosticsV12_(ss, projectId, operationContext) {
+  var context = operationContext || buildFinalizationContextV46_(ss, projectId);
+  var found = context.found;
   var row = found ? found.data : {};
-  var data = getProjectRecordsV2_(ss, projectId);
-  var rows = data.rows || [];
+  var rows = context.records || [];
   var d = {
     totalRecords: rows.length,
     targetMissingRecords: 0, targetMissingPlu: {}, targetInvalidRecords: 0,
@@ -5372,7 +5386,7 @@ function buildFinalizationDiagnosticsV12_(ss, projectId) {
     adjustedDecisionCount: 0, adjustmentPendingCount: 0,
     negativeNPlus: 0, staticFlagsInvalid: 0, c2Missing: 0,
     ruleUnknown: 0, ruleConflict: 0, productMasterMissing: 0, periodMissing: 0,
-    snd: computeSndRollup_(ss, projectId),
+    snd: context.sndRollup || computeSndRollup_(ss, projectId),
     sndStatus: String(row.sndStatus || ''),
     resumeStatus: String(row.resumeStatus || ''),
     consolidationStatus: String(row.consolidationStatus || '')
@@ -5446,9 +5460,10 @@ function buildFinalizationDiagnosticsV12_(ss, projectId) {
   return d;
 }
 
-function computeFinalizationChecklistV2_(ss, projectId) {
-  var found = findProjectRow_(ss, projectId), row = found ? found.data : {};
-  var d = buildFinalizationDiagnosticsV12_(ss, projectId);
+function computeFinalizationChecklistV2_(ss, projectId, operationContext) {
+  var context = operationContext || buildFinalizationContextV46_(ss, projectId);
+  var d = context.finalizationDiagnostics || buildFinalizationDiagnosticsV12_(ss, projectId, context);
+  context.finalizationDiagnostics = d;
   var sndDone = d.sndStatus === 'PROCESSED' || d.sndStatus === 'NOT_REQUIRED';
   var checklist = [
     {
@@ -5513,11 +5528,12 @@ function computeFinalizationChecklistV2_(ss, projectId) {
 }
 
 function canFinalizeProject_(ss, projectId) {
-  var found = findProjectRow_(ss, projectId);
+  var context = buildFinalizationContextV46_(ss, projectId);
+  var found = context.found;
   if (!found) return { ok:false, reasons:['Project tidak ditemukan.'], checklist:[] };
-  var checklist = computeFinalizationChecklistV2_(ss, projectId);
+  var checklist = computeFinalizationChecklistV2_(ss, projectId, context);
   var reasons = checklist.filter(function(c){return !c.met && c.blocking !== false;}).map(function(c){return 'BLOCKED: ' + c.label + (c.detail ? ' — ' + c.detail : '');});
-  return { ok:reasons.length===0, reasons:reasons, checklist:checklist, summary:recomputeProjectSummary_(ss, projectId), diagnostics:buildFinalizationDiagnosticsV12_(ss, projectId) };
+  return { ok:reasons.length===0, reasons:reasons, checklist:checklist, summary:recomputeProjectSummary_(ss, projectId, context), diagnostics:context.finalizationDiagnostics, operationContext:context };
 }
 
 function getFinalizationStatus(projectId) {
@@ -5565,12 +5581,12 @@ function finalizeRecordRowsBatchV44_(ss, sh, info, projectId, user, now) {
 function finalizeProject(projectId, updatedRecords, userName) {
   try {
     return withLock_(function () {
-      var ss = getDb_(), found=findProjectRow_(ss,projectId), user=getCurrentUser_(userName), gate=canFinalizeProject_(ss,projectId);
+      var ss = getDb_(), user=getCurrentUser_(userName), gate=canFinalizeProject_(ss,projectId), context=gate.operationContext, found=context&&context.found;
       if (!found) return {success:false,message:'Project tidak ditemukan.'};
       if (!gate.ok) return {success:false,message:'Belum dapat final:\n'+gate.reasons.join('\n'),reasons:gate.reasons,checklist:gate.checklist};
-      var sh=ensureRecordSchema_(ss,projectId), info=rowObjByRecordHeaderV2_(sh), now=nowIso_();
+      var sh=context.recordSheet, info=context.recordInfo, now=nowIso_();
       finalizeRecordRowsBatchV44_(ss, sh, info, projectId, user, now);
-      var summary=recomputeProjectSummary_(ss,projectId);
+      var summary=recomputeProjectSummary_(ss,projectId,{found:found,sndSnapshot:context.sndSnapshot,sndRollup:context.sndRollup});
       var updated=updateProjectRowV2_(ss,projectId,Object.assign({},summary,{status:'FINALIZED',projectStage:'FINALIZED',finalStatus:'LOCKED'}),user);
       return {success:true,project:jsonSafeForClient_(updated)};
     });
