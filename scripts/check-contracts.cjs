@@ -14,7 +14,7 @@ const changed = new Set(['writeAuditRow_', 'appendAuditEntriesBulkV7_',
   'readSndFeedbackSnapshot_', 'recomputeProjectSummary_',
   'buildFinalizationDiagnosticsV12_', 'computeFinalizationChecklistV2_', 'canFinalizeProject_',
   'latestSndBatchByAreaV35_', 'computeSndRollup_', 'computeSndOverallStatusV17_', 'getSndFeedbackSummary',
-  'finalizeProject']);
+  'finalizeProject', 'runProjectCalculation']);
 const functions = new Map(newNodes.filter(n => n.type === 'FunctionDeclaration').map(n => [n.id.name, n]));
 const normalize = text => text.replace(/\r\n/g, '\n');
 let unchanged = 0, endpoints = 0;
@@ -34,10 +34,11 @@ const constants = (nodes, source) => nodes.filter(n => n.type !== 'FunctionDecla
 assert.deepEqual(constants(newNodes, current), constants(oldNodes, original), 'Backend constants/schema/initialization changed');
 
 const explicit = new Set(['buildFilters', 'updateAllViews', 'applyFilters', 'mapRowToServerRecord', 'mapServerRecordToClientRow',
+  'setProcessing',
   'saveAdjustment', 'markCurrentFinal', 'applyBulkPreviewV15_', 'applyProductCapV16_',
   'confirmProductNoAdjustmentV16_', 'saveAllProductAdjustmentsV29_',
   'confirmAllProductReviewedV29_', 'confirmAllRemainingProjectV38_',
-  'renderFinalizationView', 'finalizeProjectNow', 'downloadExcel']);
+  'renderFinalizationView', 'finalizeProjectNow', 'downloadExcel', 'processCalculations']);
 const numericNames = /\b(nV4_|v15N_|numV16_|v17Num|num28|num29)\b/g;
 let frontend = 0;
 for (const name of Object.keys(before)) {

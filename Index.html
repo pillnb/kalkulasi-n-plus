@@ -6374,22 +6374,15 @@
     isProcessing
   ) {
 
-    const btn =
-      document.getElementById(
-        "btnCalculate"
-      );
-
-    if (!btn) return;
-
-    btn.disabled =
-      isProcessing;
-
-    btn.innerHTML =
-      isProcessing
-
+    const buttons = Array.from(document.querySelectorAll('.calc-toolbar-btn'));
+    const primary = document.getElementById("btnCalculate");
+    if (primary && buttons.indexOf(primary) < 0) buttons.push(primary);
+    buttons.forEach(function (btn) {
+      btn.disabled = !!isProcessing;
+      btn.innerHTML = isProcessing
         ? '<span class="loader"></span> Memproses...'
-
         : '<i class="bi bi-arrow-repeat"></i> Run / Recalculate';
+    });
 
   }
 
@@ -13119,10 +13112,94 @@
 
   // Actual calculation entry uses the existing server-side API, but the promo
   // and project period always come from the active project created in the web UI.
+  var CALC_TRANSFER_CHUNK_CHARS_V48_=400000;
+  var CALC_DIRECT_JSON_LIMIT_V48_=400000;
+
+  function splitCalculationPayloadV48_(text){
+    var chunks=[],start=0;
+    while(start<text.length){
+      var end=Math.min(start+CALC_TRANSFER_CHUNK_CHARS_V48_,text.length);
+      if(end<text.length&&end>start&&/[\uD800-\uDBFF]/.test(text.charAt(end-1)))end--;
+      chunks.push(text.substring(start,end));
+      start=end;
+    }
+    return chunks.length?chunks:[''];
+  }
+
+  function calculationTransportErrorV48_(error){
+    var message=String(error&&error.message||error||'');
+    return /HTTP\s*0|NETWORKERROR|CONNECTION FAILURE|FAILED TO FETCH/i.test(message);
+  }
+
+  async function materializeCalculationResultV48_(result,projectId){
+    if(!result||result.resultTransport!=='CHUNKED_V48')return result;
+    var token=String(result.transferToken||''),total=Number(result.totalChunks)||0,chunks=[];
+    if(!token||total<=0)throw new Error('Manifest hasil Calculate bertahap tidak lengkap.');
+    try{
+      for(var i=0;i<total;i++){
+        setLocalCalculationProgressV2_(96+Math.round(((i+1)/total)*4),9,'Mengambil hasil Calculate '+(i+1)+'/'+total+'...','RESULT_TRANSFER');
+        var part=await callServer('getCalculationResultChunkV48',[projectId,token,i]);
+        if(!part||!part.success)throw new Error(part&&part.message||('Chunk hasil Calculate '+(i+1)+' gagal dimuat.'));
+        chunks.push(String(part.data||''));
+      }
+      return JSON.parse(chunks.join(''));
+    }finally{
+      try{await callServer('finishCalculationResultTransferV48',[projectId,token]);}catch(e){}
+    }
+  }
+
+  async function recoverCalculationResultV48_(projectId,originalError){
+    if(!calculationTransportErrorV48_(originalError))throw originalError;
+    for(var attempt=0;attempt<8;attempt++){
+      try{
+        var latest=await callServer('getLatestCalculationResultTransferV48',[projectId]);
+        if(latest&&latest.success&&latest.available)return materializeCalculationResultV48_(latest,projectId);
+        var progress=await callServer('getCalculationProgress',[projectId]);
+        var p=progress&&progress.progress, status=String(p&&p.status||'').toUpperCase();
+        if(status==='FAILED')throw new Error(p.message||'Calculation gagal di server.');
+      }catch(recoveryError){
+        if(!calculationTransportErrorV48_(recoveryError))throw recoveryError;
+      }
+      await new Promise(function(resolve){setTimeout(resolve,1500);});
+    }
+    throw new Error('Koneksi ke Apps Script terputus sebelum hasil Calculate dapat diambil. Source project sudah disimpan bila proses server sempat selesai; klik Recalculate untuk melanjutkan tanpa upload ulang. Detail: '+String(originalError&&originalError.message||originalError));
+  }
+
+  async function callCalculationEndpointV48_(fnName,args,projectId){
+    try{
+      var result=await callServer(fnName,args);
+      return await materializeCalculationResultV48_(result,projectId);
+    }catch(error){
+      return await recoverCalculationResultV48_(projectId,error);
+    }
+  }
+
+  async function runCalculationPayloadV48_(payload,projectId){
+    var json=JSON.stringify(payload);
+    if(json.length<=CALC_DIRECT_JSON_LIMIT_V48_){
+      return callCalculationEndpointV48_('runProjectCalculation',[payload],projectId);
+    }
+    var chunks=splitCalculationPayloadV48_(json),total=chunks.length,begin=await callServer('beginCalculationSourceTransferV48',[projectId,total]);
+    if(!begin||!begin.success)throw new Error(begin&&begin.message||'Gagal memulai transfer source Calculate.');
+    var token=String(begin.token||'');
+    try{
+      for(var i=0;i<total;i++){
+        setLocalCalculationProgressV2_(8+Math.round(((i+1)/total)*7),3,'Mengirim source Calculate '+(i+1)+'/'+total+'...','SOURCE_TRANSFER');
+        var part=chunks[i];
+        var uploaded=await callServer('uploadCalculationSourceChunkV48',[projectId,token,i,part]);
+        if(!uploaded||!uploaded.success)throw new Error(uploaded&&uploaded.message||('Transfer source chunk '+(i+1)+' gagal.'));
+      }
+      return await callCalculationEndpointV48_('runProjectCalculationFromTransferV48',[projectId,token],projectId);
+    }finally{
+      try{await callServer('finishCalculationSourceTransferV48',[projectId,token]);}catch(e){}
+    }
+  }
+
   window.processCalculations = async function () {
     var targetInput=document.getElementById('targetFile');
     var rawInput=document.getElementById('rawFiles');
     if(!state.currentProjectId){showStatus('Pilih atau buat Project terlebih dahulu.','warning');openNewProjectModal();return;}
+    if(state.calculationBusyV48){showStatus('Calculation sedang berjalan. Tunggu sampai selesai.','warning');return;}
 
     var hasTarget=!!(targetInput&&targetInput.files&&targetInput.files[0]);
     var hasRaw=!!(rawInput&&rawInput.files&&rawInput.files.length);
@@ -13136,6 +13213,7 @@
     var sourceMode=hasTarget&&hasRaw?'UPLOAD':(state.calculationSourceCache&&state.calculationSourceCache.targetRows2D?'MEMORY':'ARCHIVED');
     var cacheBefore=state.calculationSourceCache;
 
+    state.calculationBusyV48=true;
     setProcessing(true);
     clearWorkingState({preserveSource:true});
     state.currentProjectId=progressProjectId;
@@ -13157,7 +13235,8 @@
         try{state.targetDataParsed=parseTargetPreviewV4_(targetJson);renderTargetPreviewV4_(state.targetDataParsed);}catch(targetPreviewErr){console.warn('TARGET preview:',targetPreviewErr);}
 
         setLocalCalculationProgressV2_(7,2,'Memvalidasi Jenis Promo project...','PROMO_TYPE');
-        var promoResolution=await callServer('resolveProjectPromoTypeForRecalculation',[progressProjectId,normalizeForAppsScript(targetJson)]);
+        var promoProbe=targetJson.slice(0,60).map(function(row){return (row||[]).slice(0,60);});
+        var promoResolution=await callServer('resolveProjectPromoTypeForRecalculation',[progressProjectId,normalizeForAppsScript(promoProbe)]);
         if(promoResolution&&promoResolution.resolved){
           var resolvedPromo=String(promoResolution.promoType||'').trim();
           promo=resolvedPromo;
@@ -13179,16 +13258,16 @@
         }
         state.calculationSourceCache={targetRows2D:targetJson,rawFilesPayload:rawFilesPayload,targetFileName:targetInput.files[0].name,rawFileNames:Array.from(rawInput.files).map(function(f){return f.name;}),sourceMode:'UPLOAD'};
         setLocalCalculationProgressV2_(15,3,'Source siap. Menghitung Range Sales SPD 40/40/20 dan N+ server-side...','MASTER_VALIDATION');
-        result=await callServer('runProjectCalculation',[{projectId:progressProjectId,targetRows2D:normalizeForAppsScript(targetJson),rawFilesPayload:normalizeForAppsScript(rawFilesPayload),jenisPromo:promo,promoType:promo,promoName:project.promoName||'',promoStartDate:project.periodStart,periodStart:project.periodStart,promoEndDate:project.periodEnd,periodEnd:project.periodEnd}]);
+        result=await runCalculationPayloadV48_({projectId:progressProjectId,targetRows2D:normalizeForAppsScript(targetJson),rawFilesPayload:normalizeForAppsScript(rawFilesPayload),jenisPromo:promo,promoType:promo,promoName:project.promoName||'',promoStartDate:project.periodStart,periodStart:project.periodStart,promoEndDate:project.periodEnd,periodEnd:project.periodEnd},progressProjectId);
       }else if(sourceMode==='MEMORY'){
         setLocalCalculationProgressV2_(8,2,'Menggunakan source TARGET + RAW dari Run sebelumnya...','SOURCE_CACHE');
         targetJson=state.calculationSourceCache.targetRows2D;rawFilesPayload=state.calculationSourceCache.rawFilesPayload||[];
         try{state.targetDataParsed=parseTargetPreviewV4_(targetJson);renderTargetPreviewV4_(state.targetDataParsed);}catch(e2){}
-        result=await callServer('runProjectCalculation',[{projectId:progressProjectId,targetRows2D:normalizeForAppsScript(targetJson),rawFilesPayload:normalizeForAppsScript(rawFilesPayload),jenisPromo:promo,promoType:promo,promoName:project.promoName||'',promoStartDate:project.periodStart,periodStart:project.periodStart,promoEndDate:project.periodEnd,periodEnd:project.periodEnd}]);
+        result=await runCalculationPayloadV48_({projectId:progressProjectId,targetRows2D:normalizeForAppsScript(targetJson),rawFilesPayload:normalizeForAppsScript(rawFilesPayload),jenisPromo:promo,promoType:promo,promoName:project.promoName||'',promoStartDate:project.periodStart,periodStart:project.periodStart,promoEndDate:project.periodEnd,periodEnd:project.periodEnd},progressProjectId);
       }else{
         setLocalCalculationProgressV2_(8,2,'Mengambil Calculation Source Snapshot project dari Drive...','SOURCE_ARCHIVE');
         showStatus('Recalculate menggunakan source TARGET + RAW yang tersimpan pada project...','info');
-        result=await callServer('recalculateProjectFromArchivedSource',[progressProjectId]);
+        result=await callCalculationEndpointV48_('recalculateProjectFromArchivedSource',[progressProjectId],progressProjectId);
       }
 
       if(!result||!result.success)throw new Error(result&&result.message?result.message:'Server calculation gagal.');
@@ -13211,7 +13290,7 @@
     }catch(e){
       console.error(e);var backendProgress=await fetchFinalCalculationProgressV2_(progressProjectId);if(!backendProgress||String(backendProgress.status||'').toUpperCase()!=='FAILED'){renderCalculationProgressV2_({status:'FAILED',stage:'FAILED',stageIndex:(backendProgress&&backendProgress.stageIndex)||3,percent:(backendProgress&&backendProgress.percent)||100,message:'Calculation gagal: '+(e.message||e)});}showStatus('Gagal memproses data: '+(e.message||e),'danger');
     }finally{
-      stopCalculationProgressPollingV2_(true);var elapsedEl=document.getElementById('calcProgressElapsed');if(elapsedEl&&calcProgressStartedAtV2_)elapsedEl.textContent='Elapsed '+formatElapsedV2_(Date.now()-calcProgressStartedAtV2_);setProcessing(false);updateSaveButtonUI();
+      stopCalculationProgressPollingV2_(true);var elapsedEl=document.getElementById('calcProgressElapsed');if(elapsedEl&&calcProgressStartedAtV2_)elapsedEl.textContent='Elapsed '+formatElapsedV2_(Date.now()-calcProgressStartedAtV2_);state.calculationBusyV48=false;setProcessing(false);updateSaveButtonUI();
     }
   };
 

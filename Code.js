@@ -4591,6 +4591,212 @@ function buildValidationV2_(ctx) {
 // CALCULATION PROGRESS — real backend checkpoints via CacheService
 // =========================================================
 var CALC_PROGRESS_TTL_SECONDS_ = 21600; // 6 hours
+function calculationTransferChunkCharsV48_() {
+  return 400000;
+}
+
+function calculationDirectJsonLimitV48_() {
+  return calculationTransferChunkCharsV48_();
+}
+
+function calculationTransferFolderNameV48_(kind, token) {
+  var safe = String(token || '').replace(/[^A-Za-z0-9_-]/g, '');
+  return '_CALC_' + String(kind || '').toUpperCase() + '_TRANSFER_V48_' + safe;
+}
+
+function calculationProjectFolderV48_(projectId) {
+  var roots = DriveApp.getRootFolder().getFoldersByName(DRIVE_ROOT_FOLDER_NAME);
+  var root = roots.hasNext() ? roots.next() : DriveApp.getRootFolder().createFolder(DRIVE_ROOT_FOLDER_NAME);
+  var projects = root.getFoldersByName(String(projectId));
+  return projects.hasNext() ? projects.next() : root.createFolder(String(projectId));
+}
+
+function findCalculationTransferFolderV48_(projectId, kind, token) {
+  var folders = calculationProjectFolderV48_(projectId).getFoldersByName(calculationTransferFolderNameV48_(kind, token));
+  return folders.hasNext() ? folders.next() : null;
+}
+
+function cleanupCalculationTransfersV48_(projectFolder) {
+  var now = new Date().getTime(), maxAge = 24 * 60 * 60 * 1000;
+  var folders = projectFolder.getFolders();
+  while (folders.hasNext()) {
+    var folder = folders.next(), name = String(folder.getName() || '');
+    if (name.indexOf('_CALC_SOURCE_TRANSFER_V48_') !== 0 && name.indexOf('_CALC_RESULT_TRANSFER_V48_') !== 0) continue;
+    try {
+      var created = folder.getDateCreated();
+      if (created && now - created.getTime() > maxAge) folder.setTrashed(true);
+    } catch (e) { /* cleanup must not block calculation */ }
+  }
+}
+
+function splitCalculationTransferTextV48_(text) {
+  text = String(text || '');
+  var chunks = [], start = 0, limit = calculationTransferChunkCharsV48_();
+  while (start < text.length) {
+    var end = Math.min(start + limit, text.length);
+    // Do not encode half of a UTF-16 surrogate pair in a separate Drive file.
+    if (end < text.length && end > start && /[\uD800-\uDBFF]/.test(text.charAt(end - 1))) end--;
+    chunks.push(text.substring(start, end));
+    start = end;
+  }
+  return chunks.length ? chunks : [''];
+}
+
+function resetCalculationResultTransferV48_(projectId) {
+  if (!projectId) return;
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var key = 'CALC_RESULT_TRANSFER_V48_' + calculationProgressKey_(projectId);
+    var raw = props.getProperty(key), current = raw ? JSON.parse(raw) : null;
+    if (current && current.token) {
+      var folder = findCalculationTransferFolderV48_(projectId, 'RESULT', current.token);
+      if (folder) folder.setTrashed(true);
+    }
+    props.deleteProperty(key);
+  } catch (e) { /* stale transfer cleanup handles it later */ }
+}
+
+function beginCalculationSourceTransferV48(projectId, totalChunks) {
+  try {
+    if (!projectId) return { success:false, message:'Project ID wajib diisi.' };
+    totalChunks = Number(totalChunks) || 0;
+    if (totalChunks <= 0 || totalChunks > 1000) return { success:false, message:'Jumlah chunk source Calculate tidak valid.' };
+    var ss = getDb_();
+    if (!findProjectRow_(ss, projectId)) return { success:false, message:'Project tidak ditemukan.' };
+    var projectFolder = calculationProjectFolderV48_(projectId);
+    cleanupCalculationTransfersV48_(projectFolder);
+    var token = Utilities.getUuid().replace(/-/g, '');
+    var folder = projectFolder.createFolder(calculationTransferFolderNameV48_('SOURCE', token));
+    folder.createFile(Utilities.newBlob(JSON.stringify({
+      version:'CALC_SOURCE_TRANSFER_V48', projectId:String(projectId), totalChunks:totalChunks, createdAt:nowIso_()
+    }), 'application/json', '_MANIFEST.json'));
+    return { success:true, token:token, totalChunks:totalChunks, chunkChars:calculationTransferChunkCharsV48_() };
+  } catch (err) { return friendlyError_('beginCalculationSourceTransferV48', err); }
+}
+
+function uploadCalculationSourceChunkV48(projectId, token, index, chunkText) {
+  try {
+    index = Number(index);
+    if (!isFinite(index) || Math.floor(index) !== index || index < 0) return { success:false, message:'Index chunk source tidak valid.' };
+    chunkText = String(chunkText == null ? '' : chunkText);
+    if (chunkText.length > calculationTransferChunkCharsV48_()) return { success:false, message:'Chunk source melebihi batas transport.' };
+    var folder = findCalculationTransferFolderV48_(projectId, 'SOURCE', token);
+    if (!folder) return { success:false, message:'Sesi transfer source Calculate tidak ditemukan atau sudah kedaluwarsa.' };
+    var name = 'SRC_' + ('00000' + index).slice(-5) + '.txt';
+    var old = folder.getFilesByName(name);
+    while (old.hasNext()) old.next().setTrashed(true);
+    folder.createFile(Utilities.newBlob(chunkText, 'text/plain', name));
+    return { success:true, index:index, chars:chunkText.length };
+  } catch (err) { return friendlyError_('uploadCalculationSourceChunkV48', err); }
+}
+
+function readCalculationSourceTransferV48_(projectId, token) {
+  var folder = findCalculationTransferFolderV48_(projectId, 'SOURCE', token);
+  if (!folder) throw new Error('Sesi transfer source Calculate tidak ditemukan atau sudah kedaluwarsa.');
+  var manifestFiles = folder.getFilesByName('_MANIFEST.json');
+  if (!manifestFiles.hasNext()) throw new Error('Manifest transfer source Calculate tidak ditemukan.');
+  var manifest = JSON.parse(manifestFiles.next().getBlob().getDataAsString('UTF-8'));
+  var chunks = [];
+  for (var i = 0; i < Number(manifest.totalChunks || 0); i++) {
+    var name = 'SRC_' + ('00000' + i).slice(-5) + '.txt';
+    var files = folder.getFilesByName(name);
+    if (!files.hasNext()) throw new Error('Transfer source Calculate belum lengkap pada chunk ' + (i + 1) + '/' + manifest.totalChunks + '.');
+    chunks.push(files.next().getBlob().getDataAsString('UTF-8'));
+  }
+  return { folder:folder, payload:JSON.parse(chunks.join('')) };
+}
+
+function runProjectCalculationFromTransferV48(projectId, token) {
+  var transfer = null;
+  try {
+    transfer = readCalculationSourceTransferV48_(projectId, token);
+    transfer.payload.projectId = String(projectId);
+    return runProjectCalculation(transfer.payload);
+  } catch (err) {
+    return friendlyError_('runProjectCalculationFromTransferV48', err);
+  } finally {
+    if (transfer && transfer.folder) {
+      try { transfer.folder.setTrashed(true); } catch (e) { /* stale transfer cleanup handles it later */ }
+    }
+  }
+}
+
+function stageCalculationResultV48_(projectId, response) {
+  var json = JSON.stringify(response);
+  if (!projectId || json.length <= calculationDirectJsonLimitV48_()) return response;
+  var chunks = splitCalculationTransferTextV48_(json);
+  var projectFolder = calculationProjectFolderV48_(projectId);
+  cleanupCalculationTransfersV48_(projectFolder);
+  var token = Utilities.getUuid().replace(/-/g, '');
+  var folder = projectFolder.createFolder(calculationTransferFolderNameV48_('RESULT', token));
+  chunks.forEach(function(chunk, index) {
+    folder.createFile(Utilities.newBlob(chunk, 'text/plain', 'OUT_' + ('00000' + index).slice(-5) + '.txt'));
+  });
+  folder.createFile(Utilities.newBlob(JSON.stringify({
+    version:'CALC_RESULT_TRANSFER_V48', projectId:String(projectId), totalChunks:chunks.length,
+    totalChars:json.length, recordCount:response && response.records ? response.records.length : 0, createdAt:nowIso_()
+  }), 'application/json', '_MANIFEST.json'));
+  try {
+    PropertiesService.getScriptProperties().setProperty(
+      'CALC_RESULT_TRANSFER_V48_' + calculationProgressKey_(projectId),
+      JSON.stringify({ token:token, totalChunks:chunks.length, totalChars:json.length, recordCount:response && response.records ? response.records.length : 0 })
+    );
+  } catch (e) { /* returned manifest remains sufficient */ }
+  return {
+    success:true, resultTransport:'CHUNKED_V48', transferToken:token,
+    totalChunks:chunks.length, totalChars:json.length,
+    recordCount:response && response.records ? response.records.length : 0
+  };
+}
+
+function getLatestCalculationResultTransferV48(projectId) {
+  try {
+    var key = 'CALC_RESULT_TRANSFER_V48_' + calculationProgressKey_(projectId);
+    var raw = PropertiesService.getScriptProperties().getProperty(key);
+    if (!raw) return { success:true, available:false };
+    var manifest = JSON.parse(raw), folder = findCalculationTransferFolderV48_(projectId, 'RESULT', manifest.token);
+    if (!folder) return { success:true, available:false };
+    return {
+      success:true, available:true, resultTransport:'CHUNKED_V48', transferToken:manifest.token,
+      totalChunks:Number(manifest.totalChunks)||0, totalChars:Number(manifest.totalChars)||0,
+      recordCount:Number(manifest.recordCount)||0
+    };
+  } catch (err) { return friendlyError_('getLatestCalculationResultTransferV48', err); }
+}
+
+function getCalculationResultChunkV48(projectId, token, index) {
+  try {
+    index = Number(index);
+    if (!isFinite(index) || Math.floor(index) !== index || index < 0) return { success:false, message:'Index chunk hasil tidak valid.' };
+    var folder = findCalculationTransferFolderV48_(projectId, 'RESULT', token);
+    if (!folder) return { success:false, message:'Hasil Calculate bertahap tidak ditemukan atau sudah kedaluwarsa.' };
+    var files = folder.getFilesByName('OUT_' + ('00000' + index).slice(-5) + '.txt');
+    if (!files.hasNext()) return { success:false, message:'Chunk hasil Calculate ' + (index + 1) + ' tidak ditemukan.' };
+    return { success:true, index:index, data:files.next().getBlob().getDataAsString('UTF-8') };
+  } catch (err) { return friendlyError_('getCalculationResultChunkV48', err); }
+}
+
+function finishCalculationResultTransferV48(projectId, token) {
+  try {
+    var folder = findCalculationTransferFolderV48_(projectId, 'RESULT', token);
+    if (folder) folder.setTrashed(true);
+    try {
+      var props = PropertiesService.getScriptProperties();
+      var key = 'CALC_RESULT_TRANSFER_V48_' + calculationProgressKey_(projectId);
+      var raw = props.getProperty(key), current = raw ? JSON.parse(raw) : null;
+      if (current && String(current.token) === String(token)) props.deleteProperty(key);
+    } catch (e) { /* stale pointer expires with folder cleanup */ }
+    return { success:true };
+  } catch (err) { return friendlyError_('finishCalculationResultTransferV48', err); }
+}
+
+function finishCalculationSourceTransferV48(projectId, token) {
+  try {
+    var folder = findCalculationTransferFolderV48_(projectId, 'SOURCE', token);
+    if (folder) folder.setTrashed(true);
+    return { success:true };
+  } catch (err) { return friendlyError_('finishCalculationSourceTransferV48', err); }
+}
 
 function calculationProgressKey_(projectId) {
   var id = String(projectId || '').trim().replace(/[^A-Za-z0-9_.-]/g, '_');
@@ -4643,6 +4849,7 @@ function clearCalculationProgress(projectId) {
 // ACTIVE calculation entry point. Promo always comes from the web Project field.
 function runProjectCalculation(payload) {
   var progressProjectId = String(payload && payload.projectId || '').trim();
+  resetCalculationResultTransferV48_(progressProjectId);
   try {
     setCalculationProgress_(progressProjectId, { status: 'RUNNING', stage: 'INITIALIZING', stageIndex: 3, percent: 16, message: 'Memulai proses server-side dan memvalidasi payload...' });
     if (!payload || !payload.targetRows2D) throw new Error('Payload Target tidak tersedia.');
@@ -5009,7 +5216,7 @@ function runProjectCalculation(payload) {
     }
 
     setCalculationProgress_(progressProjectId, { status: 'COMPLETED', stage: 'COMPLETED', stageIndex: 9, percent: 100, message: 'Calculation selesai. Hasil siap direview dan disimpan.', processed: finalRecords.length, total: finalRecords.length });
-    return jsonSafeForClient_({
+    var calculationResponse = jsonSafeForClient_({
       success: true, records: finalRecords, warnings: warnings, duplicates: merged.duplicates,
       allPartials: partials, allSummary: allSummaryResult, branches: targetParsed.branches,
       validationResults: validations,
@@ -5024,6 +5231,7 @@ function runProjectCalculation(payload) {
         rangeSalesMissingSpdStores: rangeSales402020.missingSpdStores,
         blockingValidationCount: validations.filter(function (x) { return x.level === 'error'; }).length }
     });
+    return stageCalculationResultV48_(progressProjectId, calculationResponse);
   } catch (err) {
     setCalculationProgress_(progressProjectId, { status: 'FAILED', stage: 'FAILED', percent: 100, message: 'Calculation gagal: ' + (err && err.message ? err.message : String(err)), error: err && err.message ? err.message : String(err) });
     return friendlyError_('runProjectCalculationV2', err);
