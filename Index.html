@@ -15642,6 +15642,27 @@
     });
   }
 
+  var reviewMatrixRenderContextV44_=null;
+
+  function prepareReviewMatrixContextV44_(rows){
+    var items=itemsV28_(rows),groups={},storesMap=storeMapV28_(rows),summaryRowsByPlu={};
+    items.forEach(function(it){groups[it.plu]=[];});
+    (rows||[]).forEach(function(r){
+      var plu=String(r.plu||'');
+      if(groups[plu])groups[plu].push(r);
+    });
+
+    var branch=(document.getElementById('filterBranch')||{}).value||'';
+    (state.rows||[]).forEach(function(r){
+      if(branch&&String(r.branchCode||'')!==String(branch))return;
+      var plu=String(r.plu||'');
+      if(!summaryRowsByPlu[plu])summaryRowsByPlu[plu]=[];
+      summaryRowsByPlu[plu].push(r);
+    });
+
+    return {rows:rows,items:items,groups:groups,storesMap:storesMap,summaryRowsByPlu:summaryRowsByPlu};
+  }
+
   async function ensureReviewTargetMasterV36_(){
     var projectId=String(state.currentProjectId||'').trim();
     if(!projectId)return null;
@@ -15702,7 +15723,9 @@
   }
 
   function reviewBusinessSummaryV31_(plu){
-    var rows=summaryRowsV31_(plu);
+    var rows=reviewMatrixRenderContextV44_
+      ?(reviewMatrixRenderContextV44_.summaryRowsByPlu[String(plu)]||[])
+      :summaryRowsV31_(plu);
     var branchFilter=(document.getElementById('filterBranch')||{}).value||'';
     var target=null,c2=null;
     var out={
@@ -15985,8 +16008,10 @@
   }
 
   function renderWorkbookV28_(rows,mode,compactSplit){
-    var items=itemsV28_(rows),groups={},storesMap=storeMapV28_(rows);
-    items.forEach(function(it){groups[it.plu]=rows.filter(function(r){return String(r.plu)===String(it.plu);});});
+    var context=reviewMatrixRenderContextV44_&&reviewMatrixRenderContextV44_.rows===rows
+      ?reviewMatrixRenderContextV44_
+      :prepareReviewMatrixContextV44_(rows);
+    var items=context.items,groups=context.groups,storesMap=context.storesMap;
 
     var stores=Object.keys(storesMap).map(function(k){return storesMap[k];});
     var s=state.reviewMatrixV28Sort||{key:'store',direction:'asc',plu:''},dir=s.direction==='desc'?-1:1;
@@ -16120,6 +16145,7 @@
     }
 
     var mode=state.reviewMatrixModeV28||'COMPARE';
+    reviewMatrixRenderContextV44_=prepareReviewMatrixContextV44_(rows);
     if(mode==='SPLIT'){
       c.innerHTML='<div class="review-split-grid-v28">'+
         '<section class="review-split-panel-v28 before"><div class="review-split-title-v28"><strong>BEFORE ADJUST</strong><span>Hasil rumus awal</span></div>'+renderWorkbookV28_(rows,'BEFORE',true)+'</section>'+
@@ -16129,6 +16155,7 @@
     }else{
       c.innerHTML=renderWorkbookV28_(rows,'COMPARE',false);
     }
+    reviewMatrixRenderContextV44_=null;
     bindMatrixClicksV28_();
   }
 
