@@ -139,8 +139,10 @@
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 12px;
+      gap: 8px;
       margin-left: auto;
+      flex: 0 0 auto;
+      min-width: 0;
     }
 
     .last-updated {
@@ -191,6 +193,11 @@
 
     .btn-green {
       background: var(--success);
+      color: #fff;
+    }
+
+    .btn-green:hover {
+      background: #247a4b;
       color: #fff;
     }
 
@@ -2313,6 +2320,9 @@
        ========================================================= */
     .topbar-context {
       min-width: 0;
+      flex: 1 1 auto;
+      overflow: hidden;
+      padding-right: 14px;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -2334,7 +2344,7 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: min(55vw, 720px);
+      max-width: 100%;
     }
 
     .topbar-project-meta {
@@ -2344,7 +2354,18 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: min(55vw, 720px);
+      max-width: 100%;
+    }
+
+    .topbar-right .save-status {
+      max-width: 190px;
+      min-width: 0;
+    }
+
+    #saveStatusText {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .global-status-wrap {
@@ -2769,8 +2790,10 @@
     @media (max-width: 1100px) {
       .topbar-project-name,
       .topbar-project-meta {
-        max-width: 42vw;
+        max-width: 100%;
       }
+
+      .topbar-right .last-updated { display: none; }
     }
 
     @media (max-width: 900px) {
@@ -2794,7 +2817,7 @@
 
       .topbar-project-name,
       .topbar-project-meta {
-        max-width: 45vw;
+        max-width: 100%;
       }
     }
 
@@ -4369,7 +4392,7 @@
     <div class="topbar-context">
       <div class="topbar-eyebrow">KALKULASI N PLUS</div>
       <div class="topbar-project-name" id="topProjectName">Belum ada project aktif</div>
-      <div class="topbar-project-meta" id="topProjectMeta">Pilih atau buat project untuk mulai bekerja.</div>
+      <div class="topbar-project-meta" id="topProjectMeta">Pilih atau buat project</div>
     </div>
 
     <div class="topbar-right">
@@ -4378,12 +4401,12 @@
         <span id="saveStatusText">Belum ada project aktif</span>
       </span>
       <div class="last-updated">
-        Last Updated
+        Terakhir diperbarui
         <strong id="lastUpdatedText">-</strong>
       </div>
       <button
         id="btnSaveTopV40"
-        class="app-btn btn-outline-app top-save-icon-v40"
+        class="app-btn btn-green top-save-icon-v40"
         type="button"
         onclick="saveProjectManually()"
         title="Simpan perubahan project"
@@ -4393,18 +4416,18 @@
         <i class="bi bi-save2"></i>
       </button>
       <a
-        class="app-btn btn-outline-app"
+        class="app-btn btn-green"
         href="https://docs.google.com/spreadsheets/d/1ViUo0SVV6BrijvGCyEsNV_kCUgsWQ8cy64YIxc7rzW0/edit?usp=sharing"
         target="_blank"
         rel="noopener noreferrer"
-        title="Buka spreadsheet sumber data di tab baru"
+        title="Buka Spreadsheet"
       >
         <i class="bi bi-file-earmark-spreadsheet"></i>
-        Buka Spreadsheet
+        Spreadsheet
       </a>
-      <button class="app-btn btn-outline-app" type="button" onclick="openResetModal()" title="Reset tampilan dan sesi lokal dashboard; project di Spreadsheet tetap aman">
+      <button class="app-btn btn-outline-app" type="button" onclick="openResetModal()" title="Reset tampilan tanpa menghapus project">
         <i class="bi bi-arrow-counterclockwise"></i>
-        Reset Session
+        Reset Tampilan
       </button>
     </div>
   </header>
@@ -4471,13 +4494,13 @@
       <div class="section section-pad">
         <div class="page-section-head">
           <div>
-            <div class="page-section-kicker"><i class="bi bi-cloud-arrow-up"></i> INPUT WORKSPACE</div>
+            <div class="page-section-kicker"><i class="bi bi-cloud-arrow-up"></i> INPUT DATA</div>
             <div class="page-section-title">Data Preparation</div>
             <div class="page-section-subtitle">Siapkan TARGET dan RAW cabang untuk project aktif, lalu jalankan kalkulasi.</div>
           </div>
           <div class="prep-head-note">
-            <span><i class="bi bi-lock"></i> Formula fixed</span>
-            <span><i class="bi bi-database-check"></i> Rules from Database</span>
+            <span><i class="bi bi-lock"></i> Formula terkunci</span>
+            <span><i class="bi bi-database-check"></i> Rule dari database</span>
           </div>
         </div>
 
@@ -4495,8 +4518,8 @@
 
         <div id="historicalPromoFix" class="historical-promo-fix">
           <div class="historical-promo-fix-copy">
-            <div class="historical-promo-fix-title"><i class="bi bi-exclamation-triangle"></i> Jenis Promo project historical belum tersimpan</div>
-            <div class="historical-promo-fix-sub" id="historicalPromoFixText">Project lama tetap bisa dihitung ulang. Pilih Jenis Promo satu kali dari master PERIODE N+, lalu sistem akan menyimpannya ke project ini.</div>
+            <div class="historical-promo-fix-title"><i class="bi bi-exclamation-triangle"></i> Jenis Promo belum dipilih</div>
+            <div class="historical-promo-fix-sub" id="historicalPromoFixText">Pilih Jenis Promo untuk menghitung ulang project ini</div>
           </div>
           <div class="historical-promo-fix-controls">
             <select id="historicalPromoTypeSelect" class="form-control form-control-sm">
@@ -4518,7 +4541,7 @@
               </div>
             </div>
             <input id="targetFile" type="file" class="form-control form-control-sm" accept=".xlsx,.xls">
-            <div class="upload-note">Upload hanya diperlukan saat pertama kali menghitung / mengganti source. Recalculate dapat memakai source project yang tersimpan.</div>
+            <div class="upload-note">Upload saat kalkulasi pertama atau saat file berubah</div>
           </div>
 
           <div class="upload-card">
@@ -4531,7 +4554,7 @@
             </div>
             <input id="rawFiles" type="file" class="form-control form-control-sm" accept=".xlsx,.xls" multiple>
             <div id="selectedFiles" class="file-list"></div>
-            <div class="upload-note">Upload seluruh RAW saat source berubah. Setelah Run berhasil, source tersimpan dan dapat dipakai Recalculate tanpa upload ulang.</div>
+            <div class="upload-note">Saat file berubah, pilih kembali seluruh RAW cabang</div>
           </div>
         </div>
 
@@ -4539,7 +4562,7 @@
           <div class="workbook-flow-head">
             <div>
               <div class="workbook-flow-title"><i class="bi bi-grid-3x3-gap"></i> TARGET Preview</div>
-              <div class="workbook-flow-sub">Preview workbook-style: PLU × TAG cabang × TARGET OGM cabang. Hanya untuk verifikasi source sebelum Calculate.</div>
+              <div class="workbook-flow-sub">Periksa PLU, TAG, dan Target OGM sebelum kalkulasi</div>
             </div>
           </div>
           <div id="targetPreviewMeta" class="target-preview-meta" style="display:none;"></div>
@@ -4549,8 +4572,8 @@
         <div class="master-status-panel" id="masterDataRow">
           <div class="master-status-head">
             <div>
-              <div class="upload-title"><i class="bi bi-database-check"></i> Master Data Connection</div>
-              <div class="master-source-note">Master dibaca langsung dari <strong>N Plus Database</strong>. Dashboard tidak mengupload atau menimpa sheet master.</div>
+              <div class="upload-title"><i class="bi bi-database-check"></i> Master Data</div>
+              <div class="master-source-note">Master aktif dari <strong>N Plus Database</strong></div>
             </div>
             <button id="btnRefreshMaster" class="small-action" type="button" onclick="refreshMasterDataStatus(true)">
               <i class="bi bi-arrow-clockwise"></i> Refresh Master Data
@@ -4563,7 +4586,7 @@
 
         <div class="action-row prep-action-row">
           <button id="btnCalculate" class="app-btn btn-blue" onclick="processCalculations()"><i class="bi bi-arrow-repeat"></i> Run / Recalculate</button>
-          <button id="btnSaveProject" class="app-btn btn-green" onclick="saveProjectManually()" disabled title="Simpan seluruh perubahan project ke Google Spreadsheet"><i class="bi bi-cloud-arrow-up"></i> Save to Spreadsheet</button>
+          <button id="btnSaveProject" class="app-btn btn-green" onclick="saveProjectManually()" disabled title="Simpan perubahan project"><i class="bi bi-cloud-arrow-up"></i> Save</button>
           <button id="btnConsolidate" class="app-btn btn-green" onclick="switchView('consolidation')" disabled><i class="bi bi-diagram-3"></i> Consolidation</button>
           <button class="app-btn btn-outline-app" onclick="openRulesModal()"><i class="bi bi-sliders"></i> Rules</button>
         </div>
@@ -4571,7 +4594,7 @@
         <div id="calculationProgressPanel" class="calc-progress-panel" aria-live="polite">
           <div class="calc-progress-head">
             <div>
-              <div class="calc-progress-title"><i id="calcProgressIcon" class="bi bi-calculator"></i> Calculation Progress</div>
+              <div class="calc-progress-title"><i id="calcProgressIcon" class="bi bi-calculator"></i> Progres Kalkulasi</div>
               <div id="calcProgressMessage" class="calc-progress-stage">Menunggu proses dimulai.</div>
             </div>
             <div id="calcProgressPercent" class="calc-progress-percent">0%</div>
@@ -4581,12 +4604,12 @@
           </div>
           <div class="calc-progress-meta">
             <span id="calcProgressDetail">Belum ada proses aktif.</span>
-            <span id="calcProgressElapsed">Elapsed 00:00</span>
+            <span id="calcProgressElapsed">Waktu 00:00</span>
           </div>
           <div id="calcProgressSteps" class="calc-progress-steps"></div>
         </div>
 
-        <div class="prep-footer-note"><i class="bi bi-info-circle"></i> Pada Data Preparation hanya TARGET dan RAW Cabang yang diupload. REKAP TOKO, REKAP ITEM, RULE_CATEGORY_PROMO, RULE_TAG, RULE_PROMO_PARAMETER, RULE_BUYER, dan PERIODE N+ dibaca otomatis dari N Plus Database.</div>
+        <div class="prep-footer-note"><i class="bi bi-info-circle"></i> TARGET dan RAW diunggah di sini. Master lainnya dibaca otomatis.</div>
       </div>
     </section>
 
@@ -4603,7 +4626,7 @@
         <div class="panel-head">
           <div>
             <div class="panel-title"><i class="bi bi-signpost-split"></i> Project Flow</div>
-            <div class="panel-subtitle" id="projectFlowSubtitle">Progress end-to-end project aktif dari input sampai Finalization.</div>
+            <div class="panel-subtitle" id="projectFlowSubtitle">Tahapan project aktif</div>
           </div>
         </div>
         <div class="project-flow-scroll">
@@ -4722,7 +4745,7 @@
           </div>
 
           <div class="kpi-note">
-            Record yang sudah memiliki keputusan review
+            Sudah direview
           </div>
 
         </div>
@@ -4753,7 +4776,7 @@
         <div class="context-item">
           <div class="label">Store</div>
           <div class="value" id="contextStores">0</div>
-          <div class="sub">Unique branch × store</div>
+          <div class="sub">Branch × store</div>
         </div>
 
         <div class="context-item">
@@ -4777,7 +4800,7 @@
         <div class="context-item context-shortcuts">
           <button class="small-action" onclick="switchView('validation')">
             <i class="bi bi-shield-check"></i>
-            Open Data Quality
+            Data Quality
           </button>
           <button class="small-action" onclick="filterAndGoToStatus('NEED REVIEW')">
             <i class="bi bi-list-task"></i>
@@ -4789,10 +4812,7 @@
 
       <div class="ct-note">
         <i class="bi bi-info-circle"></i>
-        N+ Contrib, Matrix N+, Deviasi, Gap, dan C2 menggunakan
-        <strong>baseline calculation</strong> saat ini dan dapat diganti ketika formula resmi
-        perusahaan tersedia. Project menyimpan formula &amp; rule version agar hasil historis
-        tetap reproducible.
+        Versi formula dan rule tersimpan pada setiap project.
         <span style="white-space:nowrap;">Formula: <strong id="ctFormulaVersion">BASELINE_V1</strong></span>
         &nbsp;•&nbsp;
         <span style="white-space:nowrap;">Rule: <strong id="ctRuleVersion">RULESET_V1</strong></span>
@@ -4807,7 +4827,7 @@
         <div class="panel-head">
           <div>
             <div class="panel-title">Review Workflow</div>
-            <div class="panel-subtitle">Normal → Pending Review → Reviewed/Accepted atau Adjusted → Finalized. Warning sistem tetap tersimpan sebagai audit.</div>
+            <div class="panel-subtitle">Normal → Pending Review → Reviewed atau Adjusted → Finalized</div>
           </div>
         </div>
 
@@ -4820,8 +4840,8 @@
         <div class="panel panel-wide">
           <div class="panel-head">
             <div>
-              <div class="panel-title">Why Need Review?</div>
-              <div class="panel-subtitle">Breakdown anomaly berdasarkan rules aktif. Klik untuk drill-down.</div>
+              <div class="panel-title">Alasan Review</div>
+              <div class="panel-subtitle">Ringkasan anomaly dari rule aktif</div>
             </div>
           </div>
           <div id="anomalyBreakdown"></div>
@@ -4830,8 +4850,8 @@
         <div class="panel">
           <div class="panel-head">
             <div>
-              <div class="panel-title">Calculated vs Final Impact</div>
-              <div class="panel-subtitle">N+ Calculated = hasil algoritma. N+ Final = keputusan user.</div>
+              <div class="panel-title">Dampak Perubahan N+</div>
+              <div class="panel-subtitle">Perbandingan N+ Calculated dan N+ Final</div>
             </div>
           </div>
           <div class="impact-row" id="impactPanel"></div>
@@ -4840,8 +4860,8 @@
         <div class="panel">
           <div class="panel-head">
             <div>
-              <div class="panel-title">Data Quality Snapshot</div>
-              <div class="panel-subtitle">Ringkasan hasil validasi. Klik untuk buka tab Validation.</div>
+              <div class="panel-title">Kualitas Data</div>
+              <div class="panel-subtitle">Ringkasan hasil validasi</div>
             </div>
           </div>
           <div class="dq-grid" id="dataQualitySnapshot"></div>
@@ -4858,11 +4878,11 @@
             <div>
 
               <div class="panel-title">
-                N+ by Branch
+                N+ per Branch
               </div>
 
               <div class="panel-subtitle">
-                N+ Final per branch + Review Rate (resolved) • klik branch untuk drill-down
+                N+ Final dan progres review per branch
               </div>
 
             </div>
@@ -4890,7 +4910,7 @@
               </div>
 
               <div class="panel-subtitle">
-                Distribusi status record store × PLU
+                Status review Store × PLU
               </div>
 
             </div>
@@ -5066,8 +5086,7 @@
 
             <div style="margin-top:8px;font-size:8px;color:var(--muted);line-height:1.5;">
               <i class="bi bi-info-circle"></i>
-              Simulasi ini hanya what-if projection dan tidak mengubah data aktual,
-              N+ Final, project data, maupun hasil export.
+              Simulasi tidak mengubah N+ Final atau data project
             </div>
 
           </div>
@@ -5091,20 +5110,20 @@
 
         <div class="view-toolbar">
           <div>
-            <div class="view-toolbar-title"><i class="bi bi-table"></i> Review Workspace</div>
-            <div class="view-toolbar-sub">Fokus pada record yang perlu ditinjau, disesuaikan, atau difinalisasi.</div>
+            <div class="view-toolbar-title"><i class="bi bi-table"></i> Review Data</div>
+            <div class="view-toolbar-sub">Review dan sesuaikan N+ sebelum proses SND</div>
           </div>
           <div class="d-flex gap-2 flex-wrap">
             <button id="btnSaveFromReview" class="app-btn btn-green" onclick="saveProjectManually()" disabled><i class="bi bi-cloud-arrow-up"></i> Save</button>
-            <button id="btnFinalizeFromReview" class="app-btn btn-red" onclick="switchView('finalization')" disabled><i class="bi bi-check2-circle"></i> Go to Finalization</button>
-            <button id="btnDownloadFromReview" class="app-btn btn-purple" onclick="downloadExcel()" disabled title="Tersedia setelah project di-Finalize"><i class="bi bi-download"></i> Generate Final Output</button>
+            <button id="btnFinalizeFromReview" class="app-btn btn-red" onclick="switchView('finalization')" disabled><i class="bi bi-check2-circle"></i> Finalization</button>
+            <button id="btnDownloadFromReview" class="app-btn btn-purple" onclick="downloadExcel()" disabled title="Tersedia setelah project di-Finalize"><i class="bi bi-download"></i> Export</button>
             <button class="app-btn btn-outline-app" onclick="openRulesModal()"><i class="bi bi-sliders"></i> Rules</button>
           </div>
         </div>
 
         <div>
           <div class="panel-title">Area Review</div>
-          <div class="panel-subtitle">Review manual dimulai setelah ALL dipecah menjadi Nasional dan Titip. Pilih area yang akan direview.</div>
+          <div class="panel-subtitle">Pilih area review</div>
           <div class="review-area-tabs" id="reviewAreaTabs">
             <button id="reviewAreaNasional" class="review-area-tab active" onclick="setReviewAreaModeV4_('NASIONAL')"><i class="bi bi-shop"></i> Nasional</button>
             <button id="reviewAreaTitip" class="review-area-tab titip" onclick="setReviewAreaModeV4_('TITIP')"><i class="bi bi-box-seam"></i> Titip</button>
@@ -5120,7 +5139,7 @@
             </div>
 
             <div class="panel-subtitle">
-              Product Review ditampilkan sebagai section terpisah. Data lengkap menggunakan Matrix dengan Compare atau Before–After.
+              Gunakan Product Review atau Matrix sesuai kebutuhan
             </div>
 
           </div>
@@ -5175,7 +5194,7 @@
           <span class="review-legend-item"><span class="review-legend-dot before"></span> Before = hasil rumus</span>
           <span class="review-legend-item"><span class="review-legend-dot after"></span> After = hasil review/adjustment</span>
           <span class="review-legend-item"><span class="review-legend-dot review"></span> ⚠ perlu review</span>
-          <span class="review-legend-item">Klik nilai produk untuk buka detail & adjustment</span>
+          <span class="review-legend-item">Klik nilai untuk membuka detail</span>
         </div>
 
         <div class="filters">
@@ -5383,7 +5402,7 @@
           <div class="bulk-review-head">
             <div>
               <div class="bulk-review-title"><i class="bi bi-lightning-charge-fill"></i> Bulk Review & Adjustment</div>
-              <div class="bulk-review-sub">Gunakan filter di atas untuk menentukan record. Bulk action tidak mengubah N+ Calculated; perubahan disimpan sebagai After Adjust dan tetap masuk audit trail. Preview impact wajib sebelum apply.</div>
+              <div class="bulk-review-sub">N+ Calculated tetap. Filter record, periksa dampak, lalu terapkan perubahan</div>
             </div>
             <div class="bulk-review-counts">
               <span id="bulkFilteredCount" class="bulk-count-chip">0 filtered</span>
@@ -5428,7 +5447,7 @@
             <button type="button" class="bulk-quick-btn" onclick="quickBulkValueV15_(1)">Set 1</button>
             <button type="button" class="small-action" onclick="selectCurrentPageV15_()"><i class="bi bi-check2-square"></i> Select current page</button>
             <button type="button" class="small-action" onclick="clearBulkSelectionV15_()"><i class="bi bi-x-square"></i> Clear selected</button>
-            <span class="bulk-hint">Untuk memilih record satu per satu, gunakan <strong>Detail</strong> mode. Matrix tetap cocok untuk membaca Before → After.</span>
+            <span class="bulk-hint">Pilih record satu per satu melalui mode <strong>Detail</strong></span>
           </div>
         </div>
 
@@ -5480,13 +5499,12 @@
 
         <div class="panel-subtitle mb-3">
           Pemeriksaan input dan hasil kalkulasi
-          sebelum data dipakai lebih lanjut.
         </div>
 
         <div id="validationList">
 
           <div class="empty-state">
-            Belum ada validation.
+            Belum ada hasil validasi
           </div>
 
         </div>
@@ -5511,9 +5529,7 @@
         </div>
 
         <div class="panel-subtitle mb-3">
-          Nilai lama, nilai baru, waktu,
-          perubahan status, dan alasan adjustment
-          disimpan permanen di Google Spreadsheet sebagai audit trail project.
+          Riwayat perubahan nilai dan status project
         </div>
 
         <div
@@ -5550,8 +5566,7 @@
             </div>
 
             <div class="panel-subtitle">
-              Setiap project N+ tersimpan permanen di Google Spreadsheet.
-              Tutup browser kapan saja — lanjutkan project di sini.
+              Buka kembali project yang pernah disimpan
             </div>
           </div>
 
@@ -5587,7 +5602,7 @@
         <div class="view-toolbar calculation-toolbar">
           <div class="calculation-toolbar-copy">
             <div class="view-toolbar-title"><i class="bi bi-calculator"></i> Calculation per Branch</div>
-            <div class="view-toolbar-sub">Source: TARGET + RAW • Master: REKAP ITEM, REKAP TOKO, Rule Sheets, dan PERIODE N+.</div>
+            <div class="view-toolbar-sub">Hasil kalkulasi TARGET dan RAW per branch</div>
           </div>
           <div class="calculation-toolbar-actions">
             <button class="app-btn btn-outline-app calc-toolbar-btn" onclick="switchView('prep')"><i class="bi bi-cloud-arrow-up"></i> Data Preparation</button>
@@ -5605,12 +5620,12 @@
         </div>
 
         <div class="panel-title mt-3">Calculation Workbook</div>
-        <div class="panel-subtitle mb-2">Pilih branch untuk melihat STEP 1 / STEP 2 / STEP 3 dan matrix Store × PLU seperti workbook per cabang.</div>
+        <div class="panel-subtitle mb-2">Pilih branch untuk melihat detail Store × PLU</div>
         <div id="calculationBranchTabs" class="branch-tabs"></div>
         <div id="calculationBranchDetail" class="workbook-flow-panel"><div class="source-preview-empty">Belum ada hasil Calculation.</div></div>
 
         <div class="panel-title mt-3">Branch Calculation Summary</div>
-        <div class="panel-subtitle mb-2">Ringkasan cepat lintas branch. Detail operasional utama berada pada tab branch di atas.</div>
+        <div class="panel-subtitle mb-2">Ringkasan hasil seluruh branch</div>
         <div id="calculationSummaryTable" class="history-wrap"><div class="empty-state">Belum ada hasil Calculation.</div></div>
       </div>
     </section>
@@ -5624,8 +5639,8 @@
 
         <div class="view-toolbar">
           <div>
-            <div class="view-toolbar-title"><i class="bi bi-diagram-3"></i> National + Titip Consolidation</div>
-            <div class="view-toolbar-sub">Menggabungkan hasil seluruh branch menjadi satu dataset nasional, lalu auto-split Nasional/Titip berdasarkan REKAP TOKO. Tidak ada recalculation formula dan tidak ada edit manual di tahap ini.</div>
+            <div class="view-toolbar-title"><i class="bi bi-diagram-3"></i> Consolidation Nasional + Titip</div>
+            <div class="view-toolbar-sub">Gabungkan hasil branch dan pisahkan berdasarkan REKAP TOKO</div>
           </div>
           <div class="d-flex gap-2 flex-wrap">
             <button id="btnRunConsolidation" class="app-btn btn-green" onclick="runConsolidation()">
@@ -5652,14 +5667,14 @@
 
         <div id="consolidationOutputNote" class="consolidation-output-note" style="display:none;"></div>
 
-        <div class="panel-title">ALL — Workbook View</div>
-        <div class="panel-subtitle mb-2">Gabungan seluruh branch sebelum review: summary PLU di atas dan matrix Store × PLU di bawah. Nilai store menggunakan N+ Final hasil rumus sebelum adjustment.</div>
+        <div class="panel-title">ALL</div>
+        <div class="panel-subtitle mb-2">Gabungan seluruh branch sebelum review</div>
         <div id="allSummaryPanel" class="table-responsive mb-3"><div class="empty-state">Belum ada hasil kalkulasi.</div></div>
 
         <div class="consolidation-result-head mt-3">
           <div>
             <div class="panel-title">Hasil Pemisahan Nasional / Titip</div>
-            <div class="panel-subtitle">Klik tab untuk melihat record hasil split. Nilai tidak dihitung ulang; sistem hanya memisahkan snapshot hasil Calculation berdasarkan <strong>REKAP TOKO → AREA TOKO</strong>.</div>
+            <div class="panel-subtitle">Hasil pemisahan berdasarkan <strong>REKAP TOKO → AREA TOKO</strong></div>
           </div>
           <div class="consolidation-tabs" id="consolidationTabs">
             <button class="small-action active" data-consolidation-mode="ALL" onclick="setConsolidationMode('ALL')">ALL</button>
@@ -5686,14 +5701,14 @@
         <div class="view-toolbar snd-toolbar snd-toolbar-v17">
           <div>
             <div class="view-toolbar-title"><i class="bi bi-arrow-left-right"></i> SND Feedback</div>
-            <div class="view-toolbar-sub">Feedback TOKO TITIP dan NASIONAL diproses sebagai batch terpisah. TITIP boleh masuk lebih dulu; NASIONAL dapat menyusul tanpa menghapus batch sebelumnya.</div>
+            <div class="view-toolbar-sub">Terapkan feedback Setting N+ atau Alokasi WH</div>
           </div>
           <button id="btnSndNotNeededV40" class="app-btn btn-outline-app" data-snd-global-v40="1" onclick="markSndNotNeeded()"><i class="bi bi-slash-circle"></i> Tidak Perlu SND</button>
         </div>
 
         <div class="snd-area-grid-v17">
           <div class="snd-area-card-v17" data-area="TITIP">
-            <div class="snd-area-head-v17"><div><strong>Feedback Toko Titip</strong><div>Diproses independen dari Nasional.</div></div><span id="sndStatusTitipV17" class="badge-app badge-review">WAITING</span></div>
+            <div class="snd-area-head-v17"><div><strong>Feedback Toko Titip</strong><div>Area TITIP</div></div><span id="sndStatusTitipV17" class="badge-app badge-review">WAITING</span></div>
             <div class="snd-file-picker-wrap">
               <input type="file" id="sndFeedbackFileTitip" data-snd-input-v40="1" class="snd-file-input" accept=".xlsx,.xls,.csv" onchange="updateSndFileName('TITIP')">
               <label class="snd-file-picker" for="sndFeedbackFileTitip"><i class="bi bi-file-earmark-arrow-up"></i><span>Pilih Feedback TITIP</span></label>
@@ -5713,7 +5728,7 @@
           </div>
 
           <div class="snd-area-card-v17" data-area="NASIONAL">
-            <div class="snd-area-head-v17"><div><strong>Feedback Toko Nasional</strong><div>Boleh diupload setelah batch Titip selesai.</div></div><span id="sndStatusNasionalV17" class="badge-app badge-review">WAITING</span></div>
+            <div class="snd-area-head-v17"><div><strong>Feedback Toko Nasional</strong><div>Area NASIONAL</div></div><span id="sndStatusNasionalV17" class="badge-app badge-review">WAITING</span></div>
             <div class="snd-file-picker-wrap">
               <input type="file" id="sndFeedbackFileNasional" data-snd-input-v40="1" class="snd-file-input" accept=".xlsx,.xls,.csv" onchange="updateSndFileName('NASIONAL')">
               <label class="snd-file-picker" for="sndFeedbackFileNasional"><i class="bi bi-file-earmark-arrow-up"></i><span>Pilih Feedback NASIONAL</span></label>
@@ -5749,13 +5764,13 @@
                 Preview Alokasi WH → N+ 0
               </div>
               <div class="snd-wh-preview-sub-v43">
-                Ringkasan batch aktif per branch. MATCHED = record akan menjadi 0 saat Process SND; PROCESSED = Alokasi WH sudah diterapkan.
+                Branch dan PLU yang terdampak Alokasi WH
               </div>
             </div>
             <div id="sndWhPreviewKpisV43" class="snd-wh-preview-kpis-v43"></div>
           </div>
           <div id="sndWhPreviewBodyV43">
-            <div class="snd-wh-empty-v43">Upload dan Match feedback SND untuk melihat branch yang terkena Alokasi WH.</div>
+            <div class="snd-wh-empty-v43">Match feedback untuk melihat dampak Alokasi WH</div>
           </div>
         </div>
 
@@ -5772,7 +5787,7 @@
         <div class="view-toolbar">
           <div>
             <div class="view-toolbar-title"><i class="bi bi-list-check"></i> Resume Branch</div>
-            <div class="view-toolbar-sub">Pivot Branch × PLU dari nilai post-SND. Section Nasional dan TOKO TITIP dipisahkan, lalu ditutup dengan Grand Total.</div>
+            <div class="view-toolbar-sub">Ringkasan N+ final per branch</div>
           </div>
           <div class="d-flex gap-2 flex-wrap">
             <button class="app-btn btn-outline-app" onclick="renderResumeBranchView()"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
@@ -5799,7 +5814,7 @@
         <div class="view-toolbar">
           <div>
             <div class="view-toolbar-title"><i class="bi bi-flag-fill"></i> Finalization</div>
-            <div class="view-toolbar-sub">Backend memverifikasi ulang seluruh checklist ini sebelum mengizinkan Finalize — tombol di bawah tidak bisa "dipaksa" dari frontend.</div>
+            <div class="view-toolbar-sub">Pastikan seluruh proses selesai sebelum finalisasi</div>
           </div>
           <div class="d-flex gap-2 flex-wrap">
             <button class="app-btn btn-outline-app" onclick="renderFinalizationView()"><i class="bi bi-arrow-clockwise"></i> Refresh Status</button>
@@ -5840,7 +5855,7 @@
 
         <div style="flex:1;">
           <div id="resetSessionTitle" class="modal-title">Reset Session?</div>
-          <div class="modal-sub">Mulai kembali tampilan dashboard dari kondisi kosong.</div>
+          <div class="modal-sub">Kosongkan tampilan dan project aktif</div>
         </div>
 
         <button
@@ -5864,7 +5879,7 @@
           </div>
           <div class="reset-safe-note">
             <i class="bi bi-shield-check"></i>
-            <span><strong>Project historical tidak dihapus.</strong> Data yang sudah tersimpan di Google Spreadsheet tetap aman dan bisa dibuka kembali dari Historical Calculation.</span>
+            <span><strong>Project tersimpan tidak dihapus.</strong> Buka kembali melalui Historical Calculation.</span>
           </div>
           <div id="resetDirtyWarning" class="reset-dirty-warning" style="display:none;">
             <i class="bi bi-exclamation-triangle"></i>
@@ -5907,8 +5922,7 @@
           </div>
 
           <div class="modal-sub">
-            Review alasan anomaly sebelum melakukan
-            adjustment atau finalize.
+            Periksa anomaly sebelum menentukan N+ Final
           </div>
 
         </div>
@@ -5976,13 +5990,13 @@
       <div class="modal-head">
         <div>
           <div class="modal-title">Rule Master</div>
-          <div class="modal-sub">Read-only configuration dari N Plus Database.</div>
+          <div class="modal-sub">Konfigurasi aktif dari N Plus Database</div>
         </div>
         <button class="modal-close" onclick="closeRulesModal()">×</button>
       </div>
       <div class="modal-body">
         <div class="rule-note" style="margin-top:0;">
-          <strong>Rule anomaly dipisah menjadi 4 sheet</strong>: RULE_CATEGORY_PROMO, RULE_TAG, RULE_PROMO_PARAMETER, dan RULE_BUYER. Pemisahan ini menjaga struktur rule tetap jelas, menghindari kolom kosong/ambigu, dan memudahkan maintenance. Backend menggabungkannya menjadi satu Rule Engine saat calculation.
+          <strong>Rule anomaly</strong>: RULE_CATEGORY_PROMO, RULE_TAG, RULE_PROMO_PARAMETER, dan RULE_BUYER
         </div>
         <div class="detail-grid" style="margin-top:12px;">
           <div class="detail-box"><div class="detail-label">Product Enrichment</div><div class="detail-value">REKAP ITEM</div><div class="msc-meta">PLU → Kategori, Sub Kategori, Divisi, Buyer, Prinsipal</div></div>
@@ -5990,7 +6004,7 @@
           <div class="detail-box"><div class="detail-label">Store Classification</div><div class="detail-value">REKAP TOKO</div><div class="msc-meta">Nasional / Titip + Range Sales</div></div>
           <div class="detail-box"><div class="detail-label">N+ Period</div><div class="detail-value">PERIODE N+</div><div class="msc-meta">RULE_ID + Jenis Promo + Area Toko + Range Sales + Offset → window pemesanan</div></div>
         </div>
-        <div class="master-source-note" style="margin-top:10px;">Jika rule/master berubah, edit langsung sheet master di N Plus Database lalu klik <strong>Refresh Master Data</strong> pada Data Preparation. Historical record menyimpan snapshot rule explanation dan product attributes yang dipakai saat calculation.</div>
+        <div class="master-source-note" style="margin-top:10px;">Setelah mengubah master, klik <strong>Refresh Master Data</strong> pada Data Preparation.</div>
       </div>
       <div class="modal-footer">
         <button class="app-btn btn-blue" onclick="closeRulesModal()">Close</button>
@@ -6017,7 +6031,7 @@
           </div>
 
           <div class="modal-sub">
-            Project baru akan tercatat permanen pada Google Spreadsheet.
+            Project akan disimpan di Google Spreadsheet
           </div>
         </div>
 
@@ -6037,7 +6051,7 @@
           <select id="npPromoType" class="form-control">
             <option value="">Memuat dari PERIODE N+...</option>
           </select>
-          <div class="master-source-note" style="margin-top:4px;">Jenis promo berasal dari master PERIODE N+ dan digunakan untuk menentukan window pemesanan N+ serta rule promo.</div>
+          <div class="master-source-note" style="margin-top:4px;">Pilihan mengikuti master PERIODE N+</div>
         </div>
 
         <div class="form-row-app">
@@ -6058,9 +6072,7 @@
         <div id="newProjectValidation" style="font-size:9px;font-weight:900;color:var(--alf-red);"></div>
 
         <div class="rule-note" style="margin-top:4px;">
-          Setelah dibuat, Project ID (contoh: <strong>PRJ_20261019_001</strong>) akan menjadi
-          identifier permanen untuk seluruh hasil kalkulasi, adjustment, dan audit trail
-          project ini — walaupun nama promo dan periode sama dengan project lain.
+          Project ID menjadi identitas tetap untuk kalkulasi dan audit project ini
         </div>
 
       </div>
@@ -6936,7 +6948,7 @@
     const btn = document.getElementById("btnRefreshMaster");
     if (!el) return;
     if (btn) btn.disabled = true;
-    el.innerHTML = '<div class="master-status-card"><div class="msc-name">MASTER DATA</div><div class="msc-state">Memeriksa koneksi...</div><div class="msc-meta">Membaca named sheets dari N Plus Database.</div></div>';
+    el.innerHTML = '<div class="master-status-card"><div class="msc-name">MASTER DATA</div><div class="msc-state">Memeriksa koneksi...</div><div class="msc-meta">N Plus Database</div></div>';
     try {
       const list = await callServer("getMasterDataStatus", []);
       const labels = {
@@ -8505,14 +8517,14 @@
 
 
   function saveRules() {
-    showStatus('Rule anomaly dibaca otomatis dari RULE_CATEGORY_PROMO, RULE_TAG, RULE_PROMO_PARAMETER, dan RULE_BUYER di N Plus Database.', 'info');
+    showStatus('Rule anomaly mengikuti master aktif di N Plus Database.', 'info');
     closeRulesModal();
   }
 
 
   function resetRules() {
     updateRulesInputs();
-    showStatus('Rule tidak memiliki default client-side. Source of truth adalah empat Rule Master sheets di N Plus Database.', 'info');
+    showStatus('Rule mengikuti empat sheet Rule Master di N Plus Database.', 'info');
   }
 
 
@@ -11237,7 +11249,7 @@
 
     const text = document.getElementById("historicalPromoFixText");
     if (text) {
-      text.textContent = "Project " + (meta.projectId || state.currentProjectId) + " dibuat sebelum field Jenis Promo tersedia. Pilih satu kali dari master PERIODE N+; project lama tidak perlu dibuat ulang.";
+      text.textContent = "Pilih Jenis Promo untuk menghitung ulang project " + (meta.projectId || state.currentProjectId);
     }
 
     if (Array.isArray(providedOptions) || !select || select.options.length <= 1) {
@@ -11255,7 +11267,7 @@
     const btn = document.getElementById("btnSaveHistoricalPromoType");
     const promoType = String(select && select.value || "").trim();
     if (!promoType) {
-      showStatus("Pilih Jenis Promo untuk project historical terlebih dahulu.", "warning");
+      showStatus("Pilih Jenis Promo terlebih dahulu.", "warning");
       return;
     }
 
@@ -11270,7 +11282,7 @@
       state.currentProjectMeta = res.project || Object.assign({}, state.currentProjectMeta || {}, { promoType: promoType });
       updateProjectBarUI();
       refreshProjectsList();
-      showStatus("Jenis Promo " + promoType + " tersimpan. Project historical sekarang bisa di-Calculate ulang.", "success");
+      showStatus("Jenis Promo " + promoType + " tersimpan. Project siap dihitung ulang.", "success");
     } catch (e) {
       showStatus("Gagal menyimpan Jenis Promo: " + (e.message || e), "danger");
     } finally {
@@ -11297,7 +11309,7 @@
       setText("contextProjectId", "-");
       setText("contextProjectMeta", "Belum ada project aktif");
       setText("topProjectName", "Belum ada project aktif");
-      setText("topProjectMeta", "Pilih atau buat project untuk mulai bekerja.");
+      setText("topProjectMeta", "Pilih atau buat project");
       setText("prepProjectTitle", "Belum ada project aktif");
       setText("prepProjectSub", "Buat atau pilih project dari Historical Calculation sebelum upload file.");
       updateHistoricalPromoFixUI_();
@@ -11845,7 +11857,7 @@
     if (status === "saving") {
       textEl.textContent = message || "Menyimpan...";
     } else if (status === "saved") {
-      textEl.textContent = "Tersimpan • " + formatDateTime(state.lastUpdated || new Date());
+      textEl.textContent = "Tersimpan";
     } else if (status === "dirty") {
       textEl.textContent = "Belum tersimpan";
     } else if (status === "failed") {
@@ -11887,7 +11899,7 @@
 
     state.saveInProgress = true;
     updateSaveButtonUI();
-    setSaveStatus("saving", "Menyiapkan snapshot...");
+    setSaveStatus("saving", "Menyiapkan data...");
 
     let saveToken = "";
     try {
@@ -11922,7 +11934,7 @@
           : []
       );
 
-      setSaveStatus("saving", "Membuka sesi Save...");
+      setSaveStatus("saving", "Memulai Save...");
 
       const begin = await callServer("beginProjectSnapshotSaveV7", [
         state.currentProjectId,
@@ -11931,7 +11943,7 @@
       ]);
 
       if (!begin || !begin.success || !begin.saveToken) {
-        throw new Error((begin && begin.message) || "Server gagal membuka sesi Save.");
+        throw new Error((begin && begin.message) || "Gagal memulai Save.");
       }
 
       saveToken = String(begin.saveToken);
@@ -11956,7 +11968,7 @@
         ]);
 
         if (!part || !part.success) {
-          throw new Error((part && part.message) || ("Chunk Save gagal pada record " + (offset + 1) + "."));
+          throw new Error((part && part.message) || ("Save gagal pada record " + (offset + 1) + "."));
         }
 
         saved = Math.min(total, offset + chunk.length);
@@ -11966,7 +11978,7 @@
         );
       }
 
-      setSaveStatus("saving", "Memverifikasi dan commit snapshot...");
+      setSaveStatus("saving", "Memverifikasi data...");
 
       const res = await callServer("finishProjectSnapshotSaveV7", [
         state.currentProjectId,
@@ -11977,7 +11989,7 @@
       ]);
 
       if (!res || !res.success) {
-        throw new Error((res && res.message) || "Commit snapshot gagal.");
+        throw new Error((res && res.message) || "Gagal menyelesaikan Save.");
       }
 
       saveToken = "";
@@ -12000,9 +12012,9 @@
       refreshProjectsList();
 
       showStatus(
-        "Data project berhasil disimpan: " +
+        "Project tersimpan: " +
         formatNumber(res.count || compactRows.length) +
-        " record. Snapshot utama sudah tersimpan. Sinkronisasi sheet CALC per branch berjalan terpisah agar Save tetap cepat.",
+        " record.",
         "success"
       );
 
@@ -12051,7 +12063,7 @@
 
       showStatus(
         "Save gagal: " + ((err && err.message) || err) +
-        ". Snapshot lama di Spreadsheet tetap dipertahankan dan perubahan lokal tidak dihapus.",
+        ". Data tersimpan sebelumnya tetap aman.",
         "danger"
       );
       console.error("[SAVE V7]", err);
@@ -12128,15 +12140,15 @@
   // Compatibility shim: existing business-logic calls this function after a
   // manual edit/finalize. It no longer sends anything to the server immediately.
   function persistRecordChange(row, changeMeta) {
-    markProjectDirty("Perubahan belum disimpan. Klik Save to Spreadsheet untuk menyimpan ke server.");
+    markProjectDirty("Perubahan belum disimpan. Klik Save.");
   }
 
   function persistBatchFinalize(rowsReady) {
-    markProjectDirty("Perubahan finalize belum disimpan. Klik Save to Spreadsheet untuk menyimpan ke server.");
+    markProjectDirty("Perubahan final belum disimpan. Klik Save.");
   }
 
   function persistInitialCalculation(targetInput, rawInputs) {
-    markProjectDirty("Kalkulasi belum disimpan. Klik Save to Spreadsheet untuk menyimpan hasil ke server.");
+    markProjectDirty("Hasil kalkulasi belum disimpan. Klik Save.");
   }
 
   // Export is a local/browser action. It does not write to Google Spreadsheet.
@@ -12144,7 +12156,7 @@
   function persistExport() {
     if (!state.currentProjectId) return;
     showStatus(
-      "File Excel sudah dibuat. Status project tetap mengikuti snapshot terakhir yang Anda simpan.",
+      "File Excel berhasil dibuat. Status project tidak berubah.",
       "info"
     );
   }
@@ -12648,11 +12660,11 @@
       return;
     }
     if (state.saveInProgress) {
-      showStatus("Save snapshot masih berjalan. Tunggu sampai status Tersimpan, lalu jalankan Consolidation.", "warning");
+      showStatus("Save masih berjalan. Tunggu hingga selesai, lalu jalankan Consolidation.", "warning");
       return;
     }
     if (state.isDirty) {
-      showStatus("Masih ada perubahan lokal yang belum disimpan. Klik Save to Spreadsheet sebelum Run Consolidation agar ALL/NAS/TITIP memakai snapshot terbaru.", "warning");
+      showStatus("Simpan perubahan sebelum menjalankan Consolidation.", "warning");
       return;
     }
 
@@ -12712,7 +12724,7 @@
     if (!container) return;
     const rows = state.rows || [];
     if (!rows.length) {
-      container.innerHTML = '<div class="empty-state">Belum ada snapshot classification. Jalankan Calculation terlebih dahulu.</div>';
+      container.innerHTML = '<div class="empty-state">Belum ada classification. Jalankan Calculation terlebih dahulu.</div>';
       return;
     }
     const map = {};
@@ -12973,13 +12985,13 @@
         btn.innerHTML = '<span class="loader"></span> Saving...';
       } else {
         btn.innerHTML = '<i class="bi bi-cloud-arrow-up"></i> ' +
-          (state.isDirty ? 'Save to Spreadsheet' : 'Saved');
+          (state.isDirty ? 'Save' : 'Saved');
       }
     }
     var textEl = document.getElementById('saveStatusText');
     if (!textEl) return;
     if (state.saveInProgress) return;
-    if (state.isDirty) textEl.textContent = 'Belum tersimpan (' + countUnsavedChangesV2_() + ' perubahan)';
+    if (state.isDirty) textEl.textContent = 'Belum tersimpan • ' + countUnsavedChangesV2_();
   };
 
   // Client receives the server's anomaly/rule result as-is. It never rebuilds
@@ -13137,9 +13149,9 @@
     if(!token||total<=0)throw new Error('Manifest hasil Calculate bertahap tidak lengkap.');
     try{
       for(var i=0;i<total;i++){
-        setLocalCalculationProgressV2_(96+Math.round(((i+1)/total)*4),9,'Mengambil hasil Calculate '+(i+1)+'/'+total+'...','RESULT_TRANSFER');
+        setLocalCalculationProgressV2_(96+Math.round(((i+1)/total)*4),9,'Mengambil hasil '+(i+1)+'/'+total+'...','RESULT_TRANSFER');
         var part=await callServer('getCalculationResultChunkV48',[projectId,token,i]);
-        if(!part||!part.success)throw new Error(part&&part.message||('Chunk hasil Calculate '+(i+1)+' gagal dimuat.'));
+        if(!part||!part.success)throw new Error(part&&part.message||('Hasil bagian '+(i+1)+' gagal dimuat.'));
         chunks.push(String(part.data||''));
       }
       return JSON.parse(chunks.join(''));
@@ -13156,13 +13168,13 @@
         if(latest&&latest.success&&latest.available)return materializeCalculationResultV48_(latest,projectId);
         var progress=await callServer('getCalculationProgress',[projectId]);
         var p=progress&&progress.progress, status=String(p&&p.status||'').toUpperCase();
-        if(status==='FAILED')throw new Error(p.message||'Calculation gagal di server.');
+        if(status==='FAILED')throw new Error(p.message||'Calculation gagal.');
       }catch(recoveryError){
         if(!calculationTransportErrorV48_(recoveryError))throw recoveryError;
       }
       await new Promise(function(resolve){setTimeout(resolve,1500);});
     }
-    throw new Error('Koneksi ke Apps Script terputus sebelum hasil Calculate dapat diambil. Source project sudah disimpan bila proses server sempat selesai; klik Recalculate untuk melanjutkan tanpa upload ulang. Detail: '+String(originalError&&originalError.message||originalError));
+    throw new Error('Koneksi terputus sebelum hasil diterima. Klik Recalculate untuk melanjutkan. Detail: '+String(originalError&&originalError.message||originalError));
   }
 
   async function callCalculationEndpointV48_(fnName,args,projectId){
@@ -13180,14 +13192,14 @@
       return callCalculationEndpointV48_('runProjectCalculation',[payload],projectId);
     }
     var chunks=splitCalculationPayloadV48_(json),total=chunks.length,begin=await callServer('beginCalculationSourceTransferV48',[projectId,total]);
-    if(!begin||!begin.success)throw new Error(begin&&begin.message||'Gagal memulai transfer source Calculate.');
+    if(!begin||!begin.success)throw new Error(begin&&begin.message||'Gagal menyiapkan data Calculate.');
     var token=String(begin.token||'');
     try{
       for(var i=0;i<total;i++){
-        setLocalCalculationProgressV2_(8+Math.round(((i+1)/total)*7),3,'Mengirim source Calculate '+(i+1)+'/'+total+'...','SOURCE_TRANSFER');
+        setLocalCalculationProgressV2_(8+Math.round(((i+1)/total)*7),3,'Mengirim data '+(i+1)+'/'+total+'...','SOURCE_TRANSFER');
         var part=chunks[i];
         var uploaded=await callServer('uploadCalculationSourceChunkV48',[projectId,token,i,part]);
-        if(!uploaded||!uploaded.success)throw new Error(uploaded&&uploaded.message||('Transfer source chunk '+(i+1)+' gagal.'));
+        if(!uploaded||!uploaded.success)throw new Error(uploaded&&uploaded.message||('Pengiriman data bagian '+(i+1)+' gagal.'));
       }
       return await callCalculationEndpointV48_('runProjectCalculationFromTransferV48',[projectId,token],projectId);
     }finally{
@@ -13257,20 +13269,20 @@
           else{var wb=await readFileAsync(file),rawSheet=findSheetByName(wb,'RAW')||wb.Sheets[wb.SheetNames[0]],rawJson=XLSX.utils.sheet_to_json(rawSheet,{header:1,defval:''});rawFilesPayload.push({fileName:file.name,rows2D:rawJson});}
         }
         state.calculationSourceCache={targetRows2D:targetJson,rawFilesPayload:rawFilesPayload,targetFileName:targetInput.files[0].name,rawFileNames:Array.from(rawInput.files).map(function(f){return f.name;}),sourceMode:'UPLOAD'};
-        setLocalCalculationProgressV2_(15,3,'Source siap. Menghitung Range Sales SPD 40/40/20 dan N+ server-side...','MASTER_VALIDATION');
+        setLocalCalculationProgressV2_(15,3,'Data siap. Menghitung Range Sales dan N+...','MASTER_VALIDATION');
         result=await runCalculationPayloadV48_({projectId:progressProjectId,targetRows2D:normalizeForAppsScript(targetJson),rawFilesPayload:normalizeForAppsScript(rawFilesPayload),jenisPromo:promo,promoType:promo,promoName:project.promoName||'',promoStartDate:project.periodStart,periodStart:project.periodStart,promoEndDate:project.periodEnd,periodEnd:project.periodEnd},progressProjectId);
       }else if(sourceMode==='MEMORY'){
-        setLocalCalculationProgressV2_(8,2,'Menggunakan source TARGET + RAW dari Run sebelumnya...','SOURCE_CACHE');
+        setLocalCalculationProgressV2_(8,2,'Menggunakan TARGET dan RAW yang sudah dipilih...','SOURCE_CACHE');
         targetJson=state.calculationSourceCache.targetRows2D;rawFilesPayload=state.calculationSourceCache.rawFilesPayload||[];
         try{state.targetDataParsed=parseTargetPreviewV4_(targetJson);renderTargetPreviewV4_(state.targetDataParsed);}catch(e2){}
         result=await runCalculationPayloadV48_({projectId:progressProjectId,targetRows2D:normalizeForAppsScript(targetJson),rawFilesPayload:normalizeForAppsScript(rawFilesPayload),jenisPromo:promo,promoType:promo,promoName:project.promoName||'',promoStartDate:project.periodStart,periodStart:project.periodStart,promoEndDate:project.periodEnd,periodEnd:project.periodEnd},progressProjectId);
       }else{
-        setLocalCalculationProgressV2_(8,2,'Mengambil Calculation Source Snapshot project dari Drive...','SOURCE_ARCHIVE');
-        showStatus('Recalculate menggunakan source TARGET + RAW yang tersimpan pada project...','info');
+        setLocalCalculationProgressV2_(8,2,'Mengambil TARGET dan RAW project...','SOURCE_ARCHIVE');
+        showStatus('Menghitung ulang dengan TARGET dan RAW tersimpan...','info');
         result=await callCalculationEndpointV48_('recalculateProjectFromArchivedSource',[progressProjectId],progressProjectId);
       }
 
-      if(!result||!result.success)throw new Error(result&&result.message?result.message:'Server calculation gagal.');
+      if(!result||!result.success)throw new Error(result&&result.message?result.message:'Calculation gagal.');
       if(result.meta&&result.meta.promoType){promo=String(result.meta.promoType||'').trim();project=Object.assign({},project,{promoType:promo});state.currentProjectMeta=Object.assign({},state.currentProjectMeta||{},project);updateProjectBarUI();}
       await fetchFinalCalculationProgressV2_(progressProjectId);
       state.validationResults=(result.validationResults||[]).slice();
@@ -13283,7 +13295,7 @@
       buildBranchSelector();buildFilters();updateAllViews();
       if(typeof window.setTableMode==='function')window.setTableMode('product');
       setElementDisabled('btnConsolidate',false);setElementDisabled('btnDownloadFromReview',true);setElementDisabled('btnFinalizeFromReview',true);updateContextActions('review');
-      markProjectDirty('Calculation selesai. Hasil belum tersimpan ke Google Spreadsheet. Source kalkulasi sudah diarsipkan untuk Recalculate.');
+      markProjectDirty('Calculation selesai. Klik Save untuk menyimpan hasil.');
       renderCalculationProgressV2_({status:'COMPLETED',stage:'COMPLETED',stageIndex:9,percent:100,message:'Calculation selesai: '+formatNumber(state.rows.length)+' record. Range Sales menggunakan SPD 40/40/20.',processed:state.rows.length,total:state.rows.length});
       var rangeMeta=result.meta||{};
       showStatus('Calculation selesai: '+formatNumber(state.rows.length)+' record • HIGH '+formatNumber(rangeMeta.rangeSalesHighStores||0)+' • MIDDLE '+formatNumber(rangeMeta.rangeSalesMiddleStores||0)+' • LOW '+formatNumber(rangeMeta.rangeSalesLowStores||0)+' • source '+sourceMode+'.','success');
@@ -13317,7 +13329,7 @@
     var pendingRule=isPendingReviewStatus(row.status);
     var message=pendingRule
       ? 'Status record masih '+row.status+'. Finalisasi record berarti kamu sudah meninjau warning/rule yang terdeteksi tanpa harus mengubah N+.'
-      : 'Record akan ditandai FINALIZED sebagai checkpoint review. Project-level Finalization tetap melalui checklist backend.';
+      : 'Record akan ditandai FINALIZED. Finalization project tetap dilakukan terpisah.';
     var detail=(row.ruleExplanation?row.ruleExplanation+'\n':'')+(state.isDirty?'Ada perubahan lokal yang belum disimpan. Simpan setelah checkpoint ini.':'');
     var ok=await appConfirmV2_('Finalisasi record',message,detail,'Tandai Final');
     if(!ok)return;
@@ -13328,7 +13340,7 @@
 
   window.finalizeReviewed = async function () {
     if(!state.currentProjectId||!state.rows.length)return;
-    if(state.isDirty){showStatus('Simpan perubahan terlebih dahulu sebelum Project Finalization.','warning');await appConfirmV2_('Perubahan belum tersimpan','Project memiliki perubahan lokal. Finalization hanya dijalankan atas snapshot yang sudah tersimpan.','Klik Save to Spreadsheet terlebih dahulu.','Mengerti');return;}
+    if(state.isDirty){showStatus('Simpan perubahan sebelum Finalization.','warning');await appConfirmV2_('Perubahan belum tersimpan','Finalization hanya menggunakan data yang sudah disimpan.','Klik Save terlebih dahulu.','Mengerti');return;}
     switchView('finalization'); renderFinalizationView();
   };
 
@@ -13385,7 +13397,7 @@
       var res=await callServer('finalizeProject',[state.currentProjectId,null,'Dashboard User']);
       refreshFinalizationV47=true;
       if(res&&res.success){state.currentProjectMeta=res.project||state.currentProjectMeta;state.isDirty=false;state.savedAuditLength=state.auditLog.length;updateProjectBarUI();updateAllViews();refreshProjectsList();showStatus('Project berhasil di-FINALIZE.','success');}
-      else showStatus(res&&res.message||'Finalize ditolak backend.','danger');
+      else showStatus(res&&res.message||'Project belum dapat di-Finalize.','danger');
     }catch(e){showStatus('Finalize gagal: '+(e.message||e),'danger');}
     finally{
       state.finalizationBusyV47=false;
@@ -13451,7 +13463,7 @@
     if(!state.currentProjectId)return;
     var checklistEl=document.getElementById('finalizationChecklist'),reasonsEl=document.getElementById('finalizationReasons'),btn=document.getElementById('btnFinalizeProject');
     if(btn)btn.disabled=true;
-    if(checklistEl)checklistEl.innerHTML='<div class="empty-state">Memeriksa readiness project...</div>';
+    if(checklistEl)checklistEl.innerHTML='<div class="empty-state">Memeriksa kesiapan project...</div>';
 
     callServer('getFinalizationStatus',[state.currentProjectId]).then(function(res){
       if(!res||!res.success){if(checklistEl)checklistEl.innerHTML=emptyState('Gagal memuat status finalization','');return;}
@@ -13480,9 +13492,9 @@
 
       if(reasonsEl){
         if(res.ok){
-          reasonsEl.innerHTML='<div class="finalization-summary-box ready"><i class="bi bi-check-circle-fill"></i><div><strong>Project siap di-Finalize</strong>Seluruh checkpoint workflow dan data quality yang diwajibkan sudah terpenuhi.</div></div>';
+          reasonsEl.innerHTML='<div class="finalization-summary-box ready"><i class="bi bi-check-circle-fill"></i><div><strong>Project siap di-Finalize</strong>Seluruh pemeriksaan selesai.</div></div>';
         } else {
-          reasonsEl.innerHTML='<div class="finalization-summary-box blocked"><i class="bi bi-exclamation-triangle-fill"></i><div><strong>'+formatNumber(blocked.length)+' checkpoint masih BLOCKED</strong>Selesaikan item yang ditandai BLOCKED di atas. Tombol aksi akan membawa kamu langsung ke workspace yang relevan.</div></div>';
+          reasonsEl.innerHTML='<div class="finalization-summary-box blocked"><i class="bi bi-exclamation-triangle-fill"></i><div><strong>'+formatNumber(blocked.length)+' pemeriksaan masih BLOCKED</strong>Selesaikan item BLOCKED di atas.</div></div>';
         }
       }
       if(btn)btn.disabled=!!state.finalizationBusyV47||!res.ok;
@@ -13554,10 +13566,10 @@
     }).join('');
 
     if(sub){
-      if(!hasProject)sub.textContent='Belum ada project aktif. Mulai dari Data Preparation.';
-      else if(finalDone)sub.textContent='Workflow project selesai dan hasil sudah dikunci.';
-      else if(current>=0)sub.textContent='Tahap aktif: '+stages[current].label+' — '+stages[current].sub+'.';
-      else sub.textContent='Progress project aktif.';
+      if(!hasProject)sub.textContent='Belum ada project aktif';
+      else if(finalDone)sub.textContent='Project selesai dan hasil sudah dikunci';
+      else if(current>=0)sub.textContent='Tahap aktif: '+stages[current].label+' — '+stages[current].sub;
+      else sub.textContent='Tahapan project aktif';
     }
   };
 
@@ -13906,7 +13918,7 @@
       '<div class="workbook-flow-head consolidation-all-title-v27">'+
         '<div>'+
           '<div class="workbook-flow-title">ALL Consolidation • Branch '+escapeHtml(branch)+'</div>'+
-          '<div class="workbook-flow-sub">Tampilan mengikuti Calculation. Step 1–3 berada di header setiap produk; data menggunakan N+ hasil rumus sebelum adjustment. Header produk dan header kolom tetap sticky saat store di-scroll.</div>'+
+          '<div class="workbook-flow-sub">N+ hasil kalkulasi sebelum adjustment</div>'+
         '</div>'+
       '</div>'+
       tabs+
@@ -13916,7 +13928,7 @@
             '<tr class="calc-product-row-v18">'+
               '<th class="calc-identity-head-v18" colspan="'+idCols+'">'+
                 '<div class="calc-identity-title-v18">IDENTITAS STORE</div>'+
-                '<div class="calc-identity-note-v18">Dataset berasal dari ALL hasil Consolidation. Pilih branch di atas untuk berpindah branch; scroll horizontal untuk melihat produk berikutnya.</div>'+
+                '<div class="calc-identity-note-v18">Pilih branch dan geser tabel untuk melihat produk lain</div>'+
               '</th>';
 
     items.forEach(function(it){
@@ -14584,9 +14596,9 @@
       }
     });
     var count=p.action==='CONFIRM'?confirmed:changed;if(!count){window.closeBulkPreviewV15_();showStatus('Tidak ada perubahan yang diterapkan.','info');return;}
-    markProjectDirty((p.action==='CONFIRM'?'Bulk confirm ':'Bulk adjustment ')+p.batchId+' • '+count+' record belum disimpan.');
+    markProjectDirty((p.action==='CONFIRM'?'Bulk confirm: ':'Bulk adjustment: ')+count+' record belum disimpan.');
     state.bulkPreview=null;var m=document.getElementById('bulkPreviewModalV15');if(m){m.classList.remove('show');m.setAttribute('aria-hidden','true');}document.body.classList.remove('modal-open-app');
-    refreshReviewMutationV44_();window.updateBulkToolbarV15_();showStatus((p.action==='CONFIRM'?'Bulk confirm':'Bulk adjustment')+' berhasil diterapkan ke '+v15Fmt_(count)+' record. Klik Save to Spreadsheet untuk menyimpan.','success');
+    refreshReviewMutationV44_();window.updateBulkToolbarV15_();showStatus((p.action==='CONFIRM'?'Bulk confirm':'Bulk adjustment')+' berhasil diterapkan ke '+v15Fmt_(count)+' record. Klik Save untuk menyimpan.','success');
   };
 
   // Preserve original filters but add PLU / Range Sales / N+ filtering.
@@ -14910,7 +14922,7 @@
     var plus=Object.keys(groups).sort(function(a,b){var da=(groups[a][0]&&groups[a][0].desc)||'',db=(groups[b][0]&&groups[b][0].desc)||'';return da.localeCompare(db)||a.localeCompare(b);});
     var summary='<div class="product-review-summary"><span class="bulk-count-chip">'+fmtV16_(plus.length)+' produk perlu review</span><span class="bulk-count-chip">'+fmtV16_(source.length)+' anomaly store</span><span class="bulk-count-chip">Area '+escV16_(area)+'</span></div>';
     var counter=document.getElementById('recordCounter');if(counter)counter.textContent=fmtV16_(source.length)+' pending record';
-    if(!plus.length){container.innerHTML=summary+'<div class="product-review-empty"><i class="bi bi-check2-circle"></i><br><strong>Tidak ada pending anomaly pada filter Product Review ini.</strong><br>Filter Status/Adjusted tidak digunakan pada Product Review. Ubah Branch, PLU, Range, Warning, atau area bila diperlukan.</div>';return;}
+    if(!plus.length){container.innerHTML=summary+'<div class="product-review-empty"><i class="bi bi-check2-circle"></i><br><strong>Tidak ada review tertunda.</strong><br>Ubah filter bila diperlukan.</div>';return;}
     container.innerHTML=summary+plus.map(function(plu){return cardHtmlV16_(plu,groups[plu]);}).join('');
     plus.forEach(function(plu){updateProductPreviewV16_(plu);});
   }
@@ -15315,9 +15327,9 @@
     });
 
     var idCols=12;
-    var html='<div class="workbook-flow-head"><div><div class="workbook-flow-title">Branch '+v17Esc(branch)+'</div><div class="workbook-flow-sub">Ringkasan Step 1–3 tampil langsung di header masing-masing produk. Header produk dan header kolom tetap sticky saat data store di-scroll vertikal.</div></div></div>'+
+    var html='<div class="workbook-flow-head"><div><div class="workbook-flow-title">Branch '+v17Esc(branch)+'</div><div class="workbook-flow-sub">Detail kalkulasi Store × PLU</div></div></div>'+
       '<div class="workbook-scroll calc-scroll-v18"><table class="workbook-matrix calc-unified-v18"><thead>'+
-      '<tr class="calc-product-row-v18"><th class="calc-identity-head-v18" colspan="'+idCols+'"><div class="calc-identity-title-v18">IDENTITAS STORE</div><div class="calc-identity-note-v18">Kolom identitas berada di sisi kiri. Scroll horizontal untuk berpindah antar produk; ringkasan Step 1–3 akan selalu berada tepat di atas enam kolom produk terkait.</div></th>';
+      '<tr class="calc-product-row-v18"><th class="calc-identity-head-v18" colspan="'+idCols+'"><div class="calc-identity-title-v18">IDENTITAS STORE</div><div class="calc-identity-note-v18">Geser tabel untuk melihat produk lain</div></th>';
 
     items.forEach(function(it){
       html+='<th class="calc-product-head-v18" colspan="6">'+productSummaryV18_(it)+'</th>';
@@ -15636,7 +15648,7 @@
     head.className='review-data-head-v28';
     head.innerHTML=
       '<div><div class="title">Data Review Matrix</div>'+
-      '<div class="sub">Header produk membandingkan Total Qty Titip + Reguler terhadap Target OGM. Deviasi ±2% ditandai hijau; di luar range ditandai merah. Seluruh store hasil filter ditampilkan tanpa batas 650 record.</div></div>';
+      '<div class="sub">Total Qty = Titip + Reguler. Gap dan Deviasi dibandingkan dengan Target OGM; ±2% ditandai hijau.</div></div>';
 
     var controls=document.getElementById('reviewMatrixViewControls');
     if(controls){
@@ -15666,12 +15678,12 @@
       var title=head.querySelector('.panel-title');
       var sub=head.querySelector('.panel-subtitle');
       if(title)title.textContent='Review & Adjustment';
-      if(sub)sub.textContent='Product Review berada sebagai section terpisah. Data lengkap selalu ditampilkan dalam Matrix.';
+      if(sub)sub.textContent='Pilih Product Review atau Matrix.';
       var toggle=head.querySelector('.mode-toggle');if(toggle)toggle.style.display='none';
       var sel=document.getElementById('sheetSelector');if(sel)sel.style.display='none';
     }
     var hint=document.querySelector('#view-review .bulk-hint');
-    if(hint)hint.innerHTML='Klik nilai produk pada <strong>Matrix</strong> untuk membuka detail & adjustment satu record.';
+    if(hint)hint.innerHTML='Klik nilai pada <strong>Matrix</strong> untuk membuka detail.';
   }
 
   function ensureLayoutV28_(){
@@ -16309,7 +16321,7 @@
     var count=document.getElementById('recordCounter');if(count)count.textContent=fmt28(rows.length)+' record';
     if(!rows.length){
       reviewMatrixRenderContextV44_=null;
-      c.innerHTML=typeof emptyState==='function'?emptyState('Tidak ada data '+activeArea28(),'Ubah filter atau pastikan hasil Consolidation sudah tersedia.'):'Tidak ada data.';
+      c.innerHTML=typeof emptyState==='function'?emptyState('Tidak ada data '+activeArea28(),'Ubah filter atau jalankan Consolidation.'):'Tidak ada data.';
       return;
     }
 
@@ -17146,7 +17158,7 @@
       state.lastSndParseV32=parsed;
 
       updateSndBusyMessageV40_(
-        'Mengupload '+formatNumber(parsed.rows.length)+' keputusan SND '+area+' ke database...'
+        'Mengupload '+formatNumber(parsed.rows.length)+' keputusan SND '+area+'...'
       );
 
       var res=await callServer('uploadSndFeedback',[
@@ -17168,7 +17180,7 @@
         formatNumber(parsed.productCount||0)+' PLU • '+
         formatNumber(parsed.branches&&parsed.branches.length||0)+' branch • '+
         formatNumber(parsed.whCount||0)+' Alokasi WH • '+
-        formatNumber(parsed.settingCount||0)+' Setting N+. Batch ini menjadi batch aktif terbaru untuk '+area+'.',
+        formatNumber(parsed.settingCount||0)+' Setting N+. Feedback terbaru aktif untuk '+area+'.',
         'success'
       );
 
@@ -17188,7 +17200,7 @@
       area,
       'MATCH',
       true,
-      'Mencocokkan Branch + PLU feedback '+area+' ke seluruh record store...'
+      'Mencocokkan feedback '+area+'...'
     ))return;
 
     try{
@@ -17223,7 +17235,7 @@
       }
 
       showStatus(
-        'Match '+area+' batch terbaru ('+formatNumber(res.currentBatchRows||0)+' keputusan): '+
+        'Match '+area+' terbaru ('+formatNumber(res.currentBatchRows||0)+' keputusan): '+
         formatNumber(res.matched||0)+' matched ke '+formatNumber(res.matchedStores||0)+' store • '+
         formatNumber(res.unmatched||0)+' unmatched • '+
         formatNumber(res.duplicate||0)+' duplicate • '+
@@ -17260,7 +17272,7 @@
 
     try{
       showStatus(
-        'Memproses SND '+area+' dalam batch. Tombol SND dan Save dinonaktifkan sementara agar proses tidak bertabrakan.',
+        'Memproses SND '+area+'. Tunggu hingga selesai.',
         'info'
       );
 
@@ -17288,7 +17300,7 @@
 
       if(res.alreadyProcessed){
         showStatus(
-          'Batch '+area+' ternyata sudah pernah diproses. Data project sudah direload. Status SND: '+(res.sndStatus||'')+warningText,
+          'Feedback '+area+' sudah pernah diproses. Status SND: '+(res.sndStatus||'')+warningText,
           warningText?'warning':'success'
         );
       }else{
@@ -17343,7 +17355,7 @@
         '<span class="snd-wh-chip-v43"><strong>0</strong> keputusan Alokasi WH</span>'+
         '<span class="snd-wh-chip-v43"><strong>0</strong> branch terdampak</span>'+
         '<span class="snd-wh-chip-v43"><strong>0</strong> record N+ → 0</span>';
-      body.innerHTML='<div class="snd-wh-empty-v43">Batch aktif tidak memiliki keputusan Alokasi WH.</div>';
+      body.innerHTML='<div class="snd-wh-empty-v43">Feedback aktif tidak memiliki keputusan Alokasi WH.</div>';
       return;
     }
 
@@ -17489,10 +17501,10 @@
           st.className='badge-app '+(done?'badge-normal':r.total?'badge-review':'badge-finalized');
         }
         if(mini){
-          mini.innerHTML='<strong>'+formatNumber(r.total)+'</strong> decisions • '+
-            formatNumber(r.processed)+' processed • '+
-            formatNumber(matchedStores)+' store matches • '+
-            formatNumber(r.unmatched+r.duplicate+r.conflict)+' issue';
+          mini.innerHTML='<strong>'+formatNumber(r.total)+'</strong> keputusan • '+
+            formatNumber(r.processed)+' diproses • '+
+            formatNumber(matchedStores)+' store cocok • '+
+            formatNumber(r.unmatched+r.duplicate+r.conflict)+' masalah';
         }
       }
 
@@ -17505,11 +17517,11 @@
       },0);
 
       if(summaryEl)summaryEl.innerHTML=
-        '<div class="kpi-card"><div class="kpi-label">Overall SND</div><div class="kpi-value" style="font-size:17px">'+esc32(res.overallStatus||'WAITING')+'</div></div>'+
-        '<div class="kpi-card"><div class="kpi-label">Feedback Decisions</div><div class="kpi-value">'+formatNumber(roll.total||0)+'</div></div>'+
-        '<div class="kpi-card success"><div class="kpi-label">Matched Stores</div><div class="kpi-value">'+formatNumber(totalMatchedStores)+'</div></div>'+
-        '<div class="kpi-card warning"><div class="kpi-label">Pending Process</div><div class="kpi-value">'+formatNumber(roll.matched||0)+'</div></div>'+
-        '<div class="kpi-card red"><div class="kpi-label">Issues</div><div class="kpi-value">'+formatNumber((roll.unmatched||0)+(roll.duplicate||0)+(roll.conflict||0))+'</div></div>';
+        '<div class="kpi-card"><div class="kpi-label">Status SND</div><div class="kpi-value" style="font-size:17px">'+esc32(res.overallStatus||'WAITING')+'</div></div>'+
+        '<div class="kpi-card"><div class="kpi-label">Keputusan</div><div class="kpi-value">'+formatNumber(roll.total||0)+'</div></div>'+
+        '<div class="kpi-card success"><div class="kpi-label">Store Cocok</div><div class="kpi-value">'+formatNumber(totalMatchedStores)+'</div></div>'+
+        '<div class="kpi-card warning"><div class="kpi-label">Menunggu Proses</div><div class="kpi-value">'+formatNumber(roll.matched||0)+'</div></div>'+
+        '<div class="kpi-card red"><div class="kpi-label">Masalah</div><div class="kpi-value">'+formatNumber((roll.unmatched||0)+(roll.duplicate||0)+(roll.conflict||0))+'</div></div>';
 
       if(!tableEl)return;
       if(!res.rows||!res.rows.length){
@@ -17517,10 +17529,10 @@
         return;
       }
 
-      var h=(res.historyCount?'<div class="matrix-note">'+formatNumber(res.historyCount)+' row feedback lama disimpan sebagai history dan tidak ikut batch aktif.</div>':'')+
+      var h=(res.historyCount?'<div class="matrix-note">'+formatNumber(res.historyCount)+' feedback lama tersimpan di riwayat.</div>':'')+
         '<table><thead><tr>'+
-        '<th>Area</th><th>Source File</th><th>Batch</th><th>Branch</th><th>PLU</th><th>SND Action</th>'+
-        '<th>Scope</th><th>Matched Stores</th><th>Match Status</th><th>Match Note</th><th>Processed At</th>'+
+        '<th>Area</th><th>File</th><th>Batch</th><th>Branch</th><th>PLU</th><th>Aksi SND</th>'+
+        '<th>Scope</th><th>Store Cocok</th><th>Status Match</th><th>Catatan</th><th>Diproses</th>'+
         '</tr></thead><tbody>';
 
       res.rows.forEach(function(row){
@@ -17605,11 +17617,11 @@
           '<strong style="color:var(--warning)">'+formatNumber(pending.length)+' Pending Review</strong> • '+
           formatNumber(Object.keys(products).length)+' produk • '+
           Object.keys(areas).join(' + ')+
-          '. Warning boleh diterima tanpa adjustment jika analyst sudah mengecek nilainya.';
+          '. Sudah sesuai? Tandai Reviewed tanpa mengubah N+.';
       }else{
         info.innerHTML=
-          '<strong style="color:var(--success)">Review complete</strong> • Tidak ada Pending Review. '+
-          (state.isDirty?'Klik Save project agar keputusan tersimpan sebelum lanjut ke SND.':'Project dapat lanjut ke SND jika classification sudah selesai.');
+          '<strong style="color:var(--success)">Review selesai</strong> • Tidak ada review tertunda. '+
+          (state.isDirty?'Klik Save sebelum lanjut ke SND.':'Siap lanjut ke SND.');
       }
     }
 
@@ -17652,7 +17664,7 @@
         'N+ Final tidak akan berubah. Warning sistem tetap tersimpan pada record sebagai jejak audit. '+
         'NASIONAL: '+formatNumber(areaCounts.NASIONAL)+' • TITIP: '+formatNumber(areaCounts.TITIP)+
         (areaCounts.OTHER?' • Lainnya: '+formatNumber(areaCounts.OTHER):'')+
-        '. Setelah konfirmasi, Save project agar backend mengizinkan tahap SND.';
+        '. Setelah konfirmasi, klik Save sebelum lanjut ke SND.';
 
       var ok=await appConfirmV2_(
         'Confirm All Remaining Review',
