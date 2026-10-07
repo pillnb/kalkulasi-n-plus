@@ -13291,12 +13291,28 @@
   window.finalizeProjectNow = async function () {
     if(!requireActiveProject_())return;
     if(state.isDirty){showStatus('Masih ada perubahan yang belum disimpan. Save terlebih dahulu sebelum Finalize.','warning');return;}
-    var gate=await callServer('getFinalizationStatus',[state.currentProjectId]);
-    if(!gate||!gate.success){showStatus('Gagal membaca Finalization checklist.','danger');return;}
-    if(!gate.ok){renderFinalizationView();showStatus('Finalization masih BLOCKED. Baca alasan pada checklist.','warning');return;}
-    var ok=await appConfirmV2_('FINALIZE project','N+ Final akan dikunci berdasarkan Post-SND / Adjusted / Calculated dan project masuk FINALIZED.','Pastikan seluruh checklist menunjukkan READY.','Finalize Project');
-    if(!ok)return;
-    try{var res=await callServer('finalizeProject',[state.currentProjectId,null,'Dashboard User']);if(res&&res.success){state.currentProjectMeta=res.project||state.currentProjectMeta;state.isDirty=false;state.savedAuditLength=state.auditLog.length;updateProjectBarUI();updateAllViews();renderFinalizationView();refreshProjectsList();showStatus('Project berhasil di-FINALIZE.','success');}else{showStatus(res&&res.message||'Finalize ditolak backend.','danger');renderFinalizationView();}}catch(e){showStatus('Finalize gagal: '+(e.message||e),'danger');}
+    if(state.finalizationBusyV47){showStatus('Finalization sedang berjalan. Tunggu sampai selesai.','warning');return;}
+    var button=document.getElementById('btnFinalizeProject');
+    var refreshFinalizationV47=false;
+    state.finalizationBusyV47=true;
+    if(button){button.dataset.idleHtmlV47=button.innerHTML;button.dataset.idleDisabledV47=button.disabled?'1':'0';button.disabled=true;button.setAttribute('aria-busy','true');button.innerHTML='<span class="loader"></span> CHECKING...';}
+    try{
+      var gate=await callServer('getFinalizationStatus',[state.currentProjectId]);
+      if(!gate||!gate.success){showStatus('Gagal membaca Finalization checklist.','danger');return;}
+      if(!gate.ok){refreshFinalizationV47=true;showStatus('Finalization masih BLOCKED. Baca alasan pada checklist.','warning');return;}
+      var ok=await appConfirmV2_('FINALIZE project','N+ Final akan dikunci berdasarkan Post-SND / Adjusted / Calculated dan project masuk FINALIZED.','Pastikan seluruh checklist menunjukkan READY.','Finalize Project');
+      if(!ok)return;
+      if(button)button.innerHTML='<span class="loader"></span> FINALIZING...';
+      var res=await callServer('finalizeProject',[state.currentProjectId,null,'Dashboard User']);
+      refreshFinalizationV47=true;
+      if(res&&res.success){state.currentProjectMeta=res.project||state.currentProjectMeta;state.isDirty=false;state.savedAuditLength=state.auditLog.length;updateProjectBarUI();updateAllViews();refreshProjectsList();showStatus('Project berhasil di-FINALIZE.','success');}
+      else showStatus(res&&res.message||'Finalize ditolak backend.','danger');
+    }catch(e){showStatus('Finalize gagal: '+(e.message||e),'danger');}
+    finally{
+      state.finalizationBusyV47=false;
+      if(button){button.innerHTML=button.dataset.idleHtmlV47||'<i class="bi bi-flag-fill"></i> FINALIZE PROJECT';button.removeAttribute('aria-busy');button.disabled=button.dataset.idleDisabledV47==='1';}
+      if(refreshFinalizationV47)renderFinalizationView();
+    }
   };
 
   // Structured export: ALL / NAS / TITIP / RESUME / ADJUSTMENT HISTORY / FINAL.
@@ -13390,7 +13406,7 @@
           reasonsEl.innerHTML='<div class="finalization-summary-box blocked"><i class="bi bi-exclamation-triangle-fill"></i><div><strong>'+formatNumber(blocked.length)+' checkpoint masih BLOCKED</strong>Selesaikan item yang ditandai BLOCKED di atas. Tombol aksi akan membawa kamu langsung ke workspace yang relevan.</div></div>';
         }
       }
-      if(btn)btn.disabled=!res.ok;
+      if(btn)btn.disabled=!!state.finalizationBusyV47||!res.ok;
     }).catch(function(e){if(checklistEl)checklistEl.innerHTML=emptyState('Gagal memuat status finalization',e.message||'');});
   };
 
@@ -14085,9 +14101,14 @@
 
   window.downloadExcel = async function(){
     if(!state.currentProjectId){showStatus('Belum ada project aktif.','warning');return;}
+    if(state.finalExportBusyV47){showStatus('Final output sedang dibuat. Tunggu sampai selesai.','warning');return;}
+    var button=document.getElementById('btnDownloadFromReview');
+    state.finalExportBusyV47=true;
+    if(button){button.dataset.idleHtmlV47=button.innerHTML;button.disabled=true;button.setAttribute('aria-busy','true');button.innerHTML='<span class="loader"></span> Generating...';}
     try{
       var meta=state.currentProjectMeta||{};
       if(meta.projectStage!=='FINALIZED'&&meta.projectStage!=='EXPORTED'&&meta.finalStatus!=='LOCKED'){switchView('finalization');renderFinalizationView();showStatus('Generate Final Output hanya tersedia setelah Finalize.','warning');return;}
+      await new Promise(function(resolve){setTimeout(resolve,0);});
       var data=await callServer('getProjectExportData',[state.currentProjectId]);if(!data||!data.success)throw new Error(data&&data.message||'Export data gagal.');
       var wb=XLSX.utils.book_new();
       function addJson(name,arr){var ws=XLSX.utils.json_to_sheet(arr||[]);XLSX.utils.book_append_sheet(wb,ws,name.slice(0,31));}
@@ -14100,6 +14121,11 @@
       XLSX.writeFile(wb,'NPlus_'+(meta.promoName||state.currentProjectId)+'_FINAL.xlsx');
       await callServer('exportProject',[state.currentProjectId,'Dashboard User']);showStatus('Final output berhasil di-generate dalam format workbook ALL, NAS, TITIP, RESUME BRANCH, Adjustment History, dan FINAL.','success');
     }catch(e){showStatus('Export gagal: '+(e.message||e),'danger');}
+    finally{
+      state.finalExportBusyV47=false;
+      if(button){button.innerHTML=button.dataset.idleHtmlV47||'<i class="bi bi-download"></i> Generate Final Output';button.removeAttribute('aria-busy');}
+      if(typeof updateContextActions==='function')updateContextActions('review');
+    }
   };
 
 

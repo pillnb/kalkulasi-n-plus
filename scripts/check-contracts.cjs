@@ -36,7 +36,8 @@ assert.deepEqual(constants(newNodes, current), constants(oldNodes, original), 'B
 const explicit = new Set(['buildFilters', 'updateAllViews', 'applyFilters', 'mapRowToServerRecord', 'mapServerRecordToClientRow',
   'saveAdjustment', 'markCurrentFinal', 'applyBulkPreviewV15_', 'applyProductCapV16_',
   'confirmProductNoAdjustmentV16_', 'saveAllProductAdjustmentsV29_',
-  'confirmAllProductReviewedV29_', 'confirmAllRemainingProjectV38_']);
+  'confirmAllProductReviewedV29_', 'confirmAllRemainingProjectV38_',
+  'renderFinalizationView', 'finalizeProjectNow', 'downloadExcel']);
 const numericNames = /\b(nV4_|v15N_|numV16_|v17Num|num28|num29)\b/g;
 let frontend = 0;
 for (const name of Object.keys(before)) {
