@@ -18,7 +18,9 @@ function prepare(source) {
   context.FORMULA_VERSION_V2 = 'BULK'; context.RULE_VERSION_V2 = 'BULK_RULE';
   return context;
 }
-const before = prepare(original), after = prepare(fs.readFileSync('Code.js', 'utf8'));
+const current = fs.readFileSync('Code.js', 'utf8') + '\n' +
+  fs.readFileSync('CalculationCore.js', 'utf8');
+const before = prepare(original), after = prepare(current);
 const values = [undefined, null, '', 0, false, '0', -2, 'value'];
 let cases = 0;
 for (const value of values) {

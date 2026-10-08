@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 require('./check-refactor.cjs');
 
 const beforeSource = cp.execFileSync('git', ['show', '30e9627:Code.js'], { encoding: 'utf8', maxBuffer: 4e6 });
-const afterSource = fs.readFileSync('Code.js', 'utf8');
+const afterSource = fs.readFileSync('Code.js', 'utf8') + '\n' +
+  fs.readFileSync('CalculationCore.js', 'utf8');
 
 function run(source) {
   const ctx = vm.createContext({ console, Logger: { log() {} } });
@@ -26,6 +27,7 @@ function run(source) {
   ctx.ensureRecordSchema_ = () => recordSheet;
   ctx.rowObjByRecordHeaderV2_ = () => { counters.records++; return info; };
   ctx.recordRowToObject_ = (_map, values) => values === info.rows[0].values ? record : record;
+  ctx.readCalculationMetaV50_ = () => ({ byBranchPlu: {} });
   ctx.getProjectRecordsV2_ = () => { counters.records++; return { rows: [record] }; };
   ctx.readSndFeedbackSnapshot_ = () => ({ headerMap: {}, values: [] });
   ctx.computeSndRollup_ = () => { counters.snd++; return { total:1, pending:0, matched:0, unmatched:0, duplicate:0, conflict:0, processed:1, byArea:{} }; };

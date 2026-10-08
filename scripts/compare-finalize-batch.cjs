@@ -5,6 +5,7 @@ require('./check-refactor.cjs');
 
 const context = vm.createContext({ console, Logger: { log() {} } });
 vm.runInContext(fs.readFileSync('Code.js', 'utf8'), context);
+vm.runInContext(fs.readFileSync('CalculationCore.js', 'utf8'), context);
 context.nowIso_ = (() => { let i = 0; return () => 'AUDIT-' + (++i); })();
 const map = Object.fromEntries(context.RECORD_HEADERS.map((header, index) => [header, index]));
 const rows = [];

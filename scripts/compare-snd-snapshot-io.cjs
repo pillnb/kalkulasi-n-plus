@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 require('./check-refactor.cjs');
 
 const beforeSource = cp.execFileSync('git', ['show', 'c993989:Code.js'], { encoding: 'utf8', maxBuffer: 4e6 });
-const afterSource = fs.readFileSync('Code.js', 'utf8');
+const afterSource = fs.readFileSync('Code.js', 'utf8') + '\n' +
+  fs.readFileSync('CalculationCore.js', 'utf8');
 
 function fixture(source) {
   const ctx = vm.createContext({ console, Logger: { log() {} } });
@@ -52,6 +53,7 @@ function summaryFixture(source) {
   ctx.findProjectRow_ = () => { projectReads++; return { data: project }; };
   ctx.ensureRecordSchema_ = () => ({});
   ctx.rowObjByRecordHeaderV2_ = () => ({ map: { NPlusCalculated: 0 }, rows: [{ values: [5] }] });
+  ctx.readCalculationMetaV50_ = () => ({ byBranchPlu: {} });
   ctx.recordRowToObject_ = () => ({ branch: 'B', kdStore: 'S', plu: '1', status: 'NORMAL', reviewStatus: '',
     nPlusCalculated: 5, nPlusFinal: 5, adjustment: '', distributionType: 'NASIONAL', targetOgm: '',
     sourceTargetQty: 10, sourceAsq: 1, staticFlagsJson: '[]', productMasterFound: 'YES',

@@ -3,8 +3,9 @@ const cp = require('node:child_process');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 require('./check-refactor.cjs');
-const baseline = cp.execFileSync('git', ['show', 'b8871bf:Code.js'], { encoding: 'utf8', maxBuffer: 4e6 });
-const current = fs.readFileSync('Code.js', 'utf8');
+const baseline = cp.execFileSync('git', ['show', '38ce81c:Code.js'], { encoding: 'utf8', maxBuffer: 4e6 });
+const current = fs.readFileSync('Code.js', 'utf8') + '\n' +
+  fs.readFileSync('CalculationCore.js', 'utf8');
 function environment(source, records, sndStatus, requiredAreas) {
   const ctx = vm.createContext({ console, Logger: { log() {} } });
   vm.runInContext(source, ctx);

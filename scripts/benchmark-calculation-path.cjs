@@ -28,7 +28,8 @@ function variableArrayLength(source, name) {
   return context.value.length;
 }
 
-const backend = fs.readFileSync('Code.js', 'utf8');
+const backend = fs.readFileSync('Code.js', 'utf8') + '\n' +
+  fs.readFileSync('CalculationCore.js', 'utf8');
 const MINIMAL_RECORD_FIELDS = [
   'recordId', 'branch', 'kdStore', 'namaStore', 'plu', 'product', 'rangeSales',
   'nPlusCalculated', 'nPlusFinal', 'nPlusAdjusted', 'originalNPlusFinal',

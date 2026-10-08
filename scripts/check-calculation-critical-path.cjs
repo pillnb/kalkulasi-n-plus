@@ -20,7 +20,8 @@ function functionSources(source) {
   return result;
 }
 
-const backend = fs.readFileSync('Code.js', 'utf8');
+const backend = fs.readFileSync('Code.js', 'utf8') + '\n' +
+  fs.readFileSync('CalculationCore.js', 'utf8');
 const baseline = cp.execFileSync('git', ['show', '4438efb:Code.js'], {
   encoding: 'utf8', maxBuffer: 8e6
 });

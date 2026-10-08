@@ -23,7 +23,7 @@ function loadFrontend(html) {
   return context;
 }
 
-const baselineRef = process.env.REFACTOR_BASELINE || 'b8871bf';
+const baselineRef = process.env.REFACTOR_BASELINE || '38ce81c';
 const baseline = cp.execFileSync('git', ['show', `${baselineRef}:Index.html`], { encoding: 'utf8', maxBuffer: 4e6 });
 const current = fs.readFileSync('Index.html', 'utf8');
 assert.equal(current.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ''),
@@ -36,6 +36,7 @@ for (const match of current.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/g
   scripts++;
 }
 cp.execFileSync(process.execPath, ['--check', 'Code.js']);
+cp.execFileSync(process.execPath, ['--check', 'CalculationCore.js']);
 const before = loadFrontend(baseline), after = loadFrontend(current);
 for (const name of Object.keys(before)) {
   if (typeof before[name] === 'function') {

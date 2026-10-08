@@ -4,8 +4,9 @@ const assert = require('node:assert/strict');
 const espree = require('espree');
 const { before, after } = require('./check-refactor.cjs');
 
-const original = cp.execFileSync('git', ['show', 'b8871bf:Code.js'], { encoding: 'utf8', maxBuffer: 4e6 });
-const current = fs.readFileSync('Code.js', 'utf8');
+const original = cp.execFileSync('git', ['show', '38ce81c:Code.js'], { encoding: 'utf8', maxBuffer: 4e6 });
+const currentCode = fs.readFileSync('Code.js', 'utf8');
+const current = currentCode + '\n' + fs.readFileSync('CalculationCore.js', 'utf8');
 function parse(source) {
   return espree.parse(source, { ecmaVersion: 'latest', range: true }).body;
 }
@@ -30,8 +31,23 @@ for (const node of oldNodes.filter(n => n.type === 'FunctionDeclaration')) {
     unchanged++;
   }
 }
-const constants = (nodes, source) => nodes.filter(n => n.type !== 'FunctionDeclaration').map(n => normalize(source.slice(...n.range)));
+const extractedConstants = new Set([
+  'DISTRIBUTION_NASIONAL', 'DISTRIBUTION_TITIP', 'DISTRIBUTION_UNCLASSIFIED',
+  'RAW_IDENTITY_LABELS_', 'FORMULA_VERSION_V2', 'RULE_VERSION_V2'
+]);
+const declaredNames = node => node.type === 'VariableDeclaration'
+  ? node.declarations.map(item => item.id && item.id.name).filter(Boolean) : [];
+const isExtractedConstant = node => declaredNames(node).some(name => extractedConstants.has(name));
+const constants = (nodes, source) => nodes
+  .filter(n => n.type !== 'FunctionDeclaration' && !isExtractedConstant(n))
+  .map(n => normalize(source.slice(...n.range)));
 assert.deepEqual(constants(newNodes, current), constants(oldNodes, original), 'Backend constants/schema/initialization changed');
+for (const name of extractedConstants) {
+  const beforeNode = oldNodes.find(node => declaredNames(node).includes(name));
+  const afterNode = newNodes.find(node => declaredNames(node).includes(name));
+  assert.ok(beforeNode && afterNode, `Missing extracted constant ${name}`);
+  assert.equal(normalize(current.slice(...afterNode.range)), normalize(original.slice(...beforeNode.range)), name);
+}
 
 const explicit = new Set(['buildFilters', 'updateAllViews', 'applyFilters', 'mapRowToServerRecord', 'mapServerRecordToClientRow',
   'setProcessing',

@@ -55,11 +55,11 @@ function stableResult(result) {
     records: result.records || [],
     warnings: result.warnings || [],
     duplicates: result.duplicates || [],
-    allPartials: result.allPartials || [],
-    allSummary: result.allSummary || [],
+    allPartials: result.allPartials || result.partials || [],
+    allSummary: result.allSummary || result.summary || [],
     branches: result.branches || [],
     branchStatsByGroup: result.branchStatsByGroup || {},
-    validationResults: result.validationResults || [],
+    validationResults: result.validationResults || result.validation || [],
     meta
   });
 }

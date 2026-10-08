@@ -1,7 +1,11 @@
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const espree = require('espree');
-const { baseline, after } = require('./check-refactor.cjs');
+const cp = require('node:child_process');
+const { after } = require('./check-refactor.cjs');
+const baseline = cp.execFileSync('git', ['show', 'b8871bf:Index.html'], {
+  encoding: 'utf8', maxBuffer: 4e6
+});
 
 const names = {
   numberOrZero: ['nV4_', 'v15N_', 'numV16_', 'v17Num', 'num28', 'num29']
