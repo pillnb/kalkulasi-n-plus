@@ -1546,6 +1546,13 @@ function calculateProjectCore(input, observer) {
   var clock_ = typeof input.clock === 'function' ? input.clock : function () { return new Date().toISOString(); };
   var nowMs_ = typeof input.nowMs === 'function' ? input.nowMs : function () { return Date.now(); };
   var report_ = typeof observer === 'function' ? observer : function () {};
+  var profileStages_ = input.profileStages === true;
+  var stageTimings_ = {};
+  function profileStart_() { return profileStages_ ? nowMs_() : 0; }
+  function profileEnd_(name, started) {
+    if (!profileStages_) return;
+    stageTimings_[name] = (stageTimings_[name] || 0) + (nowMs_() - started);
+  }
   var coreStartedMs_ = nowMs_();
   var performanceV50_ = {};
   var project = input.project || {};
@@ -1557,7 +1564,9 @@ function calculateProjectCore(input, observer) {
   if (!rawSources || !rawSources.length) throw new Error('Payload RAW tidak tersedia.');
   if (!masterContextV50_) throw new Error('Master runtime tidak tersedia.');
 
+  var targetParseStarted_ = profileStart_();
   var targetParsed = input.targetParsed || parseTargetV2_(targetRows);
+  profileEnd_('targetParsingMs', targetParseStarted_);
   var promo = normV2_(project.promoType || project.jenisPromo || '');
   var promoOptions = masterContextV50_.promoOptions || [];
   if (!promo || (promoOptions.length > 0 && promoOptions.indexOf(promo) === -1)) {
@@ -1570,6 +1579,7 @@ function calculateProjectCore(input, observer) {
 
   var payload = { rawFilesPayload: rawSources };
   report_({ status:'RUNNING', stage:'BUILD_LOOKUPS', stageIndex:4, percent:30, message:'Master valid. Mapping Branch, Product, Store, Rule, dan Periode siap digunakan...' });
+    var lookupStarted_ = profileStart_();
     var branchMap = masterContextV50_.branchMap;
     var targetLookup = buildTargetLookup_(targetParsed.items);
     var tokoMap = masterContextV50_.tokoMap;
@@ -1577,6 +1587,7 @@ function calculateProjectCore(input, observer) {
     var itemMap = masterContextV50_.itemMap;
     var ruleSet = masterContextV50_.ruleSet;
     var periodeLookup = masterContextV50_.periodeLookup;
+    profileEnd_('lookupPreparationMs', lookupStarted_);
     if (!periodeLookup[promo]) throw new Error('Jenis Promo "' + promo + '" tidak ditemukan pada master PERIODE N+.');
     report_( { status: 'RUNNING', stage: 'PERIOD_CONFIG', stageIndex: 5, percent: 35, message: 'Jenis Promo ' + promo + ' ditemukan. Memvalidasi konfigurasi periode dan durasi promo...' });
     var durationRule = getPromoDurationRuleV2_(periodeLookup, promo);
@@ -1600,11 +1611,15 @@ function calculateProjectCore(input, observer) {
       if (f.rawHtmlText) ingested.push(ingestRawFile_(f.rawHtmlText, f.fileName));
       else ingested.push(ingestRawGrid_(f.rows2D, f.fileName));
     });
-    var merged = mergeRawFiles_(ingested);
     performanceV50_.rawIngestMs = nowMs_() - rawStartedMsV50_;
+    if (profileStages_) stageTimings_.rawIngestNormalizationMs = performanceV50_.rawIngestMs;
+    var mergeStarted_ = profileStart_();
+    var merged = mergeRawFiles_(ingested);
+    profileEnd_('rawMergeMs', mergeStarted_);
 
     // V17: Range Sales is computed project-wide from SPD, NOT copied from RAW / REKAP TOKO.
     // The original value remains available in sourceRangeSales/masterRangeSales for audit.
+    var rangeStarted_ = profileStart_();
     var rangeSales402020 = buildRangeSales402020V17_(merged.records);
     merged.records.forEach(function (r) {
       var rangeKey = normV2_(r.branch) + '||' + normV2_(r.store);
@@ -1613,6 +1628,7 @@ function calculateProjectCore(input, observer) {
       r.rangeSalesRank = rangeInfo ? rangeInfo.rank : '';
       r.rangeSalesMethod = rangeInfo ? rangeInfo.method : 'SPD_40_40_20';
     });
+    profileEnd_('rangeSales402020Ms', rangeStarted_);
     if (rangeSales402020.missingSpdStores > 0) {
       warnings.push({
         level: 'error',
@@ -1628,6 +1644,7 @@ function calculateProjectCore(input, observer) {
 
     report_( { status: 'RUNNING', stage: 'GROUPING', stageIndex: 6, percent: 46, message: 'RAW digabung. Range Sales 40/40/20 dihitung dari SPD lalu record dikelompokkan Branch + PLU...', processed: merged.records.length, total: merged.records.length });
 
+    var groupingStarted_ = profileStart_();
     var groups = {};
     merged.records.forEach(function (r) {
       var rawBranch = normV2_(r.branch);
@@ -1638,6 +1655,7 @@ function calculateProjectCore(input, observer) {
       if (!groups[key]) groups[key] = [];
       groups[key].push(r);
     });
+    profileEnd_('branchPluGroupingMs', groupingStarted_);
 
     var finalRecords = [], partials = [], seenBranchTarget = {}, branchStatsByGroupV50_ = {};
     var classificationWarnedV14 = {};
@@ -1663,6 +1681,7 @@ function calculateProjectCore(input, observer) {
       var targetBranch = branchMap[rawBranch] || rawBranch;
       var targetItem = targetLookup[plu];
       var item = itemMap[plu] || null;
+      var targetPreparationStarted_ = profileStart_();
       var branchTargetInfo = branchTargetQtyV2_(group);
       var branchTargetQty = branchTargetInfo.value;
 
@@ -1681,6 +1700,7 @@ function calculateProjectCore(input, observer) {
         r.tag = targetItem ? targetItem.tagByBranch[targetBranch] : '';
         r.targetOgm = targetItem ? targetItem.targetOgmByBranch[targetBranch] : null;
       });
+      profileEnd_('targetQtyC2PreparationMs', targetPreparationStarted_);
       if (!targetItem) { missingPlu += group.length; warnings.push({ level: 'error', title: 'PLU tidak ditemukan di Target', detail: 'PLU ' + plu + ' tidak ditemukan di Target.' }); }
       if (!item) {
         missingProductMaster += group.length;
@@ -1701,13 +1721,17 @@ function calculateProjectCore(input, observer) {
           ' sebagai Target Branch. Periksa RAW karena seharusnya nilainya sama di seluruh store.'
       });
 
+      var branchCalculationStarted_ = profileStart_();
       var calc = calcBranchPluV2_(group);
+      profileEnd_('branchPluCalculationMs', branchCalculationStarted_);
       branchStatsByGroupV50_[key] = calc.branchStats;
       // V16 LOWER BOUND: preserve the formula result, then evaluate the promo-specific
       // minimum as a Branch+PLU group against Target Qty. This is the only automatic
       // N+ change introduced by the new anomaly-review flow.
+      var lowerRuleStarted_ = profileStart_();
       var lowerTargetQtyV16 = resolveTargetQtyForLowerV16_(group, branchTargetQty);
       var lowerResultV16 = applyLowerBoundV16_(calc.records, promo, lowerTargetQtyV16);
+      profileEnd_('lowerRuleProcessingMs', lowerRuleStarted_);
       var totalQty = calc.records.reduce(function (s, r) { return s + (Number(r.nPlusFinal) || 0); }, 0);
       var targetOgm = targetItem ? targetItem.targetOgmByBranch[targetBranch] : null;
       var gap = targetOgm === null || targetOgm === undefined ? null : Number(targetOgm) - totalQty;
@@ -1715,6 +1739,7 @@ function calculateProjectCore(input, observer) {
       var classificationPartial = { totalTitip: 0, totalReguler: 0, unclassified: 0, maxNPlus: null, minNPlus: null };
 
       calc.records.forEach(function (r) {
+        var classificationStarted_ = profileStart_();
         var cls = tokoMap[rawBranch + '||' + normV2_(r.store)] || tokoMap[targetBranch + '||' + normV2_(r.store)];
         if (!cls) {
           missingStores++;
@@ -1745,7 +1770,9 @@ function calculateProjectCore(input, observer) {
         } else {
           r.classificationSource = 'REKAP TOKO';
         }
+        profileEnd_('classificationMs', classificationStarted_);
 
+        var periodStarted_ = profileStart_();
         var periodRangeSales = normalizeRangeSalesV17_(r.rangeSales);
         var winNas = resolveWindowV3_(periodeLookup, promo, periodRangeSales, DISTRIBUTION_NASIONAL, projectStart);
         var winTitip = resolveWindowV3_(periodeLookup, promo, periodRangeSales, DISTRIBUTION_TITIP, projectStart);
@@ -1755,6 +1782,7 @@ function calculateProjectCore(input, observer) {
           missingPeriod++;
           r.calcWindow = { nas: winNas, titip: winTitip, selected: null };
         } else r.calcWindow = { nas: winNas, titip: winTitip, selected: selectedWin };
+        profileEnd_('periodLookupMs', periodStarted_);
 
         var formulaOriginalV16 = Math.max(0, roundNPlusV2_(
           r.formulaNPlusFinalV16 === undefined ? r.nPlusFinal : r.formulaNPlusFinalV16
@@ -1766,6 +1794,7 @@ function calculateProjectCore(input, observer) {
         r.originalNPlusFinal = formulaOriginalV16;
         r.preSndNPlusFinal = n;
 
+        var ruleStarted_ = profileStart_();
         var anomaly = evaluateRuleV16_(ruleSet, r, promo);
         r.anomaly = anomaly.ruleMatched || '';
         r.ruleMatched = anomaly.ruleMatched || '';
@@ -1777,6 +1806,7 @@ function calculateProjectCore(input, observer) {
           anomaly.status === 'EXCEPTION' ? 'EXCEPTION' :
           anomaly.status === 'WARNING' ? 'WARNING' : 'NORMAL';
         if ((anomaly.staticFlags || []).some(function (x) { return x.code === 'RULE_CONFLICT'; })) ruleConflictRecords++;
+        profileEnd_('upperC2RuleAnomalyMs', ruleStarted_);
        var rawTq = r.sourceTargetQty;
        var rawTqText = rawTq === null || rawTq === undefined ? '' : String(rawTq).trim();
        if (rawTqText === '') badTq++;
@@ -1785,11 +1815,14 @@ function calculateProjectCore(input, observer) {
        var rawAsqText = rawAsq === null || rawAsq === undefined ? '' : String(rawAsq).trim();
        if (rawAsqText !== '-' && rawAsqText !== '' && !Number.isFinite(Number(String(rawAsqText).replace(/,/g, '')))) badAsq++;
         if (Number(r.nPlusFinal) < 0) negativeFinal++;
+        var partialAggregationStarted_ = profileStart_();
         if (r.distributionType === DISTRIBUTION_TITIP) classificationPartial.totalTitip += n;
         else if (r.distributionType === DISTRIBUTION_NASIONAL) classificationPartial.totalReguler += n;
         else classificationPartial.unclassified += n;
         classificationPartial.maxNPlus = classificationPartial.maxNPlus === null ? n : Math.max(classificationPartial.maxNPlus, n);
         classificationPartial.minNPlus = classificationPartial.minNPlus === null ? n : Math.min(classificationPartial.minNPlus, n);
+        profileEnd_('partialSummaryConstructionMs', partialAggregationStarted_);
+        var materializationStarted_ = profileStart_();
         finalRecords.push({
           recordId: rawBranch + '_' + normV2_(r.store) + '_' + plu,
           branch: rawBranch,
@@ -1835,7 +1868,9 @@ function calculateProjectCore(input, observer) {
           rangeSalesRank: r.rangeSalesRank === undefined ? '' : r.rangeSalesRank,
           rangeSalesMethod: r.rangeSalesMethod || 'SPD_40_40_20'
         });
+        profileEnd_('recordMaterializationMs', materializationStarted_);
       });
+      var partialRowStarted_ = profileStart_();
       partials.push({
         plu: plu, deskripsi: targetItem ? targetItem.descp : '', c2: targetItem ? targetItem.c2 : null,
         branch: rawBranch, targetBranch: targetBranch, targetOgmBranch: targetOgm,
@@ -1843,10 +1878,12 @@ function calculateProjectCore(input, observer) {
         targetQtyBranch: branchTargetQty, totalTitip: classificationPartial.totalTitip, totalReguler: classificationPartial.totalReguler, unclassified: classificationPartial.unclassified,
         maxNPlus: classificationPartial.maxNPlus, minNPlus: classificationPartial.minNPlus
       });
+      profileEnd_('partialSummaryConstructionMs', partialRowStarted_);
     });
     performanceV50_.calculationAndRulesMs = nowMs_() - formulaStartedMsV50_;
 
     report_( { status: 'RUNNING', stage: 'VALIDATION', stageIndex: 7, percent: 91, message: 'Kalkulasi selesai. Menjalankan final validation dan pengecekan blocking issue...', processed: finalRecords.length, total: finalRecords.length });
+    var validationStarted_ = profileStart_();
     var validations = buildValidationV2_({
       targetItems: targetParsed.items.length, rawCount: merged.records.length, duplicates: merged.duplicates,
       missingStores: missingStores, missingPlu: missingPlu, missingProductMaster: missingProductMaster,
@@ -1858,13 +1895,17 @@ function calculateProjectCore(input, observer) {
       missingRangeSalesStores: rangeSales402020.missingSpdStores,
       highRangeStores: rangeSales402020.highCount, middleRangeStores: rangeSales402020.middleCount, lowRangeStores: rangeSales402020.lowCount
     });
+    profileEnd_('validationMs', validationStarted_);
     warnings = warnings.concat(merged.warnings || []);
     report_( { status: 'RUNNING', stage: 'CONSOLIDATION', stageIndex: 8, percent: 96, message: 'Menyusun ALL Summary serta hasil Nasional / Titip...' });
+    var allSummaryStarted_ = profileStart_();
     var allSummaryResult = aggregateAllSummary_(partials);
+    profileEnd_('allSummaryMs', allSummaryStarted_);
     performanceV50_.inputValidationMs = 0;
     performanceV50_.masterReadAndLookupMs = 0;
     performanceV50_.serverBeforeResponseMs = nowMs_() - coreStartedMs_;
 
+    var resultNormalizationStarted_ = profileStart_();
     var calculationResponse = jsonSafeForClient_({
       success: true, records: finalRecords, warnings: warnings, duplicates: merged.duplicates,
       partials: partials, summary: allSummaryResult, branches: targetParsed.branches,
@@ -1892,10 +1933,12 @@ function calculateProjectCore(input, observer) {
         },
         blockingValidationCount: validations.filter(function (x) { return x.level === 'error'; }).length }
     });
+  profileEnd_('resultNormalizationMs', resultNormalizationStarted_);
   calculationResponse.stats = {
     rawIngestMs: performanceV50_.rawIngestMs,
     calculationAndRulesMs: performanceV50_.calculationAndRulesMs,
     coreTotalMs: nowMs_() - coreStartedMs_
   };
+  if (profileStages_) calculationResponse.stats.stageTimings = stageTimings_;
   return calculationResponse;
 }
