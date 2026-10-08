@@ -23,7 +23,8 @@ function loadFrontend(html) {
   return context;
 }
 
-const baseline = cp.execFileSync('git', ['show', 'b8871bf:Index.html'], { encoding: 'utf8', maxBuffer: 4e6 });
+const baselineRef = process.env.REFACTOR_BASELINE || 'b8871bf';
+const baseline = cp.execFileSync('git', ['show', `${baselineRef}:Index.html`], { encoding: 'utf8', maxBuffer: 4e6 });
 const current = fs.readFileSync('Index.html', 'utf8');
 assert.equal(current.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ''),
   baseline.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ''), 'HTML/CSS changed');

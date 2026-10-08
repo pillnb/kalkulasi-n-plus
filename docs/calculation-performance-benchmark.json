@@ -1,0 +1,57 @@
+{
+  "generatedAt": "2026-10-08",
+  "environment": "Node v22.16.0 synthetic CPU/serialization benchmark; excludes Google network and Sheets latency",
+  "results": [
+    {
+      "records": 1000,
+      "stores": 100,
+      "branchPluGroups": 100,
+      "masterPreparationMs": 0.08,
+      "validationMs": 0.37,
+      "calculationMs": 24.53,
+      "serializationMs": 54.57,
+      "savePayloadPreparationMs": 6.4,
+      "saveSpreadsheetMs": null,
+      "originalResponseChars": 886467,
+      "compactResponseChars": 166915,
+      "responseReductionPct": 81.17,
+      "resultRequests": 1,
+      "oldPersistedCells": 76000,
+      "newPersistedCells": 47900
+    },
+    {
+      "records": 5000,
+      "stores": 500,
+      "branchPluGroups": 100,
+      "masterPreparationMs": 0.39,
+      "validationMs": 2.13,
+      "calculationMs": 117.96,
+      "serializationMs": 268.29,
+      "savePayloadPreparationMs": 29.12,
+      "saveSpreadsheetMs": null,
+      "originalResponseChars": 4316044,
+      "compactResponseChars": 721872,
+      "responseReductionPct": 83.27,
+      "resultRequests": 1,
+      "oldPersistedCells": 380000,
+      "newPersistedCells": 235900
+    },
+    {
+      "records": 15000,
+      "stores": 1500,
+      "branchPluGroups": 100,
+      "masterPreparationMs": 0.98,
+      "validationMs": 3.14,
+      "calculationMs": 389.91,
+      "serializationMs": 763.87,
+      "savePayloadPreparationMs": 75.94,
+      "saveSpreadsheetMs": null,
+      "originalResponseChars": 12885472,
+      "compactResponseChars": 2114730,
+      "responseReductionPct": 83.59,
+      "resultRequests": 1,
+      "oldPersistedCells": 1140000,
+      "newPersistedCells": 705900
+    }
+  ]
+}
