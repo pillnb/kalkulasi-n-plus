@@ -25,6 +25,14 @@ function functionSource(source, name) {
   return source.slice(...node.range);
 }
 
+function variableSource(source, name) {
+  const node = findNodes(source, node =>
+    node.type === 'VariableDeclaration' && node.declarations.some(item => item.id.name === name)
+  )[0];
+  assert.ok(node, `Missing variable ${name}`);
+  return source.slice(...node.range);
+}
+
 const html = fs.readFileSync('Index.html', 'utf8');
 const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
   .filter(match => !/\bsrc\s*=/.test(match[1])).map(match => match[2]);
@@ -80,8 +88,27 @@ assert.equal(summary.Deviasi, (120 - 220) / 220,
 const finish = functionSource(backend, 'finishProjectSnapshotSaveV7');
 assert.match(finish, /calculationMetaRows/);
 assert.match(finish, /writeCalculationMetaV50_/);
+assert.match(finish, /snapshotColumnRunsV50_/);
+assert.doesNotMatch(functionSource(backend, 'appendProjectSnapshotChunkV7'), /RECORD_HEADERS\.length\)\.setValues\(arrays\)/,
+  'Save staging still writes every legacy record column');
 assert.match(functionSource(backend, 'getProjectRecordsV2_'), /enrichMinimalRecordsFromCalculationMetaV50_/);
 assert.match(backend, /function saveCalculationSourceSnapshotAfterSaveV50/);
 assert.match(backend, /function commitCalculationSourceTransferAfterSaveV50/);
 
-console.log(`${keys.length} per-record fields persist; Target Qty/OGM/C2 use ${metaRows.length} Branch+PLU metadata rows.`);
+const runContext = {};
+vm.createContext(runContext);
+vm.runInContext(
+  variableSource(backend, 'RECORD_HEADERS') + '\n' +
+  variableSource(backend, 'RECORD_FIELD_KEYS') + '\n' +
+  functionSource(backend, 'snapshotColumnRunsV50_') +
+  '\nthis.makeRuns=snapshotColumnRunsV50_;this.recordHeaders=RECORD_HEADERS;this.recordKeys=RECORD_FIELD_KEYS;',
+  runContext
+);
+const headerMap = {};
+Array.from(runContext.recordHeaders).forEach((header, index) => { headerMap[header] = index; });
+const stagedKeys = keys.concat(['updatedAt','updatedBy'].filter(key => !keys.includes(key)));
+const runs = runContext.makeRuns(stagedKeys, headerMap);
+assert.ok(runs.length < 15, `Minimal Save fragmented into ${runs.length} column writes`);
+assert.equal(runs.reduce((sum, run) => sum + run.width, 0), stagedKeys.length);
+
+console.log(`${keys.length} per-record fields persist in ${runs.length} contiguous batches; Target Qty/OGM/C2 use ${metaRows.length} Branch+PLU metadata rows.`);

@@ -6361,13 +6361,9 @@ function beginProjectSnapshotSaveV7(projectId, totalRecords, userName) {
       var sh = ss.insertSheet(sheetName);
       try { sh.hideSheet(); } catch (hideErr) {}
 
-      if (sh.getMaxColumns() < RECORD_HEADERS.length) {
-        sh.insertColumnsAfter(sh.getMaxColumns(), RECORD_HEADERS.length - sh.getMaxColumns());
-      }
       if (sh.getMaxRows() < totalRecords + 1) {
         sh.insertRowsAfter(sh.getMaxRows(), totalRecords + 1 - sh.getMaxRows());
       }
-      sh.getRange(1, 1, 1, RECORD_HEADERS.length).setValues([RECORD_HEADERS]);
 
       var now = nowIso_();
       var session = {
@@ -6379,6 +6375,7 @@ function beginProjectSnapshotSaveV7(projectId, totalRecords, userName) {
         createdAtMs: Date.now(),
         updatedAt: now,
         writtenUntil: 0,
+        fieldKeys: [],
         user: getCurrentUser_(userName)
       };
       writeSaveV7Session_(token, session);
@@ -6401,16 +6398,20 @@ function compactChunkToRecordRowsV7_(fieldKeys, compactRows, now, user) {
 
   var allowed = {};
   RECORD_FIELD_KEYS.forEach(function(k) { allowed[k] = true; });
-  var index = {};
+  var index = {}, outputKeys = [];
   fieldKeys.forEach(function(k, i) {
     k = String(k || '');
-    if (allowed[k]) index[k] = i;
+    if (allowed[k] && index[k] === undefined) { index[k] = i; outputKeys.push(k); }
   });
   if (index.recordId === undefined) throw new Error('Field RecordID tidak ditemukan pada snapshot.');
 
-  return compactRows.map(function(values) {
+  ['formulaVersion', 'ruleVersion', 'updatedAt', 'updatedBy'].forEach(function(k) {
+    if (outputKeys.indexOf(k) === -1) outputKeys.push(k);
+  });
+
+  var rows = compactRows.map(function(values) {
     var obj = {};
-    RECORD_FIELD_KEYS.forEach(function(k) {
+    outputKeys.forEach(function(k) {
       if (index[k] !== undefined) obj[k] = values[index[k]];
     });
     obj.updatedAt = now;
@@ -6422,8 +6423,12 @@ function compactChunkToRecordRowsV7_(fieldKeys, compactRows, now, user) {
     }
     if (obj.originalNPlusFinal === undefined || obj.originalNPlusFinal === '') obj.originalNPlusFinal = obj.nPlusCalculated;
     if (obj.preSndNPlusFinal === undefined || obj.preSndNPlusFinal === '') obj.preSndNPlusFinal = obj.nPlusAfterReview;
-    return recordObjectToRowArray_(obj);
+    return outputKeys.map(function(k) {
+      var value = obj[k];
+      return value === undefined || value === null ? '' : value;
+    });
   });
+  return { fieldKeys:outputKeys, rows:rows };
 }
 
 function appendProjectSnapshotChunkV7(projectId, saveToken, offset, fieldKeys, compactRows, userName) {
@@ -6446,11 +6451,21 @@ function appendProjectSnapshotChunkV7(projectId, saveToken, offset, fieldKeys, c
       if (!sh) return { success:false, message:'Staging Save tidak ditemukan. Klik Save lagi.' };
 
       var user = getCurrentUser_(userName || session.user);
-      var arrays = compactChunkToRecordRowsV7_(fieldKeys, compactRows, session.createdAt || nowIso_(), user);
+      var packed = compactChunkToRecordRowsV7_(fieldKeys, compactRows, session.createdAt || nowIso_(), user);
+      var arrays = packed.rows;
+      if (!session.fieldKeys || !session.fieldKeys.length) {
+        session.fieldKeys = packed.fieldKeys.slice();
+        if (sh.getMaxColumns() < session.fieldKeys.length) {
+          sh.insertColumnsAfter(sh.getMaxColumns(), session.fieldKeys.length - sh.getMaxColumns());
+        }
+        sh.getRange(1, 1, 1, session.fieldKeys.length).setValues([session.fieldKeys]);
+      } else if (JSON.stringify(session.fieldKeys) !== JSON.stringify(packed.fieldKeys)) {
+        return { success:false, message:'Struktur field Save berubah di tengah proses. Klik Save lagi.' };
+      }
       if (sh.getMaxRows() < offset + arrays.length + 1) {
         sh.insertRowsAfter(sh.getMaxRows(), offset + arrays.length + 1 - sh.getMaxRows());
       }
-      sh.getRange(offset + 2, 1, arrays.length, RECORD_HEADERS.length).setValues(arrays);
+      sh.getRange(offset + 2, 1, arrays.length, session.fieldKeys.length).setValues(arrays);
 
       session.writtenUntil = Math.max(Number(session.writtenUntil || 0), offset + arrays.length);
       session.updatedAt = nowIso_();
@@ -6485,6 +6500,24 @@ function appendAuditEntriesBulkV7_(ss, projectId, auditEntries, user, now) {
   return rows.length;
 }
 
+function snapshotColumnRunsV50_(fieldKeys, targetHeaderMap) {
+  var runs = [];
+  (fieldKeys || []).forEach(function (key, sourceIndex) {
+    var headerIndex = RECORD_FIELD_KEYS.indexOf(key);
+    if (headerIndex < 0) return;
+    var header = RECORD_HEADERS[headerIndex];
+    var targetIndex = targetHeaderMap[header];
+    if (targetIndex === undefined) return;
+    var last = runs.length ? runs[runs.length - 1] : null;
+    if (last && last.sourceStart + last.width === sourceIndex && last.targetStart + last.width === targetIndex) {
+      last.width++;
+    } else {
+      runs.push({ sourceStart:sourceIndex, targetStart:targetIndex, width:1 });
+    }
+  });
+  return runs;
+}
+
 function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEntries, userName, calculationMetaRows) {
   var committed = false;
   try {
@@ -6513,9 +6546,13 @@ function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEn
         return { success:false, message:'Snapshot belum lengkap: ' + Number(session.writtenUntil || 0) + ' / ' + totalRecords + ' record.' };
       }
 
+      var stagedFieldKeys = Array.isArray(session.fieldKeys) ? session.fieldKeys : [];
+      var recordIdIndex = stagedFieldKeys.indexOf('recordId');
+      if (recordIdIndex < 0) return {success:false,message:'Field RecordID tidak ditemukan pada staging Save.'};
+
       // Verify RecordID exists for every staged record before touching the
       // current project snapshot.
-      var ids = staging.getRange(2, 1, totalRecords, 1).getDisplayValues();
+      var ids = staging.getRange(2, recordIdIndex + 1, totalRecords, 1).getDisplayValues();
       for (var i = 0; i < ids.length; i++) {
         if (!String(ids[i][0] || '').trim()) {
           return { success:false, message:'Verifikasi snapshot gagal pada record ke-' + (i + 1) + ': RecordID kosong.' };
@@ -6531,12 +6568,16 @@ function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEn
       }
 
       var oldCount = Math.max(0, target.getLastRow() - 1);
-      var sourceRange = staging.getRange(2, 1, totalRecords, RECORD_HEADERS.length);
-      var destRange = target.getRange(2, 1, totalRecords, RECORD_HEADERS.length);
-      sourceRange.copyTo(destRange, SpreadsheetApp.CopyPasteType.PASTE_VALUES, false);
-      if (oldCount > totalRecords) {
-        target.getRange(2 + totalRecords, 1, oldCount - totalRecords, RECORD_HEADERS.length).clearContent();
+      if (oldCount > 0) {
+        target.getRange(2, 1, oldCount, Math.min(RECORD_HEADERS.length, target.getLastColumn())).clearContent();
       }
+      var targetHeaderMap = headerIndexMap_(target);
+      var runs = snapshotColumnRunsV50_(stagedFieldKeys, targetHeaderMap);
+      if (!runs.length) return {success:false,message:'Tidak ada field snapshot yang dapat ditulis.'};
+      runs.forEach(function(run) {
+        staging.getRange(2, run.sourceStart + 1, totalRecords, run.width)
+          .copyTo(target.getRange(2, run.targetStart + 1, totalRecords, run.width), SpreadsheetApp.CopyPasteType.PASTE_VALUES, false);
+      });
       SpreadsheetApp.flush();
       committed = true;
 
