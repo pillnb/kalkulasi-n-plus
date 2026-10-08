@@ -1633,7 +1633,7 @@ function getDatabaseInfo() {
 // DATABASE BOOTSTRAP
 // =========================================================
 
-function getDb_() {
+function getDb_(skipSchemaAssurance) {
   // This project is container-bound to the Google Spreadsheet
   // "N Plus Database". Use that spreadsheet as the single source of truth.
   // Never create a separate database spreadsheet automatically.
@@ -1670,7 +1670,7 @@ function getDb_() {
     );
   }
 
-  ensureCoreSheets_(ss);
+  if (!skipSchemaAssurance) ensureCoreSheets_(ss);
   return ss;
 }
 
@@ -3194,15 +3194,53 @@ function readMasterSourceRowsV2_(ss, key) {
 // once for one Calculate request, then every lookup/validation stays in memory.
 // Do not turn this into a global cache: Apps Script instances are not durable
 // and master invalidation would be unsafe across requests.
-function loadCalculationMasterContextV50_(ss) {
+function indexCalculationMasterSheetsV52_(ss) {
+  var indexed = {};
+  ss.getSheets().forEach(function (sh) {
+    indexed[normV2_(sh.getName())] = sh;
+  });
+  return indexed;
+}
+
+function readCalculationMasterRowsV52_(sh, key) {
+  if (!sh) return null;
+  var attempts = 3;
+  for (var attempt = 0; attempt < attempts; attempt++) {
+    try {
+      var rows = sh.getDataRange().getValues();
+      var hasValue = rows.some(function (row) {
+        return (row || []).some(function (value) { return value !== '' && value !== null && value !== undefined; });
+      });
+      return hasValue ? normalizeMasterRowsV2_(key, rows) : null;
+    } catch (err) {
+      var message = String(err && err.message || err || '');
+      var transient = /DEADLINE_EXCEEDED|READING FROM STORAGE|SERVICE TIMED OUT|INTERNAL ERROR/i.test(message);
+      if (!transient || attempt === attempts - 1) {
+        throw new Error('Gagal membaca master ' + (V2_MASTER_SHEET_NAMES_[key] || key) +
+          ' setelah ' + (attempt + 1) + ' percobaan: ' + message);
+      }
+      Utilities.sleep(250 * (attempt + 1));
+    }
+  }
+  return null;
+}
+
+function loadCalculationMasterContextV50_(ss, progressProjectId) {
   var keys = [
     'REKAP_TOKO', 'REKAP_ITEM',
     'RULE_CATEGORY_PROMO', 'RULE_TAG', 'RULE_PROMO_PARAMETER', 'RULE_BUYER',
     'ADJUST_N_PLUS_FINAL', 'PERIODE_N_PLUS', 'BRANCH_MAP'
   ];
   var rows = {};
-  keys.forEach(function (key) {
-    rows[key] = readMasterSourceRowsV2_(ss, key);
+  var sheetsByName = indexCalculationMasterSheetsV52_(ss);
+  keys.forEach(function (key, index) {
+    var sheetName = V2_MASTER_SHEET_NAMES_[key] || key;
+    setCalculationProgress_(progressProjectId, {
+      status:'RUNNING', stage:'MASTER_VALIDATION', stageIndex:3,
+      percent:20 + Math.round(((index + 1) / keys.length) * 8),
+      message:'Membaca master ' + (index + 1) + '/' + keys.length + ': ' + sheetName + '...'
+    });
+    rows[key] = readCalculationMasterRowsV52_(sheetsByName[normV2_(sheetName)], key);
   });
 
   var required = [
@@ -5065,12 +5103,14 @@ function runProjectCalculation(payload) {
     setCalculationProgress_(progressProjectId, { status: 'RUNNING', stage: 'INITIALIZING', stageIndex: 3, percent: 16, message: 'Memulai proses server-side dan memvalidasi payload...' });
     if (!payload || !payload.targetRows2D) throw new Error('Payload Target tidak tersedia.');
     if (!payload.rawFilesPayload || !payload.rawFilesPayload.length) throw new Error('Payload RAW tidak tersedia.');
-    var ss = getDb_();
+    // Calculate is read-only. Schema migration belongs to write/workflow
+    // endpoints and must not delay or destabilize the calculation request.
+    var ss = getDb_(true);
     var targetParsed = parseTargetV2_(payload.targetRows2D);
     performanceV50_.inputValidationMs = Date.now() - calculationStartedMsV50_;
     setCalculationProgress_(progressProjectId, { status: 'RUNNING', stage: 'MASTER_VALIDATION', stageIndex: 3, percent: 20, message: 'Membaca setiap master satu kali dari N Plus Database...' });
     var masterStartedMsV50_ = Date.now();
-    var masterContextV50_ = loadCalculationMasterContextV50_(ss);
+    var masterContextV50_ = loadCalculationMasterContextV50_(ss, progressProjectId);
     performanceV50_.masterReadAndLookupMs = Date.now() - masterStartedMsV50_;
 
     var promo = normV2_(payload.jenisPromo || payload.promoType || '');

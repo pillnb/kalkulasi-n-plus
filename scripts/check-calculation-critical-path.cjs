@@ -36,25 +36,51 @@ const baselineFunctions = functionSources(baseline);
     `${name} business behavior changed`);
 });
 
+let storageAttempts = 0;
+const retryContext = {
+  V2_MASTER_SHEET_NAMES_: { REKAP_TOKO:'REKAP TOKO' },
+  normalizeMasterRowsV2_: (key, rows) => rows,
+  Utilities: { sleep() {} }
+};
+vm.createContext(retryContext);
+vm.runInContext(currentFunctions.get('readCalculationMasterRowsV52_'), retryContext);
+const retriedRows = retryContext.readCalculationMasterRowsV52_({
+  getDataRange() {
+    return { getValues() {
+      storageAttempts++;
+      if (storageAttempts < 3) throw new Error('server error while reading from storage: DEADLINE_EXCEEDED');
+      return [['KODE BRANCH'], ['B01']];
+    } };
+  }
+}, 'REKAP_TOKO');
+assert.equal(storageAttempts, 3, 'Transient storage read was not retried');
+assert.equal(retriedRows[1][0], 'B01');
+
 const calculation = currentFunctions.get('runProjectCalculation');
 assert.ok(calculation, 'runProjectCalculation missing');
 assert.doesNotMatch(calculation, /saveCalculationSourceSnapshotV17_/,
   'Calculate still writes the normalized source snapshot');
 assert.doesNotMatch(calculation, /(?:setValue|setValues|appendRow|SpreadsheetApp\.flush)\s*\(/,
   'Calculate contains a Spreadsheet write');
-assert.match(calculation, /loadCalculationMasterContextV50_\(ss\)/,
+assert.match(calculation, /loadCalculationMasterContextV50_\(ss,\s*progressProjectId\)/,
   'Calculate does not use the operation-local master context');
+assert.match(calculation, /getDb_\(true\)/,
+  'Calculate still performs write-oriented schema assurance');
 assert.match(calculation, /spreadsheetWritesBeforeResponse:\s*0/);
 assert.match(calculation, /sourceSnapshotWritesBeforeResponse:\s*0/);
 
 const loaderSource = currentFunctions.get('loadCalculationMasterContextV50_');
+assert.doesNotMatch(loaderSource, /readMasterSourceRowsV2_|findSheetV2_/,
+  'Calculation master loader still rescans the spreadsheet for each master');
 const readCounts = {};
 const loaderContext = {
-  readMasterSourceRowsV2_(ss, key) {
+  indexCalculationMasterSheetsV52_: () => new Proxy({}, { get: (target, key) => ({ key }) }),
+  readCalculationMasterRowsV52_(sheet, key) {
     readCounts[key] = (readCounts[key] || 0) + 1;
     return key === 'ADJUST_N_PLUS_FINAL' || key === 'BRANCH_MAP'
       ? [[key]] : [['HEADER'], [key]];
   },
+  setCalculationProgress_() {}, normV2_: value => String(value || '').trim().toUpperCase(),
   validateMasterHeaderV2_: () => ({ valid: true, missing: [] }),
   V2_MASTER_SHEET_NAMES_: {},
   parsePeriodeNPlusV3_: () => ({ TTM: {}, RPM: {}, _conflicts: [] }),
