@@ -2634,6 +2634,39 @@ function saveCalculationSourceSnapshotV17_(ss, projectId, sourcePayload) {
   return file.getId();
 }
 
+// Explicit-Save source persistence. Initial Calculate keeps TARGET/RAW only in
+// browser memory; this endpoint is invoked after the workflow snapshot has been
+// committed so Drive serialization cannot delay the first dashboard result.
+function saveCalculationSourceSnapshotAfterSaveV50(projectId, sourcePayload) {
+  try {
+    if (!projectId || !sourcePayload || !sourcePayload.targetRows2D || !sourcePayload.rawFilesPayload) {
+      return { success:false, message:'Calculation Source Snapshot tidak lengkap.' };
+    }
+    var ss = getDb_();
+    if (!findProjectRow_(ss, projectId)) return { success:false, message:'Project tidak ditemukan.' };
+    var fileId = saveCalculationSourceSnapshotV17_(ss, projectId, sourcePayload);
+    return { success:true, fileId:fileId, updatedAt:nowIso_() };
+  } catch (err) {
+    return friendlyError_('saveCalculationSourceSnapshotAfterSaveV50', err);
+  }
+}
+
+function commitCalculationSourceTransferAfterSaveV50(projectId, token) {
+  var transfer = null;
+  try {
+    transfer = readCalculationSourceTransferV48_(projectId, token);
+    var payload = transfer.payload || {};
+    payload.projectId = String(projectId || '');
+    return saveCalculationSourceSnapshotAfterSaveV50(projectId, payload);
+  } catch (err) {
+    return friendlyError_('commitCalculationSourceTransferAfterSaveV50', err);
+  } finally {
+    if (transfer && transfer.folder) {
+      try { transfer.folder.setTrashed(true); } catch (e) { /* stale cleanup remains available */ }
+    }
+  }
+}
+
 function loadCalculationSourceSnapshotV17_(ss, projectId) {
   var found = findProjectRow_(ss || getDb_(), projectId);
   if (!found) throw new Error('Project tidak ditemukan.');
@@ -3137,6 +3170,55 @@ function readMasterSourceRowsV2_(ss, key) {
   if (!sh || sh.getLastRow() < 1) return null;
   var rows = readSheet2DV2_(sh);
   return rows && rows.length ? normalizeMasterRowsV2_(key, rows) : null;
+}
+
+// Operation-local calculation context. Each master sheet is bulk-read at most
+// once for one Calculate request, then every lookup/validation stays in memory.
+// Do not turn this into a global cache: Apps Script instances are not durable
+// and master invalidation would be unsafe across requests.
+function loadCalculationMasterContextV50_(ss) {
+  var keys = [
+    'REKAP_TOKO', 'REKAP_ITEM',
+    'RULE_CATEGORY_PROMO', 'RULE_TAG', 'RULE_PROMO_PARAMETER', 'RULE_BUYER',
+    'ADJUST_N_PLUS_FINAL', 'PERIODE_N_PLUS', 'BRANCH_MAP'
+  ];
+  var rows = {};
+  keys.forEach(function (key) {
+    rows[key] = readMasterSourceRowsV2_(ss, key);
+  });
+
+  var required = [
+    'REKAP_TOKO', 'REKAP_ITEM',
+    'RULE_CATEGORY_PROMO', 'RULE_TAG', 'RULE_PROMO_PARAMETER', 'RULE_BUYER',
+    'PERIODE_N_PLUS'
+  ];
+  required.forEach(function (key) {
+    var sourceRows = rows[key];
+    var sheetName = V2_MASTER_SHEET_NAMES_[key] || key;
+    if (!sourceRows || !sourceRows.length) throw new Error('Sheet ' + sheetName + ' belum tersedia.');
+    var check = validateMasterHeaderV2_(key, sourceRows);
+    if (!check.valid) {
+      throw new Error(sheetName + ': struktur/header tidak sesuai. Missing: ' + check.missing.join(', ') + '.');
+    }
+  });
+
+  var periodeLookup = parsePeriodeNPlusV3_(rows.PERIODE_N_PLUS);
+  return {
+    rows: rows,
+    branchMap: parseBranchMapV2_(rows.BRANCH_MAP || []),
+    tokoMap: parseRekapTokoV2_(rows.REKAP_TOKO),
+    itemMap: parseRekapItemV2_(rows.REKAP_ITEM),
+    ruleSet: buildRuleSetV16_(
+      rows.RULE_CATEGORY_PROMO,
+      rows.RULE_TAG,
+      rows.RULE_PROMO_PARAMETER,
+      rows.RULE_BUYER,
+      rows.ADJUST_N_PLUS_FINAL
+    ),
+    periodeLookup: periodeLookup,
+    promoOptions: Object.keys(periodeLookup).filter(function (key) { return key.charAt(0) !== '_'; }).sort(),
+    fullSheetReads: keys.length
+  };
 }
 
 function loadMasterDataLegacyV2_(ss, key) {
@@ -4902,14 +4984,23 @@ function clearCalculationProgress(projectId) {
 // ACTIVE calculation entry point. Promo always comes from the web Project field.
 function runProjectCalculation(payload) {
   var progressProjectId = String(payload && payload.projectId || '').trim();
+  var calculationStartedMsV50_ = Date.now();
+  var performanceV50_ = {};
   resetCalculationResultTransferV48_(progressProjectId);
   try {
     setCalculationProgress_(progressProjectId, { status: 'RUNNING', stage: 'INITIALIZING', stageIndex: 3, percent: 16, message: 'Memulai proses server-side dan memvalidasi payload...' });
     if (!payload || !payload.targetRows2D) throw new Error('Payload Target tidak tersedia.');
     if (!payload.rawFilesPayload || !payload.rawFilesPayload.length) throw new Error('Payload RAW tidak tersedia.');
     var ss = getDb_();
+    var targetParsed = parseTargetV2_(payload.targetRows2D);
+    performanceV50_.inputValidationMs = Date.now() - calculationStartedMsV50_;
+    setCalculationProgress_(progressProjectId, { status: 'RUNNING', stage: 'MASTER_VALIDATION', stageIndex: 3, percent: 20, message: 'Membaca setiap master satu kali dari N Plus Database...' });
+    var masterStartedMsV50_ = Date.now();
+    var masterContextV50_ = loadCalculationMasterContextV50_(ss);
+    performanceV50_.masterReadAndLookupMs = Date.now() - masterStartedMsV50_;
+
     var promo = normV2_(payload.jenisPromo || payload.promoType || '');
-    var promoOptions = getPromoTypeOptionsInternalV2_(ss);
+    var promoOptions = masterContextV50_.promoOptions;
 
     // Historical rows from older schema versions can contain a non-empty but
     // invalid PromoType (e.g. the workflow stage CALCULATED was written into
@@ -4927,52 +5018,14 @@ function runProjectCalculation(payload) {
     var projectEnd = parsePromoStartV2_(payload.promoEndDate || payload.periodEnd);
     if (!projectStart) throw new Error('Tanggal awal promo Project tidak valid.');
     if (!projectEnd) throw new Error('Tanggal akhir promo Project tidak valid.');
-    setCalculationProgress_(progressProjectId, { status: 'RUNNING', stage: 'MASTER_VALIDATION', stageIndex: 3, percent: 20, message: 'Membaca master data dari N Plus Database...' });
-
-    var rekapTokoRows = readMasterSourceRowsV2_(ss, 'REKAP_TOKO');
-    var rekapItemRows = readMasterSourceRowsV2_(ss, 'REKAP_ITEM');
-    var ruleCategoryRows = readMasterSourceRowsV2_(ss, 'RULE_CATEGORY_PROMO');
-    var ruleTagRows = readMasterSourceRowsV2_(ss, 'RULE_TAG');
-    var rulePromoParamRows = readMasterSourceRowsV2_(ss, 'RULE_PROMO_PARAMETER');
-    var ruleBuyerRows = readMasterSourceRowsV2_(ss, 'RULE_BUYER');
-    // V16: ADJUST N+ FINAL remains an optional/legacy source for upper-bound rules.
-    // Normalized master sheets remain the primary source; conflicts are surfaced, never silently resolved.
-    var adjustRowsV16 = readMasterSourceRowsV2_(ss, 'ADJUST_N_PLUS_FINAL');
-    var periodeRows = readMasterSourceRowsV2_(ss, 'PERIODE_N_PLUS');
-    if (!rekapTokoRows || !rekapTokoRows.length) throw new Error('Sheet REKAP TOKO belum tersedia.');
-    if (!rekapItemRows || !rekapItemRows.length) throw new Error('Sheet REKAP ITEM belum tersedia.');
-    if (!ruleCategoryRows || !ruleCategoryRows.length) throw new Error('Sheet RULE_CATEGORY_PROMO belum tersedia.');
-    if (!ruleTagRows || !ruleTagRows.length) throw new Error('Sheet RULE_TAG belum tersedia.');
-    if (!rulePromoParamRows || !rulePromoParamRows.length) throw new Error('Sheet RULE_PROMO_PARAMETER belum tersedia.');
-    if (!ruleBuyerRows || !ruleBuyerRows.length) throw new Error('Sheet RULE_BUYER belum tersedia.');
-    if (!periodeRows || !periodeRows.length) throw new Error('Sheet PERIODE N+ belum tersedia.');
-    setCalculationProgress_(progressProjectId, { status: 'RUNNING', stage: 'MASTER_VALIDATION', stageIndex: 3, percent: 25, message: 'Master ditemukan. Memeriksa struktur/header seluruh master...' });
-
-    [
-      ['REKAP_TOKO', rekapTokoRows],
-      ['REKAP_ITEM', rekapItemRows],
-      ['RULE_CATEGORY_PROMO', ruleCategoryRows],
-      ['RULE_TAG', ruleTagRows],
-      ['RULE_PROMO_PARAMETER', rulePromoParamRows],
-      ['RULE_BUYER', ruleBuyerRows],
-      ['PERIODE_N_PLUS', periodeRows]
-    ].forEach(function (pair) {
-      var check = validateMasterHeaderV2_(pair[0], pair[1]);
-      if (!check.valid) {
-        throw new Error((V2_MASTER_SHEET_NAMES_[pair[0]] || pair[0]) +
-          ': struktur/header tidak sesuai. Missing: ' + check.missing.join(', ') + '.');
-      }
-    });
-
-    setCalculationProgress_(progressProjectId, { status: 'RUNNING', stage: 'BUILD_LOOKUPS', stageIndex: 4, percent: 30, message: 'Header master valid. Menyiapkan mapping Branch, Product, Store, Rule, dan Periode...' });
-    var branchMap = getActiveBranchMapV2_(ss);
-    var targetParsed = parseTargetV2_(payload.targetRows2D);
+    setCalculationProgress_(progressProjectId, { status: 'RUNNING', stage: 'BUILD_LOOKUPS', stageIndex: 4, percent: 30, message: 'Master valid. Mapping Branch, Product, Store, Rule, dan Periode siap digunakan...' });
+    var branchMap = masterContextV50_.branchMap;
     var targetLookup = buildTargetLookup_(targetParsed.items);
-    var tokoMap = parseRekapTokoV2_(rekapTokoRows);
+    var tokoMap = masterContextV50_.tokoMap;
     var tokoNameIndex = buildRekapTokoNameIndexV14_(tokoMap);
-    var itemMap = parseRekapItemV2_(rekapItemRows);
-    var ruleSet = buildRuleSetV16_(ruleCategoryRows, ruleTagRows, rulePromoParamRows, ruleBuyerRows, adjustRowsV16);
-    var periodeLookup = parsePeriodeNPlusV3_(periodeRows);
+    var itemMap = masterContextV50_.itemMap;
+    var ruleSet = masterContextV50_.ruleSet;
+    var periodeLookup = masterContextV50_.periodeLookup;
     if (!periodeLookup[promo]) throw new Error('Jenis Promo "' + promo + '" tidak ditemukan pada master PERIODE N+.');
     setCalculationProgress_(progressProjectId, { status: 'RUNNING', stage: 'PERIOD_CONFIG', stageIndex: 5, percent: 35, message: 'Jenis Promo ' + promo + ' ditemukan. Memvalidasi konfigurasi periode dan durasi promo...' });
     var durationRule = getPromoDurationRuleV2_(periodeLookup, promo);
@@ -4985,6 +5038,7 @@ function runProjectCalculation(payload) {
     var warnings = (targetParsed.warnings || []).slice();
     var ingested = [];
     var rawFileTotal = payload.rawFilesPayload.length;
+    var rawStartedMsV50_ = Date.now();
     payload.rawFilesPayload.forEach(function (f, rawIndex) {
       setCalculationProgress_(progressProjectId, {
         status: 'RUNNING', stage: 'RAW_INGEST', stageIndex: 6,
@@ -4996,6 +5050,7 @@ function runProjectCalculation(payload) {
       else ingested.push(ingestRawGrid_(f.rows2D, f.fileName));
     });
     var merged = mergeRawFiles_(ingested);
+    performanceV50_.rawIngestMs = Date.now() - rawStartedMsV50_;
 
     // V17: Range Sales is computed project-wide from SPD, NOT copied from RAW / REKAP TOKO.
     // The original value remains available in sourceRangeSales/masterRangeSales for audit.
@@ -5041,6 +5096,7 @@ function runProjectCalculation(payload) {
     var groupKeys = Object.keys(groups);
     var groupTotal = groupKeys.length;
     var progressEvery = Math.max(1, Math.floor(groupTotal / 40));
+    var formulaStartedMsV50_ = Date.now();
     groupKeys.forEach(function (key, groupIndex) {
       var group = groups[key];
       var plu = group[0].plu;
@@ -5237,6 +5293,7 @@ function runProjectCalculation(payload) {
         maxNPlus: classificationPartial.maxNPlus, minNPlus: classificationPartial.minNPlus
       });
     });
+    performanceV50_.calculationAndRulesMs = Date.now() - formulaStartedMsV50_;
 
     setCalculationProgress_(progressProjectId, { status: 'RUNNING', stage: 'VALIDATION', stageIndex: 7, percent: 91, message: 'Kalkulasi selesai. Menjalankan final validation dan pengecekan blocking issue...', processed: finalRecords.length, total: finalRecords.length });
     var validations = buildValidationV2_({
@@ -5253,20 +5310,7 @@ function runProjectCalculation(payload) {
     warnings = warnings.concat(merged.warnings || []);
     setCalculationProgress_(progressProjectId, { status: 'RUNNING', stage: 'CONSOLIDATION', stageIndex: 8, percent: 96, message: 'Menyusun ALL Summary serta hasil Nasional / Titip...' });
     var allSummaryResult = aggregateAllSummary_(partials);
-
-    // V17: persist the normalized source payload so Run/Recalculate can work
-    // after the browser is closed without asking the user to re-upload TARGET/RAW.
-    if (progressProjectId) {
-      try {
-        saveCalculationSourceSnapshotV17_(ss, progressProjectId, {
-          targetRows2D: payload.targetRows2D,
-          rawFilesPayload: payload.rawFilesPayload,
-          sourceVersion: 'CALC_SOURCE_V17'
-        });
-      } catch (sourceSnapshotErr) {
-        warnings.push({ level: 'warning', title: 'Calculation source archive', detail: 'Calculation berhasil, tetapi source snapshot tidak dapat diperbarui: ' + (sourceSnapshotErr.message || sourceSnapshotErr) });
-      }
-    }
+    performanceV50_.serverBeforeResponseMs = Date.now() - calculationStartedMsV50_;
 
     var calculationResponse = jsonSafeForClient_({
       success: true, records: finalRecords, warnings: warnings, duplicates: merged.duplicates,
@@ -5281,6 +5325,17 @@ function runProjectCalculation(payload) {
         rangeSalesMethod: 'SPD_40_40_20', rangeSalesHighStores: rangeSales402020.highCount,
         rangeSalesMiddleStores: rangeSales402020.middleCount, rangeSalesLowStores: rangeSales402020.lowCount,
         rangeSalesMissingSpdStores: rangeSales402020.missingSpdStores,
+        calculationPersistence: 'SESSION_ONLY_UNTIL_SAVE',
+        performance: {
+          inputValidationMs: performanceV50_.inputValidationMs,
+          masterReadAndLookupMs: performanceV50_.masterReadAndLookupMs,
+          rawIngestMs: performanceV50_.rawIngestMs,
+          calculationAndRulesMs: performanceV50_.calculationAndRulesMs,
+          serverBeforeResponseMs: performanceV50_.serverBeforeResponseMs,
+          masterFullSheetReads: masterContextV50_.fullSheetReads,
+          spreadsheetWritesBeforeResponse: 0,
+          sourceSnapshotWritesBeforeResponse: 0
+        },
         blockingValidationCount: validations.filter(function (x) { return x.level === 'error'; }).length }
     });
     setCalculationProgress_(progressProjectId, { status: 'RUNNING', stage: 'RESULT_PREPARATION', stageIndex: 9, percent: 98, message: 'Menyiapkan hasil Calculation untuk ditampilkan...', processed: finalRecords.length, total: finalRecords.length });

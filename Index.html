@@ -12123,11 +12123,17 @@
         console.warn("[SAVE] Snapshot saved, unable to start workbook sync:", syncStartErr);
       }
 
-      // Source-file archive also stays outside the critical Save transaction.
-      // IMPORTANT: a source-archive problem must never turn an already-committed
-      // project snapshot into a false "Save gagal" message.
+      // Normalized calculation source and original files stay outside the
+      // critical Save transaction. They run in sequence after Save confirmation
+      // so neither source archive can delay Calculate or turn a committed
+      // workflow snapshot into a false "Save gagal" message.
       try {
-        archiveSourceFilesIfAvailable();
+        archiveCalculationSourceAfterSaveV50_()
+          .catch(function (sourceErr) {
+            console.warn("[SAVE] Snapshot tersimpan, normalized source archive gagal:", sourceErr);
+            return { success:false };
+          })
+          .then(function () { return archiveSourceFilesIfAvailable(); });
       } catch (archiveStartErr) {
         console.warn("[SAVE] Snapshot saved, source-file archive could not start:", archiveStartErr);
       }
@@ -12153,6 +12159,47 @@
       console.error("[SAVE V7]", err);
     }
 
+  }
+
+  async function archiveCalculationSourceAfterSaveV50_() {
+    var cache=state.calculationSourceCache;
+    if(!state.currentProjectId||!cache||!cache.targetRows2D||!Array.isArray(cache.rawFilesPayload)||!cache.rawFilesPayload.length){
+      return {success:true,skipped:true};
+    }
+    // An archived source is already durable. Only a newly uploaded/current
+    // browser source needs to replace it after explicit Save.
+    if(String(cache.sourceMode||'').toUpperCase()==='ARCHIVED')return {success:true,skipped:true};
+
+    var projectId=String(state.currentProjectId);
+    var payload={
+      projectId:projectId,
+      targetRows2D:normalizeForAppsScript(cache.targetRows2D),
+      rawFilesPayload:normalizeForAppsScript(cache.rawFilesPayload),
+      sourceVersion:'CALC_SOURCE_V50_SAVE'
+    };
+    var json=JSON.stringify(payload);
+    if(json.length<=CALC_DIRECT_JSON_LIMIT_V48_){
+      var direct=await callServer('saveCalculationSourceSnapshotAfterSaveV50',[projectId,payload]);
+      if(!direct||!direct.success)throw new Error(direct&&direct.message||'Gagal menyimpan Calculation Source Snapshot.');
+      cache.sourceMode='ARCHIVED';
+      return direct;
+    }
+
+    var chunks=splitCalculationPayloadV48_(json),begin=await callServer('beginCalculationSourceTransferV48',[projectId,chunks.length]);
+    if(!begin||!begin.success)throw new Error(begin&&begin.message||'Gagal menyiapkan arsip Calculation Source.');
+    var token=String(begin.token||'');
+    try{
+      for(var i=0;i<chunks.length;i++){
+        var uploaded=await callServer('uploadCalculationSourceChunkV48',[projectId,token,i,chunks[i]]);
+        if(!uploaded||!uploaded.success)throw new Error(uploaded&&uploaded.message||('Arsip source gagal pada bagian '+(i+1)+'.'));
+      }
+      var committed=await callServer('commitCalculationSourceTransferAfterSaveV50',[projectId,token]);
+      if(!committed||!committed.success)throw new Error(committed&&committed.message||'Gagal menyimpan Calculation Source Snapshot.');
+      cache.sourceMode='ARCHIVED';
+      return committed;
+    }finally{
+      try{await callServer('finishCalculationSourceTransferV48',[projectId,token]);}catch(e){}
+    }
   }
 
   function archiveSourceFilesIfAvailable() {
@@ -13328,6 +13375,8 @@
     var progressProjectId=project.projectId||state.currentProjectId;
     var sourceMode=hasTarget&&hasRaw?'UPLOAD':(state.calculationSourceCache&&state.calculationSourceCache.targetRows2D?'MEMORY':'ARCHIVED');
     var cacheBefore=state.calculationSourceCache;
+    var clientCalculationStartedV50_=Date.now();
+    var inputPreparedAtV50_=clientCalculationStartedV50_;
 
     state.calculationBusyV48=true;
     setProcessing(true);
@@ -13339,7 +13388,6 @@
 
     try{
       try{await callServer('clearCalculationProgress',[progressProjectId]);}catch(clearErr){}
-      refreshMasterDataStatus(false);
 
       var result=null,targetJson=null,rawFilesPayload=[];
       if(sourceMode==='UPLOAD'){
@@ -13350,18 +13398,20 @@
         if(!targetJson.length)throw new Error('Target kosong.');
         try{state.targetDataParsed=parseTargetPreviewV4_(targetJson);renderTargetPreviewV4_(state.targetDataParsed);}catch(targetPreviewErr){console.warn('TARGET preview:',targetPreviewErr);}
 
-        setLocalCalculationProgressV2_(7,2,'Memvalidasi Jenis Promo project...','PROMO_TYPE');
-        var promoProbe=targetJson.slice(0,60).map(function(row){return (row||[]).slice(0,60);});
-        var promoResolution=await callServer('resolveProjectPromoTypeForRecalculation',[progressProjectId,normalizeForAppsScript(promoProbe)]);
-        if(promoResolution&&promoResolution.resolved){
-          var resolvedPromo=String(promoResolution.promoType||'').trim();
-          promo=resolvedPromo;
-          if(promoResolution.project){project=promoResolution.project;state.currentProjectMeta=promoResolution.project;}
-          else{project=Object.assign({},project,{promoType:promo});state.currentProjectMeta=project;}
-          updateProjectBarUI();refreshProjectsList();
-        }else{
-          updateHistoricalPromoFixUI_(promoResolution&&promoResolution.promoTypes||null);
-          throw new Error((promoResolution&&promoResolution.message)||'Jenis Promo project belum valid.');
+        if(!promo){
+          setLocalCalculationProgressV2_(7,2,'Memvalidasi Jenis Promo project historical...','PROMO_TYPE');
+          var promoProbe=targetJson.slice(0,60).map(function(row){return (row||[]).slice(0,60);});
+          var promoResolution=await callServer('resolveProjectPromoTypeForRecalculation',[progressProjectId,normalizeForAppsScript(promoProbe)]);
+          if(promoResolution&&promoResolution.resolved){
+            var resolvedPromo=String(promoResolution.promoType||'').trim();
+            promo=resolvedPromo;
+            if(promoResolution.project){project=promoResolution.project;state.currentProjectMeta=promoResolution.project;}
+            else{project=Object.assign({},project,{promoType:promo});state.currentProjectMeta=project;}
+            updateProjectBarUI();refreshProjectsList();
+          }else{
+            updateHistoricalPromoFixUI_(promoResolution&&promoResolution.promoTypes||null);
+            throw new Error((promoResolution&&promoResolution.message)||'Jenis Promo project belum valid.');
+          }
         }
 
         setLocalCalculationProgressV2_(8,2,'TARGET selesai dibaca. Menyiapkan seluruh RAW Cabang...','RAW');
@@ -13373,6 +13423,7 @@
           else{var wb=await readFileAsync(file),rawSheet=findSheetByName(wb,'RAW')||wb.Sheets[wb.SheetNames[0]],rawJson=XLSX.utils.sheet_to_json(rawSheet,{header:1,defval:''});rawFilesPayload.push({fileName:file.name,rows2D:rawJson});}
         }
         state.calculationSourceCache={targetRows2D:targetJson,rawFilesPayload:rawFilesPayload,targetFileName:targetInput.files[0].name,rawFileNames:Array.from(rawInput.files).map(function(f){return f.name;}),sourceMode:'UPLOAD'};
+        inputPreparedAtV50_=Date.now();
         setLocalCalculationProgressV2_(15,3,'Data siap. Menghitung Range Sales dan N+...','MASTER_VALIDATION');
         result=await runCalculationPayloadV48_({projectId:progressProjectId,targetRows2D:normalizeForAppsScript(targetJson),rawFilesPayload:normalizeForAppsScript(rawFilesPayload),jenisPromo:promo,promoType:promo,promoName:project.promoName||'',promoStartDate:project.periodStart,periodStart:project.periodStart,promoEndDate:project.periodEnd,periodEnd:project.periodEnd},progressProjectId);
       }else if(sourceMode==='MEMORY'){
@@ -13400,6 +13451,12 @@
       if(typeof window.setTableMode==='function')window.setTableMode('product');
       setElementDisabled('btnConsolidate',false);setElementDisabled('btnDownloadFromReview',true);setElementDisabled('btnFinalizeFromReview',true);updateContextActions('review');
       markProjectDirty('Calculation selesai. Klik Save untuk menyimpan hasil.');
+      state.lastCalculationPerformanceV50=Object.assign({},result.meta&&result.meta.performance||{}, {
+        browserInputPreparationMs:inputPreparedAtV50_-clientCalculationStartedV50_,
+        browserTotalUntilDashboardMs:Date.now()-clientCalculationStartedV50_,
+        recordCount:state.rows.length,
+        sourceMode:sourceMode
+      });
       renderCalculationProgressV2_({status:'COMPLETED',stage:'COMPLETED',stageIndex:9,percent:100,message:'Calculation selesai: '+formatNumber(state.rows.length)+' record. Range Sales menggunakan SPD 40/40/20.',processed:state.rows.length,total:state.rows.length});
       var rangeMeta=result.meta||{};
       showStatus('Calculation selesai: '+formatNumber(state.rows.length)+' record • HIGH '+formatNumber(rangeMeta.rangeSalesHighStores||0)+' • MIDDLE '+formatNumber(rangeMeta.rangeSalesMiddleStores||0)+' • LOW '+formatNumber(rangeMeta.rangeSalesLowStores||0)+' • source '+sourceMode+'.','success');
