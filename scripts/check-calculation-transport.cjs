@@ -187,6 +187,10 @@ function inlineScripts(html) {
   const irregularCompact = JSON.parse(JSON.stringify(backendContext.compactCalculationResponseV49_(irregularResponse)));
   const irregularExpanded = JSON.parse(JSON.stringify(frontendContext.expandCalculationResponseV49_(irregularCompact)));
   assert.deepEqual(irregularExpanded, irregularResponse, 'Compact transport changed missing/null record fields');
+  const dictionaryExpanded = JSON.parse(JSON.stringify(frontendContext.expandCalculationResponseV49_(
+    JSON.parse(JSON.stringify(backendContext.compactCalculationResponseV49_(representativeResponse)))
+  )));
+  assert.deepEqual(dictionaryExpanded, representativeResponse, 'Dictionary transport changed calculation records');
   const directExpanded = JSON.parse(JSON.stringify(await frontendContext.materializeCalculationResultV48_(directCompact, 'P')));
   assert.deepEqual(directExpanded, mediumResponse, 'Direct compact response was not restored');
 

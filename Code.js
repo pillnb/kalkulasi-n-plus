@@ -4774,6 +4774,30 @@ function compactCalculationResponseV49_(response) {
         : '~NPLUS_MISSING_V49~';
     });
   });
+  // Repetitive string columns (status, product, area, rule labels, etc.) are
+  // dictionary encoded per column. Numeric calculation values remain direct.
+  // Only use a dictionary when at least half the rows reuse an existing value.
+  var dictionaries = [];
+  headers.forEach(function (header, columnIndex) {
+    var values = [], indexByValue = Object.create(null), allStrings = true;
+    compact.recordRows.forEach(function (row) {
+      var value = row[columnIndex];
+      if (typeof value !== 'string') { allStrings = false; return; }
+      if (indexByValue[value] === undefined) {
+        indexByValue[value] = values.length;
+        values.push(value);
+      }
+    });
+    if (!allStrings || values.length > Math.floor(compact.recordRows.length / 2)) {
+      dictionaries[columnIndex] = null;
+      return;
+    }
+    dictionaries[columnIndex] = values;
+    compact.recordRows.forEach(function (row) { row[columnIndex] = indexByValue[row[columnIndex]]; });
+  });
+  if (dictionaries.some(function (dictionary) { return !!dictionary; })) {
+    compact.recordDictionaries = dictionaries;
+  }
   return compact;
 }
 
@@ -6487,6 +6511,28 @@ function appendProjectSnapshotChunkV7(projectId, saveToken, offset, fieldKeys, c
   }
 }
 
+function stageProjectCalculationMetaV50(projectId, saveToken, compactRows) {
+  try {
+    if (!Array.isArray(compactRows)) return {success:false,message:'Metadata Calculation tidak valid.'};
+    return withLock_(function() {
+      var ss=getDb_(),session=readSaveV7Session_(saveToken);
+      if(!session||String(session.projectId)!==String(projectId))return{success:false,message:'Sesi Save tidak ditemukan atau sudah kedaluwarsa.'};
+      var sh=findSheetV2_(ss,session.sheetName);
+      if(!sh)return{success:false,message:'Staging Save tidak ditemukan.'};
+      var startRow=Number(session.totalRecords||0)+3,width=7;
+      if(sh.getMaxColumns()<width)sh.insertColumnsAfter(sh.getMaxColumns(),width-sh.getMaxColumns());
+      if(sh.getMaxRows()<startRow+compactRows.length)sh.insertRowsAfter(sh.getMaxRows(),startRow+compactRows.length-sh.getMaxRows());
+      if(compactRows.length)sh.getRange(startRow,1,compactRows.length,width).setValues(compactRows.map(function(row){
+        var out=(row||[]).slice(0,width);while(out.length<width)out.push('');return out;
+      }));
+      session.calculationMetaStartRow=startRow;
+      session.calculationMetaCount=compactRows.length;
+      writeSaveV7Session_(saveToken,session);
+      return{success:true,rows:compactRows.length};
+    });
+  } catch(err){return friendlyError_('stageProjectCalculationMetaV50',err);}
+}
+
 function appendAuditEntriesBulkV7_(ss, projectId, auditEntries, user, now) {
   if (!Array.isArray(auditEntries) || !auditEntries.length) return 0;
   var rows = [];
@@ -6522,7 +6568,7 @@ function snapshotColumnRunsV50_(fieldKeys, targetHeaderMap) {
   return runs;
 }
 
-function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEntries, userName, calculationMetaRows) {
+function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEntries, userName) {
   var committed = false;
   try {
     totalRecords = Number(totalRecords) || 0;
@@ -6587,7 +6633,11 @@ function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEn
 
       var warnings = [];
       try {
-        writeCalculationMetaV50_(ss, projectId, calculationMetaRows || []);
+        var stagedCalculationMetaV50_=[];
+        if(Number(session.calculationMetaCount||0)>0){
+          stagedCalculationMetaV50_=staging.getRange(Number(session.calculationMetaStartRow),1,Number(session.calculationMetaCount),7).getValues();
+        }
+        writeCalculationMetaV50_(ss, projectId, stagedCalculationMetaV50_);
       } catch (metaErr) {
         warnings.push('Snapshot tersimpan, tetapi metadata Target Qty/Target OGM belum tersimpan: ' + metaErr.message);
       }

@@ -12100,13 +12100,21 @@
 
       setSaveStatus("saving", "Memverifikasi data...");
 
+      const metaStage = await callServer("stageProjectCalculationMetaV50", [
+        state.currentProjectId,
+        saveToken,
+        calculationMetaRows
+      ]);
+      if (!metaStage || !metaStage.success) {
+        throw new Error((metaStage && metaStage.message) || "Gagal menyiapkan metadata Calculation.");
+      }
+
       const res = await callServer("finishProjectSnapshotSaveV7", [
         state.currentProjectId,
         saveToken,
         compactRows.length,
         pendingAudit,
-        CURRENT_USER_NAME,
-        calculationMetaRows
+        CURRENT_USER_NAME
       ]);
 
       if (!res || !res.success) {
@@ -13316,16 +13324,20 @@
     if(!result||result.recordTransport!=='COMPACT_ROWS_V49')return result;
     var headers=Array.isArray(result.recordHeaders)?result.recordHeaders:[];
     var rows=Array.isArray(result.recordRows)?result.recordRows:[];
+    var dictionaries=Array.isArray(result.recordDictionaries)?result.recordDictionaries:[];
     result.records=rows.map(function(values){
       var record={};
       headers.forEach(function(key,index){
-        if(values[index]!=='~NPLUS_MISSING_V49~')record[key]=values[index];
+        var value=values[index],dictionary=dictionaries[index];
+        if(Array.isArray(dictionary)&&Number.isInteger(value)&&value>=0&&value<dictionary.length)value=dictionary[value];
+        if(value!=='~NPLUS_MISSING_V49~')record[key]=value;
       });
       return record;
     });
     delete result.recordTransport;
     delete result.recordHeaders;
     delete result.recordRows;
+    delete result.recordDictionaries;
     return result;
   }
 

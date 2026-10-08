@@ -86,7 +86,8 @@ assert.equal(summary.Deviasi, (120 - 220) / 220,
   'Repeated branch Target Qty was summed across stores');
 
 const finish = functionSource(backend, 'finishProjectSnapshotSaveV7');
-assert.match(finish, /calculationMetaRows/);
+assert.match(functionSource(backend, 'stageProjectCalculationMetaV50'), /calculationMetaCount/);
+assert.match(finish, /stagedCalculationMetaV50_/);
 assert.match(finish, /writeCalculationMetaV50_/);
 assert.match(finish, /snapshotColumnRunsV50_/);
 assert.doesNotMatch(functionSource(backend, 'appendProjectSnapshotChunkV7'), /RECORD_HEADERS\.length\)\.setValues\(arrays\)/,
