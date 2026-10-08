@@ -1,0 +1,29 @@
+{
+  "generatedAt": "2026-10-08",
+  "baselineCommit": "38ce81c",
+  "environment": "Node v22.16.0; median of 3 warm runs; synthetic in-memory input; excludes Apps Script, network, Spreadsheet and transport latency",
+  "interpretation": "Extraction parity benchmark. This phase changes ownership and reuse boundaries, not the calculation algorithm.",
+  "results": [
+    {
+      "records": 1000,
+      "baselineServerWrapperMedianMs": 223.96,
+      "pureCoreMedianMs": 224.05,
+      "deltaPct": 0.04,
+      "nPlusFinalTotal": 104519
+    },
+    {
+      "records": 5000,
+      "baselineServerWrapperMedianMs": 1008.39,
+      "pureCoreMedianMs": 1032.63,
+      "deltaPct": 2.4,
+      "nPlusFinalTotal": 104606
+    },
+    {
+      "records": 15000,
+      "baselineServerWrapperMedianMs": 3035.36,
+      "pureCoreMedianMs": 3005.9,
+      "deltaPct": -0.97,
+      "nPlusFinalTotal": 123200
+    }
+  ]
+}
