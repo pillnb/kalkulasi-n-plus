@@ -4592,7 +4592,7 @@ function buildValidationV2_(ctx) {
 // =========================================================
 var CALC_PROGRESS_TTL_SECONDS_ = 21600; // 6 hours
 function calculationTransferChunkCharsV48_() {
-  return 400000;
+  return 2000000;
 }
 
 function calculationDirectJsonLimitV48_() {
@@ -4640,6 +4640,38 @@ function splitCalculationTransferTextV48_(text) {
     start = end;
   }
   return chunks.length ? chunks : [''];
+}
+
+// Large calculation responses repeat the same record keys thousands of times.
+// Transport them once as headers plus value arrays, then restore the objects in
+// the browser. This changes only the wire format, not the calculation result.
+function compactCalculationResponseV49_(response) {
+  var records = response && Array.isArray(response.records) ? response.records : null;
+  if (!records || !records.length) return response;
+
+  var headers = [], seen = {};
+  records.forEach(function (record) {
+    Object.keys(record || {}).forEach(function (key) {
+      if (seen[key]) return;
+      seen[key] = true;
+      headers.push(key);
+    });
+  });
+
+  var compact = {};
+  Object.keys(response).forEach(function (key) {
+    if (key !== 'records') compact[key] = response[key];
+  });
+  compact.recordTransport = 'COMPACT_ROWS_V49';
+  compact.recordHeaders = headers;
+  compact.recordRows = records.map(function (record) {
+    return headers.map(function (key) {
+      return Object.prototype.hasOwnProperty.call(record, key)
+        ? record[key]
+        : '~NPLUS_MISSING_V49~';
+    });
+  });
+  return compact;
 }
 
 function resetCalculationResultTransferV48_(projectId) {
@@ -4722,29 +4754,36 @@ function runProjectCalculationFromTransferV48(projectId, token) {
 }
 
 function stageCalculationResultV48_(projectId, response) {
-  var json = JSON.stringify(response);
-  if (!projectId || json.length <= calculationDirectJsonLimitV48_()) return response;
-  var chunks = splitCalculationTransferTextV48_(json);
+  var originalJson = JSON.stringify(response);
+  if (!projectId || originalJson.length <= calculationDirectJsonLimitV48_()) return response;
+
+  // Normalize through JSON first so the compact form matches the exact payload
+  // the direct google.script.run response would have delivered.
+  var transportResponse = compactCalculationResponseV49_(JSON.parse(originalJson));
+  var json = JSON.stringify(transportResponse);
+  if (json.length <= calculationDirectJsonLimitV48_()) return transportResponse;
+
+  var totalChunks = Math.ceil(json.length / calculationTransferChunkCharsV48_());
   var projectFolder = calculationProjectFolderV48_(projectId);
   cleanupCalculationTransfersV48_(projectFolder);
   var token = Utilities.getUuid().replace(/-/g, '');
   var folder = projectFolder.createFolder(calculationTransferFolderNameV48_('RESULT', token));
-  chunks.forEach(function(chunk, index) {
-    folder.createFile(Utilities.newBlob(chunk, 'text/plain', 'OUT_' + ('00000' + index).slice(-5) + '.txt'));
-  });
+  // One Drive write replaces one file per chunk. Chunks are sliced only when
+  // the browser requests them, which avoids dozens of slow createFile calls.
+  folder.createFile(Utilities.newBlob(json, 'application/json', '_RESULT.json'));
   folder.createFile(Utilities.newBlob(JSON.stringify({
-    version:'CALC_RESULT_TRANSFER_V48', projectId:String(projectId), totalChunks:chunks.length,
+    version:'CALC_RESULT_TRANSFER_V49', projectId:String(projectId), totalChunks:totalChunks,
     totalChars:json.length, recordCount:response && response.records ? response.records.length : 0, createdAt:nowIso_()
   }), 'application/json', '_MANIFEST.json'));
   try {
     PropertiesService.getScriptProperties().setProperty(
       'CALC_RESULT_TRANSFER_V48_' + calculationProgressKey_(projectId),
-      JSON.stringify({ token:token, totalChunks:chunks.length, totalChars:json.length, recordCount:response && response.records ? response.records.length : 0 })
+      JSON.stringify({ token:token, totalChunks:totalChunks, totalChars:json.length, recordCount:response && response.records ? response.records.length : 0 })
     );
   } catch (e) { /* returned manifest remains sufficient */ }
   return {
     success:true, resultTransport:'CHUNKED_V48', transferToken:token,
-    totalChunks:chunks.length, totalChars:json.length,
+    totalChunks:totalChunks, totalChars:json.length,
     recordCount:response && response.records ? response.records.length : 0
   };
 }
@@ -4770,6 +4809,20 @@ function getCalculationResultChunkV48(projectId, token, index) {
     if (!isFinite(index) || Math.floor(index) !== index || index < 0) return { success:false, message:'Index chunk hasil tidak valid.' };
     var folder = findCalculationTransferFolderV48_(projectId, 'RESULT', token);
     if (!folder) return { success:false, message:'Hasil Calculate bertahap tidak ditemukan atau sudah kedaluwarsa.' };
+
+    var resultFiles = folder.getFilesByName('_RESULT.json');
+    if (resultFiles.hasNext()) {
+      var text = resultFiles.next().getBlob().getDataAsString('UTF-8');
+      var start = index * calculationTransferChunkCharsV48_();
+      if (start >= text.length) return { success:false, message:'Chunk hasil Calculate ' + (index + 1) + ' tidak ditemukan.' };
+      return {
+        success:true,
+        index:index,
+        data:text.substring(start, Math.min(start + calculationTransferChunkCharsV48_(), text.length))
+      };
+    }
+
+    // Compatibility with an unfinished transfer created by V48.
     var files = folder.getFilesByName('OUT_' + ('00000' + index).slice(-5) + '.txt');
     if (!files.hasNext()) return { success:false, message:'Chunk hasil Calculate ' + (index + 1) + ' tidak ditemukan.' };
     return { success:true, index:index, data:files.next().getBlob().getDataAsString('UTF-8') };
@@ -5215,7 +5268,6 @@ function runProjectCalculation(payload) {
       }
     }
 
-    setCalculationProgress_(progressProjectId, { status: 'COMPLETED', stage: 'COMPLETED', stageIndex: 9, percent: 100, message: 'Calculation selesai. Hasil siap direview dan disimpan.', processed: finalRecords.length, total: finalRecords.length });
     var calculationResponse = jsonSafeForClient_({
       success: true, records: finalRecords, warnings: warnings, duplicates: merged.duplicates,
       allPartials: partials, allSummary: allSummaryResult, branches: targetParsed.branches,
@@ -5231,7 +5283,10 @@ function runProjectCalculation(payload) {
         rangeSalesMissingSpdStores: rangeSales402020.missingSpdStores,
         blockingValidationCount: validations.filter(function (x) { return x.level === 'error'; }).length }
     });
-    return stageCalculationResultV48_(progressProjectId, calculationResponse);
+    setCalculationProgress_(progressProjectId, { status: 'RUNNING', stage: 'RESULT_PREPARATION', stageIndex: 9, percent: 98, message: 'Menyiapkan hasil Calculation untuk ditampilkan...', processed: finalRecords.length, total: finalRecords.length });
+    var stagedResponse = stageCalculationResultV48_(progressProjectId, calculationResponse);
+    setCalculationProgress_(progressProjectId, { status: 'COMPLETED', stage: 'COMPLETED', stageIndex: 9, percent: 100, message: 'Calculation selesai. Hasil siap direview dan disimpan.', processed: finalRecords.length, total: finalRecords.length });
+    return stagedResponse;
   } catch (err) {
     setCalculationProgress_(progressProjectId, { status: 'FAILED', stage: 'FAILED', percent: 100, message: 'Calculation gagal: ' + (err && err.message ? err.message : String(err)), error: err && err.message ? err.message : String(err) });
     return friendlyError_('runProjectCalculationV2', err);

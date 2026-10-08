@@ -13092,6 +13092,7 @@
   var calcProgressStartedAtV2_ = 0;
   var calcProgressActiveV2_ = false;
   var calcProgressLastV2_ = null;
+  var calcResultTransferActiveV49_ = false;
 
   var CALC_PROGRESS_STEPS_V2_ = [
     { index: 1, label: 'Baca TARGET' },
@@ -13175,11 +13176,11 @@
       if (elapsedEl) elapsedEl.textContent = 'Elapsed ' + formatElapsedV2_(Date.now() - calcProgressStartedAtV2_);
     }, 1000);
     calcProgressPollTimerV2_ = setInterval(function () {
-      if (!calcProgressActiveV2_ || !projectId) return;
+      if (!calcProgressActiveV2_ || !projectId || calcResultTransferActiveV49_) return;
       callServer('getCalculationProgress', [projectId]).then(function (res) {
-        if (res && res.success && res.progress) renderCalculationProgressV2_(res.progress);
+        if (!calcResultTransferActiveV49_ && res && res.success && res.progress) renderCalculationProgressV2_(res.progress);
       }).catch(function () { /* progress polling is non-blocking */ });
-    }, 900);
+    }, 2000);
   }
 
   function stopCalculationProgressPollingV2_(keepPanel) {
@@ -13208,8 +13209,8 @@
 
   // Actual calculation entry uses the existing server-side API, but the promo
   // and project period always come from the active project created in the web UI.
-  var CALC_TRANSFER_CHUNK_CHARS_V48_=400000;
-  var CALC_DIRECT_JSON_LIMIT_V48_=400000;
+  var CALC_TRANSFER_CHUNK_CHARS_V48_=2000000;
+  var CALC_DIRECT_JSON_LIMIT_V48_=2000000;
 
   function splitCalculationPayloadV48_(text){
     var chunks=[],start=0;
@@ -13227,10 +13228,28 @@
     return /HTTP\s*0|NETWORKERROR|CONNECTION FAILURE|FAILED TO FETCH/i.test(message);
   }
 
+  function expandCalculationResponseV49_(result){
+    if(!result||result.recordTransport!=='COMPACT_ROWS_V49')return result;
+    var headers=Array.isArray(result.recordHeaders)?result.recordHeaders:[];
+    var rows=Array.isArray(result.recordRows)?result.recordRows:[];
+    result.records=rows.map(function(values){
+      var record={};
+      headers.forEach(function(key,index){
+        if(values[index]!=='~NPLUS_MISSING_V49~')record[key]=values[index];
+      });
+      return record;
+    });
+    delete result.recordTransport;
+    delete result.recordHeaders;
+    delete result.recordRows;
+    return result;
+  }
+
   async function materializeCalculationResultV48_(result,projectId){
-    if(!result||result.resultTransport!=='CHUNKED_V48')return result;
+    if(!result||result.resultTransport!=='CHUNKED_V48')return expandCalculationResponseV49_(result);
     var token=String(result.transferToken||''),total=Number(result.totalChunks)||0,chunks=[];
     if(!token||total<=0)throw new Error('Manifest hasil Calculate bertahap tidak lengkap.');
+    calcResultTransferActiveV49_=true;
     try{
       for(var i=0;i<total;i++){
         setLocalCalculationProgressV2_(96+Math.round(((i+1)/total)*4),9,'Mengambil hasil '+(i+1)+'/'+total+'...','RESULT_TRANSFER');
@@ -13238,9 +13257,10 @@
         if(!part||!part.success)throw new Error(part&&part.message||('Hasil bagian '+(i+1)+' gagal dimuat.'));
         chunks.push(String(part.data||''));
       }
-      return JSON.parse(chunks.join(''));
+      return expandCalculationResponseV49_(JSON.parse(chunks.join('')));
     }finally{
       try{await callServer('finishCalculationResultTransferV48',[projectId,token]);}catch(e){}
+      calcResultTransferActiveV49_=false;
     }
   }
 

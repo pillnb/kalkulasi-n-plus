@@ -27,10 +27,11 @@ function inlineScripts(html) {
 }
 
 (async function () {
+  const limit = 2000000;
   const backend = fs.readFileSync('Code.js', 'utf8');
   const backendNames = new Set([
     'calculationTransferChunkCharsV48_', 'calculationDirectJsonLimitV48_',
-    'calculationTransferFolderNameV48_', 'splitCalculationTransferTextV48_',
+    'calculationTransferFolderNameV48_', 'splitCalculationTransferTextV48_', 'compactCalculationResponseV49_',
     'beginCalculationSourceTransferV48', 'uploadCalculationSourceChunkV48',
     'readCalculationSourceTransferV48_', 'finishCalculationSourceTransferV48',
     'stageCalculationResultV48_', 'getLatestCalculationResultTransferV48',
@@ -77,10 +78,10 @@ function inlineScripts(html) {
   vm.createContext(backendContext);
   vm.runInContext(collectFunctions(backend, backendNames), backendContext);
 
-  const unicodeJson = 'a'.repeat(399999) + '\ud83d\ude80' + 'b'.repeat(400010);
+  const unicodeJson = 'a'.repeat(limit - 1) + '\ud83d\ude80' + 'b'.repeat(limit + 10);
   const backendChunks = backendContext.splitCalculationTransferTextV48_(unicodeJson);
   assert.equal(backendChunks.join(''), unicodeJson);
-  assert.ok(backendChunks.every(chunk => chunk.length <= 400000));
+  assert.ok(backendChunks.every(chunk => chunk.length <= limit));
   assert.equal(/[\uD800-\uDBFF]/.test(backendChunks[0].slice(-1)), false, 'backend split cut a surrogate pair');
 
   const sourcePayload = { projectId: 'P', text: unicodeJson };
@@ -99,6 +100,9 @@ function inlineScripts(html) {
   const largeResponse = { success: true, records: [{ recordId: 'R', text: unicodeJson }] };
   const staged = backendContext.stageCalculationResultV48_('P', largeResponse);
   assert.equal(staged.resultTransport, 'CHUNKED_V48');
+  const resultFolder = backendContext.findCalculationTransferFolderV48_('P', 'RESULT', staged.transferToken);
+  assert.equal(resultFolder.files.filter(file => !file.trashed && file.name === '_RESULT.json').length, 1);
+  assert.equal(resultFolder.files.filter(file => !file.trashed && /^OUT_/.test(file.name)).length, 0);
   const latest = backendContext.getLatestCalculationResultTransferV48('P');
   assert.equal(latest.available, true);
   let stagedJson = '';
@@ -107,13 +111,40 @@ function inlineScripts(html) {
     assert.equal(chunk.success, true);
     stagedJson += chunk.data;
   }
-  assert.deepEqual(JSON.parse(stagedJson), largeResponse);
+  const stagedPayload = JSON.parse(stagedJson);
+  assert.equal(stagedPayload.recordTransport, 'COMPACT_ROWS_V49');
+  assert.deepEqual(stagedPayload.recordHeaders, ['recordId', 'text']);
+  assert.equal(stagedPayload.recordRows[0][0], 'R');
+  assert.equal(stagedPayload.recordRows[0][1], unicodeJson);
   assert.equal(backendContext.finishCalculationResultTransferV48('P', staged.transferToken).success, true);
   assert.equal(backendContext.getLatestCalculationResultTransferV48('P').available, false);
+
+  const representativeRecords = Array.from({ length:15000 }, (_, index) => ({
+    recordId:'B01_S' + index + '_100001', branch:'B01', kdStore:'S' + index,
+    namaStore:'TOKO ' + index, plu:'100001', product:'PRODUK CONTOH', rangeSales:'HIGH',
+    jenis:'REGULER', type:'A', spd:125.5, hk:30, tanggalBuka:'2020-01-01', asq:4.2,
+    contAsqPct:0.0123, targetQtyCabang:1320, targetQtyToko:1320, nPlusContrib:16,
+    matrixNPlus:18, deviasiPct:0.5, gap:5, c2:2, nPlusCalculated:18, nPlusFinal:18,
+    adjustment:0, status:'NORMAL', anomaly:'', isWhAllocation:false, adjustmentReason:'',
+    distributionType:'NASIONAL', reviewStatus:'NORMAL', ruleExplanation:'',
+    branchStats:{ medianAsq:3.5, maxAsq:8, growth:1.28, minContrib:1, medianContrib:10, maxContrib:23 }
+  }));
+  const representativeResponse = { success:true, records:representativeRecords, warnings:[], validationResults:[] };
+  const representativeOriginalChars = JSON.stringify(representativeResponse).length;
+  const representativeCompactChars = JSON.stringify(backendContext.compactCalculationResponseV49_(representativeResponse)).length;
+  const oldResultChunks = Math.ceil(representativeOriginalChars / 400000);
+  const newResultChunks = Math.ceil(representativeCompactChars / limit);
+  assert.ok(representativeCompactChars < representativeOriginalChars * 0.65, 'Representative response was not compacted enough');
+  assert.ok(newResultChunks < oldResultChunks / 5, 'Result request count was not reduced enough');
+  const mediumResponse = { success:true, records:representativeRecords.slice(0, 5000), warnings:[] };
+  const directCompact = backendContext.stageCalculationResultV48_('P', mediumResponse);
+  assert.equal(directCompact.recordTransport, 'COMPACT_ROWS_V49');
+  assert.equal(directCompact.resultTransport, undefined);
 
   const html = fs.readFileSync('Index.html', 'utf8');
   const frontendNames = new Set([
     'splitCalculationPayloadV48_', 'calculationTransportErrorV48_',
+    'expandCalculationResponseV49_',
     'materializeCalculationResultV48_', 'recoverCalculationResultV48_',
     'callCalculationEndpointV48_', 'runCalculationPayloadV48_'
   ]);
@@ -131,8 +162,9 @@ function inlineScripts(html) {
 
   const calls = [];
   const frontendContext = {
-    CALC_TRANSFER_CHUNK_CHARS_V48_: 400000,
-    CALC_DIRECT_JSON_LIMIT_V48_: 400000,
+    CALC_TRANSFER_CHUNK_CHARS_V48_: limit,
+    CALC_DIRECT_JSON_LIMIT_V48_: limit,
+    calcResultTransferActiveV49_: false,
     setLocalCalculationProgressV2_() {},
     setTimeout(resolve) { resolve(); },
     callServer: async function (name, args) { calls.push({ name, args }); throw new Error('Unexpected ' + name); }
@@ -140,9 +172,19 @@ function inlineScripts(html) {
   vm.createContext(frontendContext);
   vm.runInContext(frontendSource, frontendContext);
 
+  const irregularResponse = JSON.parse(JSON.stringify({
+    success:true,
+    records:[{ recordId:'A', optional:undefined, nullable:null }, { recordId:'B', nullable:2, extra:'x' }]
+  }));
+  const irregularCompact = JSON.parse(JSON.stringify(backendContext.compactCalculationResponseV49_(irregularResponse)));
+  const irregularExpanded = JSON.parse(JSON.stringify(frontendContext.expandCalculationResponseV49_(irregularCompact)));
+  assert.deepEqual(irregularExpanded, irregularResponse, 'Compact transport changed missing/null record fields');
+  const directExpanded = JSON.parse(JSON.stringify(await frontendContext.materializeCalculationResultV48_(directCompact, 'P')));
+  assert.deepEqual(directExpanded, mediumResponse, 'Direct compact response was not restored');
+
   const frontendChunks = frontendContext.splitCalculationPayloadV48_(unicodeJson);
   assert.equal(frontendChunks.join(''), unicodeJson);
-  assert.ok(frontendChunks.every(chunk => chunk.length <= 400000));
+  assert.ok(frontendChunks.every(chunk => chunk.length <= limit));
   assert.equal(/[\uD800-\uDBFF]/.test(frontendChunks[0].slice(-1)), false, 'frontend split cut a surrogate pair');
 
   calls.length = 0;
@@ -169,12 +211,17 @@ function inlineScripts(html) {
   const transferred = await frontendContext.runCalculationPayloadV48_(largePayload, 'P');
   assert.equal(transferred.records[0].recordId, 'R2');
   assert.equal(uploaded.join(''), JSON.stringify(largePayload));
-  assert.ok(uploaded.every(chunk => chunk.length <= 400000));
+  assert.ok(uploaded.every(chunk => chunk.length <= limit));
   assert.equal(calls.filter(call => call.name === 'runProjectCalculationFromTransferV48').length, 1);
   assert.equal(calls.at(-1).name, 'finishCalculationSourceTransferV48');
 
   calls.length = 0;
-  const resultJson = JSON.stringify({ success: true, records: [{ recordId: 'R3', label: '\ud83d\ude80' }] });
+  const resultJson = JSON.stringify({
+    success:true,
+    recordTransport:'COMPACT_ROWS_V49',
+    recordHeaders:['recordId','label'],
+    recordRows:[['R3','\ud83d\ude80']]
+  });
   const resultPieces = [resultJson.slice(0, 19), resultJson.slice(19)];
   frontendContext.callServer = async function (name, args) {
     calls.push({ name, args });
@@ -202,9 +249,24 @@ function inlineScripts(html) {
   const recovered = await frontendContext.callCalculationEndpointV48_('runProjectCalculation', [{ projectId: 'P' }], 'P');
   assert.equal(recovered.records[0].recordId, 'RECOVERED');
 
+  const calculationEntry = backend.slice(backend.indexOf('function runProjectCalculation(payload)'));
+  const preparationAt = calculationEntry.indexOf("stage: 'RESULT_PREPARATION'");
+  const stagingAt = calculationEntry.indexOf('var stagedResponse = stageCalculationResultV48_');
+  const completedAt = calculationEntry.indexOf("status: 'COMPLETED'", stagingAt);
+  assert.ok(preparationAt >= 0 && preparationAt < stagingAt && stagingAt < completedAt,
+    'Calculation must report COMPLETED only after result staging finishes');
+  assert.match(html,
+    /if \(!calcResultTransferActiveV49_ && res && res\.success && res\.progress\) renderCalculationProgressV2_\(res\.progress\)/,
+    'A late progress poll must not overwrite result-transfer progress');
+  assert.match(html, /calcProgressPollTimerV2_ = setInterval\([\s\S]*?\}, 2000\);/,
+    'Calculation polling interval must remain throttled');
   assert.match(html, /targetJson\.slice\(0,60\)[\s\S]*?slice\(0,60\)/, 'Promo resolution must send only a bounded Target probe');
   assert.match(html, /state\.calculationBusyV48/, 'Calculate must reject duplicate execution');
-  console.log('Calculation transport preserves Unicode payloads, chunks large source/results, recovers HTTP 0, bounds promo probing, and guards duplicate runs.');
+  console.log(
+    'Calculation transport preserves Unicode and HTTP 0 recovery; representative 15k response ' +
+    representativeOriginalChars + ' -> ' + representativeCompactChars + ' chars, result requests ' +
+    oldResultChunks + ' -> ' + newResultChunks + '.'
+  );
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
