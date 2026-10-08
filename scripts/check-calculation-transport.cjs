@@ -126,19 +126,27 @@ function inlineScripts(html) {
     contAsqPct:0.0123, targetQtyCabang:1320, targetQtyToko:1320, nPlusContrib:16,
     matrixNPlus:18, deviasiPct:0.5, gap:5, c2:2, nPlusCalculated:18, nPlusFinal:18,
     adjustment:0, status:'NORMAL', anomaly:'', isWhAllocation:false, adjustmentReason:'',
-    distributionType:'NASIONAL', reviewStatus:'NORMAL', ruleExplanation:'',
-    branchStats:{ medianAsq:3.5, maxAsq:8, growth:1.28, minContrib:1, medianContrib:10, maxContrib:23 }
+    distributionType:'NASIONAL', reviewStatus:'NORMAL', ruleExplanation:''
   }));
-  const representativeResponse = { success:true, records:representativeRecords, warnings:[], validationResults:[] };
+  const representativeResponse = {
+    success:true, records:representativeRecords, warnings:[], validationResults:[],
+    branchStatsByGroup:{
+      'B01||100001':{ medianAsq:3.5, maxAsq:8, growth:1.28, minContrib:1, medianContrib:10, maxContrib:23 }
+    }
+  };
   const representativeOriginalChars = JSON.stringify(representativeResponse).length;
   const representativeCompactChars = JSON.stringify(backendContext.compactCalculationResponseV49_(representativeResponse)).length;
   const oldResultChunks = Math.ceil(representativeOriginalChars / 400000);
-  const newResultChunks = Math.ceil(representativeCompactChars / limit);
+  const representativeStaged = backendContext.stageCalculationResultV48_('P', representativeResponse);
+  const newResultRequests = representativeStaged.resultTransport === 'CHUNKED_V48'
+    ? representativeStaged.totalChunks : 1;
   assert.ok(representativeCompactChars < representativeOriginalChars * 0.65, 'Representative response was not compacted enough');
-  assert.ok(newResultChunks < oldResultChunks / 5, 'Result request count was not reduced enough');
+  assert.equal(representativeStaged.recordTransport, 'COMPACT_ROWS_V49');
+  assert.equal(representativeStaged.resultTransport, undefined, 'Representative 15k result should avoid Drive staging');
+  assert.ok(newResultRequests < oldResultChunks / 5, 'Result request count was not reduced enough');
   const mediumResponse = { success:true, records:representativeRecords.slice(0, 5000), warnings:[] };
   const directCompact = backendContext.stageCalculationResultV48_('P', mediumResponse);
-  assert.equal(directCompact.recordTransport, 'COMPACT_ROWS_V49');
+  assert.equal(directCompact.records.length, mediumResponse.records.length);
   assert.equal(directCompact.resultTransport, undefined);
 
   const html = fs.readFileSync('Index.html', 'utf8');
@@ -265,7 +273,7 @@ function inlineScripts(html) {
   console.log(
     'Calculation transport preserves Unicode and HTTP 0 recovery; representative 15k response ' +
     representativeOriginalChars + ' -> ' + representativeCompactChars + ' chars, result requests ' +
-    oldResultChunks + ' -> ' + newResultChunks + '.'
+    oldResultChunks + ' -> ' + newResultRequests + '.'
   );
 })().catch(error => {
   console.error(error);

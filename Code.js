@@ -4696,7 +4696,10 @@ function calculationTransferChunkCharsV48_() {
 }
 
 function calculationDirectJsonLimitV48_() {
-  return calculationTransferChunkCharsV48_();
+  // Compact calculation rows are substantially smaller than the original
+  // object response. Keep source uploads at 2M, but allow a measured 4M compact
+  // result to return directly and avoid Drive staging for a typical 15k run.
+  return 4000000;
 }
 
 function calculationTransferFolderNameV48_(kind, token) {
@@ -5106,7 +5109,7 @@ function runProjectCalculation(payload) {
       groups[key].push(r);
     });
 
-    var finalRecords = [], partials = [], seenBranchTarget = {};
+    var finalRecords = [], partials = [], seenBranchTarget = {}, branchStatsByGroupV50_ = {};
     var classificationWarnedV14 = {};
     var missingStores = 0, missingPlu = 0, missingProductMaster = 0, missingC2 = 0, missingTargetOgm = 0,
       badTq = 0, badAsq = 0, missingPeriod = 0, negativeFinal = 0, param2Confirm = 0, ruleConflictRecords = 0;
@@ -5169,6 +5172,7 @@ function runProjectCalculation(payload) {
       });
 
       var calc = calcBranchPluV2_(group);
+      branchStatsByGroupV50_[key] = calc.branchStats;
       // V16 LOWER BOUND: preserve the formula result, then evaluate the promo-specific
       // minimum as a Branch+PLU group against Target Qty. This is the only automatic
       // N+ change introduced by the new anomaly-review flow.
@@ -5299,8 +5303,7 @@ function runProjectCalculation(payload) {
           periodRuleKey: r.calcWindow && r.calcWindow.selected ? r.calcWindow.selected.ruleKey : '',
           productMasterFound: r.productMasterFound || 'NO',
           rangeSalesRank: r.rangeSalesRank === undefined ? '' : r.rangeSalesRank,
-          rangeSalesMethod: r.rangeSalesMethod || 'SPD_40_40_20',
-          branchStats: calc.branchStats
+          rangeSalesMethod: r.rangeSalesMethod || 'SPD_40_40_20'
         });
       });
       partials.push({
@@ -5333,6 +5336,7 @@ function runProjectCalculation(payload) {
     var calculationResponse = jsonSafeForClient_({
       success: true, records: finalRecords, warnings: warnings, duplicates: merged.duplicates,
       allPartials: partials, allSummary: allSummaryResult, branches: targetParsed.branches,
+      branchStatsByGroup: branchStatsByGroupV50_,
       validationResults: validations,
       meta: { promoType: promo, targetItems: targetParsed.items.length, rawCount: merged.records.length,
         missingStores: missingStores, missingPlu: missingPlu, missingProductMaster: missingProductMaster,

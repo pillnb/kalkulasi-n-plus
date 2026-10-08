@@ -13478,7 +13478,12 @@
       if(result.meta&&result.meta.promoType){promo=String(result.meta.promoType||'').trim();project=Object.assign({},project,{promoType:promo});state.currentProjectMeta=Object.assign({},state.currentProjectMeta||{},project);updateProjectBarUI();}
       await fetchFinalCalculationProgressV2_(progressProjectId);
       state.validationResults=(result.validationResults||[]).slice();
-      state.rows=(result.records||[]).map(mapServerRecordToClientRow);
+      var branchStatsByGroupV50_=result.branchStatsByGroup||{};
+      state.rows=(result.records||[]).map(function(record){
+        var statsKey=String(record.branch||'').trim().toUpperCase()+'||'+String(record.plu||'').trim();
+        if(record.branchStats===undefined&&branchStatsByGroupV50_[statsKey])record.branchStats=branchStatsByGroupV50_[statsKey];
+        return mapServerRecordToClientRow(record);
+      });
       state.allPartials=result.allPartials||[];state.allSummary=result.allSummary||[];state.branches={};state.branchRows={};
       state.rows.forEach(function(r){if(!state.branchRows[r.branchCode])state.branchRows[r.branchCode]=[];state.branchRows[r.branchCode].push(r);if(!state.branches[r.branchCode])state.branches[r.branchCode]={branchCode:r.branchCode,fileName:'',rows:state.branchRows[r.branchCode]};});
       (result.warnings||[]).forEach(function(w){state.validationResults.push({level:w.level||'warning',title:w.title||'Warning',detail:w.detail||'',status:w.level==='error'?'BLOCKING':'WARNING'});});
