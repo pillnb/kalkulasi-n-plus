@@ -68,6 +68,65 @@ assert.equal(metaRows[0][5], 80);
 assert.equal(metaRows[1][5], '', 'Blank Target OGM must remain blank');
 
 const backend = fs.readFileSync('Code.js', 'utf8');
+function iterator(items) {
+  let index = 0;
+  return { hasNext:() => index < items.length, next:() => items[index++] };
+}
+function driveFolder(name) {
+  return {
+    name, files:[], folders:[], trashed:false,
+    createFolder(childName) { const child=driveFolder(childName); this.folders.push(child); return child; },
+    getFoldersByName(childName) { return iterator(this.folders.filter(item => !item.trashed && item.name === childName)); },
+    createFile(blob) {
+      const file={ name:blob.name, blob, trashed:false, getBlob(){return this.blob;}, setTrashed(v){this.trashed=!!v;} };
+      this.files.push(file); return file;
+    },
+    getFilesByName(fileName) { return iterator(this.files.filter(item => !item.trashed && item.name === fileName)); },
+    setTrashed(value) { this.trashed=!!value; }
+  };
+}
+const projectDrive = driveFolder('PROJECT');
+const saveSessions = new Map();
+const driveSaveContext = {
+  FORMULA_VERSION_V2:'BASELINE_V1', RULE_VERSION_V2:'RULESET_V1',
+  SAVE_V7_CHUNK_SIZE_:600,
+  getDb_(skip) { assert.equal(skip, true); return {}; },
+  withLock_(fn) { return fn(); },
+  findProjectRow_:() => ({ data:{} }), cleanupSaveV7Sessions_() {},
+  calculationProjectFolderV48_:() => projectDrive,
+  nowIso_:() => '2026-10-08T00:00:00.000Z', getCurrentUser_:() => 'tester',
+  writeSaveV7Session_:(token, session) => saveSessions.set(token, JSON.parse(JSON.stringify(session))),
+  readSaveV7Session_:token => saveSessions.get(token) || null,
+  friendlyError_:(name, error) => ({ success:false, message:name+': '+error.message }),
+  Utilities:{
+    getUuid:() => 'save-token',
+    newBlob(data, type, name) { return { data:String(data), type, name, getDataAsString(){return this.data;} }; }
+  }
+};
+vm.createContext(driveSaveContext);
+vm.runInContext(
+  variableSource(backend, 'RECORD_FIELD_KEYS') + '\n' +
+  functionSource(backend, 'saveV54FolderName_') + '\n' +
+  functionSource(backend, 'findSaveV54Folder_') + '\n' +
+  functionSource(backend, 'compactChunkToRecordRowsV7_') + '\n' +
+  functionSource(backend, 'beginProjectSnapshotSaveV7') + '\n' +
+  functionSource(backend, 'appendProjectSnapshotChunkV7') + '\n' +
+  functionSource(backend, 'readSaveV54Chunk_'),
+  driveSaveContext
+);
+const driveBegin = driveSaveContext.beginProjectSnapshotSaveV7('P', 2, 'tester');
+assert.equal(driveBegin.success, true);
+const driveAppend = driveSaveContext.appendProjectSnapshotChunkV7(
+  'P', driveBegin.saveToken, 0, ['recordId','nPlusFinal'], [['R1',10],['R2',20]], 'tester'
+);
+assert.equal(driveAppend.success, true);
+const driveSession = saveSessions.get(driveBegin.saveToken);
+assert.equal(driveSession.storageKind, 'DRIVE_V54');
+const driveStage = driveSaveContext.findSaveV54Folder_('P', driveBegin.saveToken);
+const driveRows = driveSaveContext.readSaveV54Chunk_(driveStage, 0);
+assert.equal(driveRows.length, 2);
+assert.equal(driveRows[0][driveSession.fieldKeys.indexOf('recordId')], 'R1');
+
 const summaryContext = {
   normV2_: value => String(value == null ? '' : value).trim().toUpperCase(),
   roundNPlusV2_: value => Math.max(0, Math.floor((Number(value) || 0) + 0.5)),
@@ -86,10 +145,23 @@ assert.equal(summary.Deviasi, (120 - 220) / 220,
   'Repeated branch Target Qty was summed across stores');
 
 const finish = functionSource(backend, 'finishProjectSnapshotSaveV7');
+const begin = functionSource(backend, 'beginProjectSnapshotSaveV7');
+assert.match(begin, /storageKind:\s*'DRIVE_V54'/,
+  'Save still stages snapshots in workbook cells');
+assert.doesNotMatch(begin, /insertSheet|insertRowsAfter|insertColumnsAfter/,
+  'Save begin can still allocate temporary workbook cells');
+assert.match(begin, /getDb_\(true\)/,
+  'Save begin still runs unrelated schema assurance before reclaiming staging cells');
+assert.match(functionSource(backend, 'appendProjectSnapshotChunkV7'), /ROWS_[\s\S]*createFile/,
+  'Save chunks are not staged outside the workbook');
+assert.match(functionSource(backend, 'cleanupSaveV7Sessions_'), /name\.indexOf\('_SAVE_'\)[\s\S]*deleteSheet/,
+  'Orphan legacy Save sheets are not reclaimed');
 assert.match(functionSource(backend, 'stageProjectCalculationMetaV50'), /calculationMetaCount/);
 assert.match(finish, /stagedCalculationMetaV50_/);
 assert.match(finish, /writeCalculationMetaV50_/);
 assert.match(finish, /snapshotColumnRunsV50_/);
+assert.match(finish, /readSaveV54Chunk_/,
+  'Drive-staged rows are not validated and committed');
 assert.doesNotMatch(functionSource(backend, 'appendProjectSnapshotChunkV7'), /RECORD_HEADERS\.length\)\.setValues\(arrays\)/,
   'Save staging still writes every legacy record column');
 assert.match(functionSource(backend, 'getProjectRecordsV2_'), /enrichMinimalRecordsFromCalculationMetaV50_/);
@@ -112,4 +184,4 @@ const runs = runContext.makeRuns(stagedKeys, headerMap);
 assert.ok(runs.length < 15, `Minimal Save fragmented into ${runs.length} column writes`);
 assert.equal(runs.reduce((sum, run) => sum + run.width, 0), stagedKeys.length);
 
-console.log(`${keys.length} per-record fields persist in ${runs.length} contiguous batches; Target Qty/OGM/C2 use ${metaRows.length} Branch+PLU metadata rows.`);
+console.log(`${keys.length} per-record fields persist in ${runs.length} contiguous batches via Drive staging; Target Qty/OGM/C2 use ${metaRows.length} Branch+PLU metadata rows.`);

@@ -12025,8 +12025,8 @@
        * -------
        * Snapshot besar tidak lagi dikirim dalam satu google.script.run.
        * Object record juga dikompakkan menjadi header + array nilai agar payload
-       * jauh lebih kecil. Server menulis tiap chunk ke staging sheet, lalu
-       * commit ke project sheet hanya ketika seluruh chunk sudah lengkap.
+       * jauh lebih kecil. Server menulis tiap chunk ke staging Drive sementara,
+       * lalu commit ke project sheet hanya ketika seluruh chunk sudah lengkap.
        *
        * Keuntungannya:
        * - tidak ada lagi watchdog 60 detik yang salah menganggap save gagal;

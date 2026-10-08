@@ -6447,6 +6447,29 @@ function deleteSaveV7Session_(token) {
   PropertiesService.getScriptProperties().deleteProperty(saveV7SessionKey_(token));
 }
 
+function saveV54FolderName_(token) {
+  return '_SAVE_TRANSFER_V54_' + String(token || '').replace(/[^A-Za-z0-9_-]/g, '');
+}
+
+function findSaveV54Folder_(projectId, token) {
+  var projectFolder = calculationProjectFolderV48_(projectId);
+  var folders = projectFolder.getFoldersByName(saveV54FolderName_(token));
+  return folders.hasNext() ? folders.next() : null;
+}
+
+function deleteSaveV54Storage_(ss, session) {
+  if (!session) return;
+  if (session.storageKind === 'DRIVE_V54') {
+    var folder = findSaveV54Folder_(session.projectId, session.token);
+    if (folder) folder.setTrashed(true);
+    return;
+  }
+  if (session.sheetName) {
+    var sh = findSheetV2_(ss, session.sheetName);
+    if (sh) ss.deleteSheet(sh);
+  }
+}
+
 function cleanupSaveV7Sessions_(ss, projectId) {
   var props = PropertiesService.getScriptProperties();
   var all = props.getProperties();
@@ -6459,14 +6482,31 @@ function cleanupSaveV7Sessions_(ss, projectId) {
     var sameProject = session && String(session.projectId || '') === String(projectId || '');
     if (!stale && !sameProject) return;
     try {
-      if (session && session.sheetName) {
-        var sh = findSheetV2_(ss, session.sheetName);
-        if (sh) ss.deleteSheet(sh);
-      }
+      deleteSaveV54Storage_(ss, session);
     } catch (deleteErr) {
       Logger.log('cleanupSaveV7Sessions_ sheet cleanup: ' + deleteErr.message);
     }
     try { props.deleteProperty(key); } catch (propErr) {}
+  });
+
+  // A failed legacy begin call could create `_SAVE_*` and then fail while
+  // expanding its rows, before its ScriptProperty was written. Such orphan
+  // sheets permanently consume workbook cells and can make every later Save
+  // hit the 20-million-cell limit. Preserve only staging sheets referenced by
+  // a still-active session.
+  var activeSheetNames = {};
+  var remaining = props.getProperties();
+  Object.keys(remaining).forEach(function (key) {
+    if (key.indexOf(SAVE_V7_PROP_PREFIX_) !== 0) return;
+    try {
+      var live = JSON.parse(remaining[key]);
+      if (live && live.sheetName) activeSheetNames[String(live.sheetName)] = true;
+    } catch (e) {}
+  });
+  ss.getSheets().slice().forEach(function (sh) {
+    var name = String(sh.getName() || '');
+    if (name.indexOf('_SAVE_') !== 0 || activeSheetNames[name]) return;
+    try { ss.deleteSheet(sh); } catch (e) { Logger.log('cleanup orphan Save sheet: ' + e.message); }
   });
 }
 
@@ -6477,7 +6517,7 @@ function beginProjectSnapshotSaveV7(projectId, totalRecords, userName) {
     if (totalRecords <= 0) return { success:false, message:'Tidak ada record untuk disimpan.' };
 
     return withLock_(function() {
-      var ss = getDb_();
+      var ss = getDb_(true);
       var found = findProjectRow_(ss, projectId);
       if (!found) return { success:false, message:'Project tidak ditemukan.' };
       if (String(found.data.finalStatus || '') === 'LOCKED' || String(found.data.projectStage || '') === 'FINALIZED' || String(found.data.projectStage || '') === 'EXPORTED') {
@@ -6487,19 +6527,18 @@ function beginProjectSnapshotSaveV7(projectId, totalRecords, userName) {
       cleanupSaveV7Sessions_(ss, projectId);
 
       var token = Utilities.getUuid();
-      var sheetName = ('_SAVE_' + token.replace(/-/g, '').substring(0, 18)).substring(0, 99);
-      var sh = ss.insertSheet(sheetName);
-      try { sh.hideSheet(); } catch (hideErr) {}
-
-      if (sh.getMaxRows() < totalRecords + 1) {
-        sh.insertRowsAfter(sh.getMaxRows(), totalRecords + 1 - sh.getMaxRows());
-      }
+      var projectFolder = calculationProjectFolderV48_(projectId);
+      var stagingFolder = projectFolder.createFolder(saveV54FolderName_(token));
+      stagingFolder.createFile(Utilities.newBlob(JSON.stringify({
+        version:'SAVE_TRANSFER_V54', projectId:String(projectId), token:token,
+        totalRecords:totalRecords, createdAt:nowIso_()
+      }), 'application/json', '_MANIFEST.json'));
 
       var now = nowIso_();
       var session = {
         token: token,
         projectId: String(projectId),
-        sheetName: sheetName,
+        storageKind: 'DRIVE_V54',
         totalRecords: totalRecords,
         createdAt: now,
         createdAtMs: Date.now(),
@@ -6568,7 +6607,7 @@ function appendProjectSnapshotChunkV7(projectId, saveToken, offset, fieldKeys, c
     if (!Array.isArray(compactRows) || !compactRows.length) return { success:false, message:'Chunk Save kosong.' };
 
     return withLock_(function() {
-      var ss = getDb_();
+      var ss = getDb_(true);
       var session = readSaveV7Session_(saveToken);
       if (!session || String(session.projectId) !== String(projectId)) {
         return { success:false, message:'Sesi Save tidak ditemukan atau sudah kedaluwarsa. Klik Save lagi.' };
@@ -6577,25 +6616,42 @@ function appendProjectSnapshotChunkV7(projectId, saveToken, offset, fieldKeys, c
         return { success:false, message:'Chunk Save melebihi jumlah record snapshot.' };
       }
 
-      var sh = findSheetV2_(ss, session.sheetName);
-      if (!sh) return { success:false, message:'Staging Save tidak ditemukan. Klik Save lagi.' };
+      var driveStaging = session.storageKind === 'DRIVE_V54';
+      var stagingFolder = driveStaging ? findSaveV54Folder_(projectId, saveToken) : null;
+      var sh = driveStaging ? null : findSheetV2_(ss, session.sheetName);
+      if (driveStaging && !stagingFolder) return { success:false, message:'Folder staging Save tidak ditemukan. Klik Save lagi.' };
+      if (!driveStaging && !sh) return { success:false, message:'Staging Save tidak ditemukan. Klik Save lagi.' };
+      if (driveStaging && offset !== Number(session.writtenUntil || 0)) {
+        return { success:false, message:'Urutan chunk Save tidak sesuai. Klik Save lagi.' };
+      }
 
       var user = getCurrentUser_(userName || session.user);
       var packed = compactChunkToRecordRowsV7_(fieldKeys, compactRows, session.createdAt || nowIso_(), user);
       var arrays = packed.rows;
       if (!session.fieldKeys || !session.fieldKeys.length) {
         session.fieldKeys = packed.fieldKeys.slice();
-        if (sh.getMaxColumns() < session.fieldKeys.length) {
-          sh.insertColumnsAfter(sh.getMaxColumns(), session.fieldKeys.length - sh.getMaxColumns());
+        if (!driveStaging) {
+          if (sh.getMaxColumns() < session.fieldKeys.length) {
+            sh.insertColumnsAfter(sh.getMaxColumns(), session.fieldKeys.length - sh.getMaxColumns());
+          }
+          sh.getRange(1, 1, 1, session.fieldKeys.length).setValues([session.fieldKeys]);
         }
-        sh.getRange(1, 1, 1, session.fieldKeys.length).setValues([session.fieldKeys]);
       } else if (JSON.stringify(session.fieldKeys) !== JSON.stringify(packed.fieldKeys)) {
         return { success:false, message:'Struktur field Save berubah di tengah proses. Klik Save lagi.' };
       }
-      if (sh.getMaxRows() < offset + arrays.length + 1) {
-        sh.insertRowsAfter(sh.getMaxRows(), offset + arrays.length + 1 - sh.getMaxRows());
+      if (driveStaging) {
+        var chunkName = 'ROWS_' + ('000000000' + offset).slice(-9) + '.json';
+        var oldFiles = stagingFolder.getFilesByName(chunkName);
+        while (oldFiles.hasNext()) oldFiles.next().setTrashed(true);
+        stagingFolder.createFile(Utilities.newBlob(JSON.stringify({
+          offset:offset, count:arrays.length, rows:arrays
+        }), 'application/json', chunkName));
+      } else {
+        if (sh.getMaxRows() < offset + arrays.length + 1) {
+          sh.insertRowsAfter(sh.getMaxRows(), offset + arrays.length + 1 - sh.getMaxRows());
+        }
+        sh.getRange(offset + 2, 1, arrays.length, session.fieldKeys.length).setValues(arrays);
       }
-      sh.getRange(offset + 2, 1, arrays.length, session.fieldKeys.length).setValues(arrays);
 
       session.writtenUntil = Math.max(Number(session.writtenUntil || 0), offset + arrays.length);
       session.updatedAt = nowIso_();
@@ -6617,16 +6673,25 @@ function stageProjectCalculationMetaV50(projectId, saveToken, compactRows) {
   try {
     if (!Array.isArray(compactRows)) return {success:false,message:'Metadata Calculation tidak valid.'};
     return withLock_(function() {
-      var ss=getDb_(),session=readSaveV7Session_(saveToken);
+      var ss=getDb_(true),session=readSaveV7Session_(saveToken);
       if(!session||String(session.projectId)!==String(projectId))return{success:false,message:'Sesi Save tidak ditemukan atau sudah kedaluwarsa.'};
-      var sh=findSheetV2_(ss,session.sheetName);
-      if(!sh)return{success:false,message:'Staging Save tidak ditemukan.'};
+      var driveStaging=session.storageKind==='DRIVE_V54';
+      var folder=driveStaging?findSaveV54Folder_(projectId,saveToken):null;
+      var sh=driveStaging?null:findSheetV2_(ss,session.sheetName);
+      if(driveStaging&&!folder)return{success:false,message:'Folder staging Save tidak ditemukan.'};
+      if(!driveStaging&&!sh)return{success:false,message:'Staging Save tidak ditemukan.'};
       var startRow=Number(session.totalRecords||0)+3,width=7;
-      if(sh.getMaxColumns()<width)sh.insertColumnsAfter(sh.getMaxColumns(),width-sh.getMaxColumns());
-      if(sh.getMaxRows()<startRow+compactRows.length)sh.insertRowsAfter(sh.getMaxRows(),startRow+compactRows.length-sh.getMaxRows());
-      if(compactRows.length)sh.getRange(startRow,1,compactRows.length,width).setValues(compactRows.map(function(row){
+      var normalizedMeta=compactRows.map(function(row){
         var out=(row||[]).slice(0,width);while(out.length<width)out.push('');return out;
-      }));
+      });
+      if(driveStaging){
+        var old=folder.getFilesByName('_CALC_META.json');while(old.hasNext())old.next().setTrashed(true);
+        folder.createFile(Utilities.newBlob(JSON.stringify(normalizedMeta),'application/json','_CALC_META.json'));
+      }else{
+        if(sh.getMaxColumns()<width)sh.insertColumnsAfter(sh.getMaxColumns(),width-sh.getMaxColumns());
+        if(sh.getMaxRows()<startRow+compactRows.length)sh.insertRowsAfter(sh.getMaxRows(),startRow+compactRows.length-sh.getMaxRows());
+        if(compactRows.length)sh.getRange(startRow,1,compactRows.length,width).setValues(normalizedMeta);
+      }
       session.calculationMetaStartRow=startRow;
       session.calculationMetaCount=compactRows.length;
       writeSaveV7Session_(saveToken,session);
@@ -6670,6 +6735,17 @@ function snapshotColumnRunsV50_(fieldKeys, targetHeaderMap) {
   return runs;
 }
 
+function readSaveV54Chunk_(folder, offset) {
+  var name = 'ROWS_' + ('000000000' + Number(offset || 0)).slice(-9) + '.json';
+  var files = folder.getFilesByName(name);
+  if (!files.hasNext()) throw new Error('Chunk staging Save tidak ditemukan pada offset ' + offset + '.');
+  var data = JSON.parse(files.next().getBlob().getDataAsString('UTF-8'));
+  if (Number(data.offset) !== Number(offset) || !Array.isArray(data.rows) || Number(data.count) !== data.rows.length) {
+    throw new Error('Chunk staging Save rusak pada offset ' + offset + '.');
+  }
+  return data.rows;
+}
+
 function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEntries, userName) {
   var committed = false;
   try {
@@ -6677,7 +6753,7 @@ function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEn
     if (!projectId || !saveToken || totalRecords <= 0) return { success:false, message:'Parameter commit Save tidak lengkap.' };
 
     return withLock_(function() {
-      var ss = getDb_();
+      var ss = getDb_(true);
       var session = readSaveV7Session_(saveToken);
       if (!session || String(session.projectId) !== String(projectId)) {
         return { success:false, message:'Sesi Save tidak ditemukan atau sudah kedaluwarsa. Klik Save lagi.' };
@@ -6692,8 +6768,11 @@ function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEn
         return { success:false, message:'Project sudah FINALIZED/EXPORTED. Snapshot dan adjustment dikunci.' };
       }
 
-      var staging = findSheetV2_(ss, session.sheetName);
-      if (!staging) return { success:false, message:'Staging Save tidak ditemukan.' };
+      var driveStaging = session.storageKind === 'DRIVE_V54';
+      var stagingFolder = driveStaging ? findSaveV54Folder_(projectId, saveToken) : null;
+      var staging = driveStaging ? null : findSheetV2_(ss, session.sheetName);
+      if (driveStaging && !stagingFolder) return { success:false, message:'Folder staging Save tidak ditemukan.' };
+      if (!driveStaging && !staging) return { success:false, message:'Staging Save tidak ditemukan.' };
       if (Number(session.writtenUntil || 0) < totalRecords) {
         return { success:false, message:'Snapshot belum lengkap: ' + Number(session.writtenUntil || 0) + ' / ' + totalRecords + ' record.' };
       }
@@ -6704,10 +6783,25 @@ function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEn
 
       // Verify RecordID exists for every staged record before touching the
       // current project snapshot.
-      var ids = staging.getRange(2, recordIdIndex + 1, totalRecords, 1).getDisplayValues();
-      for (var i = 0; i < ids.length; i++) {
-        if (!String(ids[i][0] || '').trim()) {
-          return { success:false, message:'Verifikasi snapshot gagal pada record ke-' + (i + 1) + ': RecordID kosong.' };
+      if (driveStaging) {
+        for (var verifyOffset = 0; verifyOffset < totalRecords; verifyOffset += SAVE_V7_CHUNK_SIZE_) {
+          var verifyRows = readSaveV54Chunk_(stagingFolder, verifyOffset);
+          var expectedCount = Math.min(SAVE_V7_CHUNK_SIZE_, totalRecords - verifyOffset);
+          if (verifyRows.length !== expectedCount) {
+            return {success:false,message:'Verifikasi snapshot gagal: jumlah record chunk '+verifyOffset+' tidak sesuai.'};
+          }
+          for (var verifyIndex = 0; verifyIndex < verifyRows.length; verifyIndex++) {
+            if (!String(verifyRows[verifyIndex][recordIdIndex] || '').trim()) {
+              return {success:false,message:'Verifikasi snapshot gagal pada record ke-'+(verifyOffset+verifyIndex+1)+': RecordID kosong.'};
+            }
+          }
+        }
+      } else {
+        var ids = staging.getRange(2, recordIdIndex + 1, totalRecords, 1).getDisplayValues();
+        for (var i = 0; i < ids.length; i++) {
+          if (!String(ids[i][0] || '').trim()) {
+            return { success:false, message:'Verifikasi snapshot gagal pada record ke-' + (i + 1) + ': RecordID kosong.' };
+          }
         }
       }
 
@@ -6726,10 +6820,22 @@ function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEn
       var targetHeaderMap = headerIndexMap_(target);
       var runs = snapshotColumnRunsV50_(stagedFieldKeys, targetHeaderMap);
       if (!runs.length) return {success:false,message:'Tidak ada field snapshot yang dapat ditulis.'};
-      runs.forEach(function(run) {
-        staging.getRange(2, run.sourceStart + 1, totalRecords, run.width)
-          .copyTo(target.getRange(2, run.targetStart + 1, totalRecords, run.width), SpreadsheetApp.CopyPasteType.PASTE_VALUES, false);
-      });
+      if (driveStaging) {
+        for (var writeOffset = 0; writeOffset < totalRecords; writeOffset += SAVE_V7_CHUNK_SIZE_) {
+          var stagedRows = readSaveV54Chunk_(stagingFolder, writeOffset);
+          runs.forEach(function(run) {
+            var values = stagedRows.map(function(row) {
+              return row.slice(run.sourceStart, run.sourceStart + run.width);
+            });
+            target.getRange(writeOffset + 2, run.targetStart + 1, values.length, run.width).setValues(values);
+          });
+        }
+      } else {
+        runs.forEach(function(run) {
+          staging.getRange(2, run.sourceStart + 1, totalRecords, run.width)
+            .copyTo(target.getRange(2, run.targetStart + 1, totalRecords, run.width), SpreadsheetApp.CopyPasteType.PASTE_VALUES, false);
+        });
+      }
       SpreadsheetApp.flush();
       committed = true;
 
@@ -6737,7 +6843,13 @@ function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEn
       try {
         var stagedCalculationMetaV50_=[];
         if(Number(session.calculationMetaCount||0)>0){
-          stagedCalculationMetaV50_=staging.getRange(Number(session.calculationMetaStartRow),1,Number(session.calculationMetaCount),7).getValues();
+          if(driveStaging){
+            var metaFiles=stagingFolder.getFilesByName('_CALC_META.json');
+            if(!metaFiles.hasNext())throw new Error('Metadata Calculation staging tidak ditemukan.');
+            stagedCalculationMetaV50_=JSON.parse(metaFiles.next().getBlob().getDataAsString('UTF-8'));
+          }else{
+            stagedCalculationMetaV50_=staging.getRange(Number(session.calculationMetaStartRow),1,Number(session.calculationMetaCount),7).getValues();
+          }
         }
         writeCalculationMetaV50_(ss, projectId, stagedCalculationMetaV50_);
       } catch (metaErr) {
@@ -6768,7 +6880,7 @@ function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEn
         updated = refetch ? refetch.data : null;
       }
 
-      try { ss.deleteSheet(staging); } catch (deleteErr) { warnings.push('Staging sheet belum terhapus otomatis.'); }
+      try { deleteSaveV54Storage_(ss, session); } catch (deleteErr) { warnings.push('Staging Save belum terhapus otomatis.'); }
       deleteSaveV7Session_(saveToken);
 
       return {
@@ -6800,13 +6912,10 @@ function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEn
 function abortProjectSnapshotSaveV7(projectId, saveToken) {
   try {
     return withLock_(function() {
-      var ss = getDb_();
+      var ss = getDb_(true);
       var session = readSaveV7Session_(saveToken);
       if (session && String(session.projectId) === String(projectId)) {
-        try {
-          var sh = findSheetV2_(ss, session.sheetName);
-          if (sh) ss.deleteSheet(sh);
-        } catch (e) {}
+        try { deleteSaveV54Storage_(ss, session); } catch (e) {}
         deleteSaveV7Session_(saveToken);
       }
       return { success:true };
