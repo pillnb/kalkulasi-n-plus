@@ -195,6 +195,14 @@ var SND_FEEDBACK_FIELD_KEYS = [
   'matchLevel', 'matchedStoreCount', 'matchNote'
 ];
 
+// Compact persisted calculation metadata. Target Qty is one RAW branch target
+// repeated across stores, so it is stored once per Project + Branch + PLU.
+// Target OGM is stored at the matching TARGET branch grain and can remain blank.
+var CALC_META_HEADERS_V50_ = [
+  'ProjectID', 'Branch', 'TargetBranch', 'PLU', 'Product',
+  'TargetQty', 'TargetOGM', 'C2', 'UpdatedAt'
+];
+
 
 // =========================================================
 // CALCULATION ENGINE (server-side baseline). The previous client-side
@@ -2173,6 +2181,11 @@ function loadProjectData(projectId) {
         .map(function (r) { return recordRowToObject_(headerMap, r); });
     }
 
+    // New compact snapshots keep Target Qty / Target OGM / C2 once per
+    // Branch+PLU. Enrich the in-memory response for legacy frontend contracts;
+    // old full-width project sheets continue to work unchanged.
+    enrichMinimalRecordsFromCalculationMetaV50_(ss, projectId, records);
+
     var auditLog = readAuditLogForProject_(ss, projectId);
 
     // Backward compatibility for projects created before PromoType existed.
@@ -2825,9 +2838,12 @@ function getProjectTargetOgmSummaryV24(projectId) {
         byPlu: byPlu
       });
     } catch (snapshotErr) {
-      // Historical projects created before the snapshot feature can still use
-      // TARGET OGM persisted per Branch x PLU in RECORDS.
-      var fallback = targetOgmSummaryFromPersistedRecordsV24_(ss, projectId);
+      // Compact V50 metadata is the preferred fallback for new minimal
+      // snapshots. Historical full-width projects continue to use RECORDS.
+      var compactMeta = readCalculationMetaV50_(ss, projectId);
+      var fallback = Object.keys(compactMeta.byPlu || {}).length
+        ? compactMeta.byPlu
+        : targetOgmSummaryFromPersistedRecordsV24_(ss, projectId);
       var hasAny = Object.keys(fallback).some(function (plu) {
         return fallback[plu] && fallback[plu].targetOgm !== null &&
           fallback[plu].targetOgm !== undefined &&
@@ -2836,11 +2852,13 @@ function getProjectTargetOgmSummaryV24(projectId) {
 
       return jsonSafeForClient_({
         success: true,
-        source: hasAny ? 'PERSISTED_RECORDS_FALLBACK' : 'UNAVAILABLE',
-        sourceLabel: hasAny ? 'Historical record fallback' : 'Target OGM belum tersedia',
+        source: hasAny ? (Object.keys(compactMeta.byPlu || {}).length ? 'CALC_META_V50' : 'PERSISTED_RECORDS_FALLBACK') : 'UNAVAILABLE',
+        sourceLabel: hasAny ? (Object.keys(compactMeta.byPlu || {}).length ? 'Saved calculation metadata' : 'Historical record fallback') : 'Target OGM belum tersedia',
         byPlu: fallback,
         warning: hasAny
-          ? 'Calculation Source Snapshot belum tersedia; Target OGM dibaca dari historical record.'
+          ? (Object.keys(compactMeta.byPlu || {}).length
+            ? 'Calculation Source Snapshot belum tersedia; Target OGM dibaca dari saved calculation metadata.'
+            : 'Calculation Source Snapshot belum tersedia; Target OGM dibaca dari historical record.')
           : 'Target OGM tidak ditemukan pada snapshot maupun historical record.'
       });
     }
@@ -5361,6 +5379,7 @@ function getProjectRecordsV2_(ss, projectId) {
   var sh = ensureRecordSchema_(ss, projectId);
   var info = rowObjByRecordHeaderV2_(sh), out = [];
   info.rows.forEach(function (x) { if (x.id) out.push(recordRowToObject_(info.map, x.values)); });
+  enrichMinimalRecordsFromCalculationMetaV50_(ss, projectId, out);
   return { sheet: sh, map: info.map, rows: out };
 }
 
@@ -5401,9 +5420,10 @@ function recomputeProjectSummary_(ss, projectId, operationContext) {
     var info = operationContext && operationContext.recordInfo ? operationContext.recordInfo : rowObjByRecordHeaderV2_(sh), rows = info.rows;
     var summary = {totalRecords:0,totalStore:0,totalPLU:0,totalBranch:0,normal:0,needReview:0,adjusted:0,finalized:0,reviewProgress:0,nPlusCalculated:0,nPlusFinal:0,nPlusChange:0,nationalRecords:0,titipRecords:0,unclassifiedRecords:0,finalizationProgress:0,targetOgmReady:true,targetOgmInvalidCount:0,rawComplete:true,calculationComplete:false,allReady:false,classificationComplete:true,validationBlockingCount:0,unresolvedAnomalyCount:0,adjustmentCount:0,resumeGeneratedAt:found&&found.data?found.data.resumeGeneratedAt||'':'',exportGeneratedAt:found&&found.data?found.data.exportGeneratedAt||'':''};
     if (!rows.length) { summary.derivedStatus='DRAFT'; return summary; }
-    var stores={},plus={},branches={};
+    var stores={},plus={},branches={},calculationMetaV50_=readCalculationMetaV50_(ss,projectId).byBranchPlu;
     rows.forEach(function(x){
       var r=recordRowToObject_(info.map,x.values); summary.totalRecords++;
+      var compactMetaV50_=calculationMetaV50_[normV2_(r.branch)+'||'+String(r.plu||'')] || null;
       if(r.branch)branches[r.branch]=true;
       if(r.branch||r.kdStore)stores[normV2_(r.branch)+'|'+normV2_(r.kdStore)]=true;
       if(r.plu)plus[r.plu]=true;
@@ -5418,10 +5438,14 @@ function recomputeProjectSummary_(ss, projectId, operationContext) {
       if(r.adjustment!==''&&Number(r.adjustment)!==0)summary.adjustmentCount++;
       var dist=normV2_(r.distributionType);
       if(dist===DISTRIBUTION_NASIONAL)summary.nationalRecords++; else if(dist===DISTRIBUTION_TITIP)summary.titipRecords++; else {summary.unclassifiedRecords++;summary.classificationComplete=false;summary.validationBlockingCount++;}
-      if(r.targetOgm===''||r.targetOgm===null||r.targetOgm===undefined){summary.targetOgmReady=false;}
-      else if(!Number.isFinite(Number(r.targetOgm))){summary.targetOgmReady=false;summary.targetOgmInvalidCount++;summary.validationBlockingCount++;}
+      var targetOgmForSummaryV50_=r.targetOgm;
+      if((targetOgmForSummaryV50_===''||targetOgmForSummaryV50_===null||targetOgmForSummaryV50_===undefined)&&compactMetaV50_)targetOgmForSummaryV50_=compactMetaV50_.targetOgm;
+      if(targetOgmForSummaryV50_===''||targetOgmForSummaryV50_===null||targetOgmForSummaryV50_===undefined){summary.targetOgmReady=false;}
+      else if(!Number.isFinite(Number(targetOgmForSummaryV50_))){summary.targetOgmReady=false;summary.targetOgmInvalidCount++;summary.validationBlockingCount++;}
       if(r.branch===''||r.kdStore===''||r.plu===''){summary.rawComplete=false;summary.validationBlockingCount++;}
-      var rawTq=r.sourceTargetQty===undefined?r.targetQtyToko:r.sourceTargetQty, tqText=rawTq==null?'':String(rawTq).trim();
+      var rawTq=r.sourceTargetQty===undefined||r.sourceTargetQty===''?r.targetQtyToko:r.sourceTargetQty;
+      if((rawTq===undefined||rawTq===null||rawTq==='')&&compactMetaV50_)rawTq=compactMetaV50_.targetQty;
+      var tqText=rawTq==null?'':String(rawTq).trim();
       if(tqText===''||(tqText!=='-'&&!Number.isFinite(Number(tqText.replace(/,/g,''))))){summary.rawComplete=false;summary.validationBlockingCount++;}
       var rawAsq=r.sourceAsq===undefined?r.asq:r.sourceAsq, asqText=rawAsq==null?'':String(rawAsq).trim();
       if(asqText!==''&&asqText!=='-'&&!Number.isFinite(Number(asqText.replace(/,/g,'')))){summary.rawComplete=false;summary.validationBlockingCount++;}
@@ -5936,10 +5960,10 @@ function buildAllSummaryFromPersistedRecordsV2_(rows) {
     if(!branchPluSeen[bp]) {
       branchPluSeen[bp]=true;
       if(r.targetOgm!==''&&r.targetOgm!==null&&r.targetOgm!==undefined&&Number.isFinite(Number(r.targetOgm))) b.TargetOGM+=Number(r.targetOgm);
+      // RAW Target Qty is one Branch+PLU target repeated on every store row.
+      // Count it once per branch; never sum the repeated store copies.
+      if(r.targetQtyCabang!==''&&r.targetQtyCabang!==null&&r.targetQtyCabang!==undefined&&Number.isFinite(Number(r.targetQtyCabang))) b['Target Qty']+=Number(r.targetQtyCabang);
     }
-    // Target Qty is source data at STORE+PLU granularity, so every store
-    // contributes to the product-level denominator used for Deviasi.
-    if(r.targetQtyToko!==''&&r.targetQtyToko!==null&&r.targetQtyToko!==undefined&&Number.isFinite(Number(r.targetQtyToko))) b['Target Qty']+=Number(r.targetQtyToko);
     b['Total Qty N+ Final']+=n;
     if(normV2_(r.distributionType)===DISTRIBUTION_TITIP)b['Total Qty Toko Titip']+=n;
     if(normV2_(r.distributionType)===DISTRIBUTION_NASIONAL)b['Total Qty Toko Reguler']+=n;
@@ -6196,6 +6220,85 @@ var SAVE_V7_PROP_PREFIX_ = 'NPLUS_SAVE_V7_';
 var SAVE_V7_CHUNK_SIZE_ = 600;
 var SAVE_V7_MAX_AGE_MS_ = 6 * 60 * 60 * 1000;
 
+function calculationMetaSheetNameV50_(projectId) {
+  return projectOutputSheetNameV2_('CALC_META', projectId);
+}
+
+function writeCalculationMetaV50_(ss, projectId, compactRows) {
+  var name = calculationMetaSheetNameV50_(projectId);
+  var sh = findSheetV2_(ss, name);
+  if (!sh) sh = ss.insertSheet(name);
+  sh.clearContents();
+
+  var now = nowIso_();
+  var rows = (compactRows || []).map(function (row) {
+    row = row || [];
+    return [
+      String(projectId || ''), String(row[0] || ''), String(row[1] || ''),
+      String(row[2] || ''), row[3] || '',
+      row[4] === null || row[4] === undefined ? '' : row[4],
+      row[5] === null || row[5] === undefined ? '' : row[5],
+      row[6] === null || row[6] === undefined ? '' : row[6],
+      now
+    ];
+  });
+  var output = [CALC_META_HEADERS_V50_].concat(rows);
+  if (sh.getMaxColumns() < CALC_META_HEADERS_V50_.length) {
+    sh.insertColumnsAfter(sh.getMaxColumns(), CALC_META_HEADERS_V50_.length - sh.getMaxColumns());
+  }
+  if (sh.getMaxRows() < output.length) {
+    sh.insertRowsAfter(sh.getMaxRows(), output.length - sh.getMaxRows());
+  }
+  sh.getRange(1, 1, output.length, CALC_META_HEADERS_V50_.length).setValues(output);
+  sh.setFrozenRows(1);
+  return { sheetName:name, rows:rows.length };
+}
+
+function readCalculationMetaV50_(ss, projectId) {
+  var sh = findSheetV2_(ss, calculationMetaSheetNameV50_(projectId));
+  var byBranchPlu = {}, byPlu = {};
+  if (!sh || sh.getLastRow() <= 1) return { rows:[], byBranchPlu:byBranchPlu, byPlu:byPlu };
+  var values = sh.getRange(1, 1, sh.getLastRow(), Math.min(sh.getLastColumn(), CALC_META_HEADERS_V50_.length)).getValues();
+  var header = values[0].map(String), index = {};
+  header.forEach(function (name, i) { index[name] = i; });
+  var rows = [];
+  values.slice(1).forEach(function (row) {
+    var item = {
+      branch:String(row[index.Branch] || ''), targetBranch:String(row[index.TargetBranch] || ''),
+      plu:String(row[index.PLU] || ''), product:row[index.Product] || '',
+      targetQty:row[index.TargetQty] === '' ? null : Number(row[index.TargetQty]),
+      targetOgm:row[index.TargetOGM] === '' ? null : Number(row[index.TargetOGM]),
+      c2:row[index.C2] === '' ? null : Number(row[index.C2])
+    };
+    if (!item.branch || !item.plu) return;
+    rows.push(item);
+    byBranchPlu[normV2_(item.branch) + '||' + item.plu] = item;
+    if (!byPlu[item.plu]) byPlu[item.plu] = { plu:item.plu, product:item.product, targetOgm:null, targetOgmByBranch:{}, c2:item.c2 };
+    var product = byPlu[item.plu];
+    if (product.c2 === null && item.c2 !== null) product.c2 = item.c2;
+    if (item.targetOgm !== null && Number.isFinite(item.targetOgm)) {
+      if (product.targetOgm === null) product.targetOgm = 0;
+      product.targetOgm += item.targetOgm;
+      product.targetOgmByBranch[normV2_(item.targetBranch || item.branch)] = item.targetOgm;
+    }
+  });
+  return { rows:rows, byBranchPlu:byBranchPlu, byPlu:byPlu };
+}
+
+function enrichMinimalRecordsFromCalculationMetaV50_(ss, projectId, records) {
+  var meta = readCalculationMetaV50_(ss, projectId);
+  (records || []).forEach(function (record) {
+    var item = meta.byBranchPlu[normV2_(record.branch) + '||' + String(record.plu || '')];
+    if (!item) return;
+    if (record.targetQtyCabang === '' || record.targetQtyCabang === null || record.targetQtyCabang === undefined) record.targetQtyCabang = item.targetQty;
+    if (record.targetOgm === '' || record.targetOgm === null || record.targetOgm === undefined) record.targetOgm = item.targetOgm;
+    if (record.c2 === '' || record.c2 === null || record.c2 === undefined) record.c2 = item.c2;
+    if (!record.targetBranch) record.targetBranch = item.targetBranch;
+    if (!record.product) record.product = item.product;
+  });
+  return meta;
+}
+
 function saveV7SessionKey_(token) {
   return SAVE_V7_PROP_PREFIX_ + String(token || '');
 }
@@ -6382,7 +6485,7 @@ function appendAuditEntriesBulkV7_(ss, projectId, auditEntries, user, now) {
   return rows.length;
 }
 
-function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEntries, userName) {
+function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEntries, userName, calculationMetaRows) {
   var committed = false;
   try {
     totalRecords = Number(totalRecords) || 0;
@@ -6438,6 +6541,11 @@ function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEn
       committed = true;
 
       var warnings = [];
+      try {
+        writeCalculationMetaV50_(ss, projectId, calculationMetaRows || []);
+      } catch (metaErr) {
+        warnings.push('Snapshot tersimpan, tetapi metadata Target Qty/Target OGM belum tersimpan: ' + metaErr.message);
+      }
       var user = getCurrentUser_(userName || session.user);
       var now = nowIso_();
       var auditCount = 0;

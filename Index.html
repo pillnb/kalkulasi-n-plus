@@ -11916,6 +11916,39 @@
   // MANUAL PERSISTENCE — NO AUTO SAVE
   // =========================================================
 
+  // Full formula detail remains in state.rows for the active browser session.
+  // Manual Save sends only fields required by historical Review/workflow.
+  const PERSISTED_RECORD_KEYS_V50_ = [
+    "recordId", "branch", "kdStore", "namaStore", "plu", "product", "rangeSales",
+    "nPlusCalculated", "nPlusFinal", "nPlusAdjusted", "originalNPlusFinal", "preSndNPlusFinal",
+    "adjustment", "status", "anomaly", "isWhAllocation", "adjustmentReason",
+    "formulaVersion", "ruleVersion", "updatedAt", "updatedBy",
+    "distributionType", "nPlusAfterReview", "nPlusAfterSND", "reviewStatus", "sndAction", "sndMatchStatus",
+    "ruleBoundsJson", "staticFlagsJson", "ruleMatched", "ruleExplanation",
+    "classificationSource", "buyer", "kategori", "subKategori", "divisi", "prinsipal", "tag",
+    "targetBranch", "masterAreaToko", "calculationWindowStart", "calculationWindowEnd",
+    "calculationWindowPromo", "periodRuleKey", "productMasterFound", "rangeSalesRank", "rangeSalesMethod"
+  ];
+
+  function calculationMetaRowsForSaveV50_(rows) {
+    var seen={},out=[];
+    (rows||[]).forEach(function(row){
+      var branch=String(row.branchCode||''),plu=String(row.plu||''),key=branch+'||'+plu;
+      if(!branch||!plu||seen[key])return;
+      seen[key]=1;
+      out.push([
+        branch,
+        String(row.targetBranch||branch),
+        plu,
+        row.desc||'',
+        row.targetQtyCabang===undefined||row.targetQtyCabang===null?'':row.targetQtyCabang,
+        row.targetOgm===undefined||row.targetOgm===null?'':row.targetOgm,
+        row.c2===undefined||row.c2===null?'':row.c2
+      ]);
+    });
+    return out;
+  }
+
   function markProjectDirty(message) {
 
     state.isDirty = true;
@@ -12003,7 +12036,9 @@
        *   tombol Save mendapat respons secepat mungkin.
        */
       const mapped = state.rows.map(mapRowToServerRecord);
-      const fieldKeys = mapped.length ? Object.keys(mapped[0]) : [];
+      const fieldKeys = mapped.length
+        ? PERSISTED_RECORD_KEYS_V50_.filter(function(key){return Object.prototype.hasOwnProperty.call(mapped[0],key);})
+        : [];
       if (!fieldKeys.length) throw new Error("Struktur record kosong.");
 
       const compactRows = mapped.map(function (record) {
@@ -12017,6 +12052,7 @@
           ? state.auditLog.slice(state.savedAuditLength)
           : []
       );
+      const calculationMetaRows = normalizeForAppsScript(calculationMetaRowsForSaveV50_(state.rows));
 
       setSaveStatus("saving", "Memulai Save...");
 
@@ -12069,7 +12105,8 @@
         saveToken,
         compactRows.length,
         pendingAudit,
-        CURRENT_USER_NAME
+        CURRENT_USER_NAME,
+        calculationMetaRows
       ]);
 
       if (!res || !res.success) {
