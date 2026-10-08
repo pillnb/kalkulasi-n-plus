@@ -13315,6 +13315,21 @@
     return chunks.length?chunks:[''];
   }
 
+  async function compressCalculationPayloadV51_(json){
+    if(typeof CompressionStream==='undefined'||typeof TextEncoder==='undefined'||typeof Blob==='undefined'||typeof btoa!=='function')return null;
+    try{
+      var stream=new Blob([new TextEncoder().encode(json)]).stream().pipeThrough(new CompressionStream('gzip'));
+      var bytes=new Uint8Array(await new Response(stream).arrayBuffer()),binary='',block=32768;
+      for(var offset=0;offset<bytes.length;offset+=block){
+        binary+=String.fromCharCode.apply(null,bytes.subarray(offset,Math.min(bytes.length,offset+block)));
+      }
+      return btoa(binary);
+    }catch(error){
+      console.warn('Kompresi payload Calculate tidak tersedia; memakai transfer standar.',error);
+      return null;
+    }
+  }
+
   function calculationTransportErrorV48_(error){
     var message=String(error&&error.message||error||'');
     return /HTTP\s*0|NETWORKERROR|CONNECTION FAILURE|FAILED TO FETCH/i.test(message);
@@ -13391,7 +13406,15 @@
     if(json.length<=CALC_DIRECT_JSON_LIMIT_V48_){
       return callCalculationEndpointV48_('runProjectCalculation',[payload],projectId);
     }
-    var chunks=splitCalculationPayloadV48_(json),total=chunks.length,begin=await callServer('beginCalculationSourceTransferV48',[projectId,total]);
+    setLocalCalculationProgressV2_(8,3,'Mengompresi data sebelum dikirim...','SOURCE_COMPRESSION');
+    var compressed=await compressCalculationPayloadV51_(json);
+    var transferText=compressed&&compressed.length<json.length?compressed:json;
+    var encoding=transferText===compressed?'GZIP_BASE64_V51':'RAW_JSON_V48';
+    if(encoding==='GZIP_BASE64_V51'&&transferText.length<=CALC_DIRECT_JSON_LIMIT_V48_){
+      setLocalCalculationProgressV2_(15,3,'Data terkompresi. Memulai kalkulasi...','SOURCE_TRANSFER');
+      return callCalculationEndpointV48_('runProjectCalculationCompressedV51',[projectId,transferText],projectId);
+    }
+    var chunks=splitCalculationPayloadV48_(transferText),total=chunks.length,begin=await callServer('beginCalculationSourceTransferV48',[projectId,total,encoding]);
     if(!begin||!begin.success)throw new Error(begin&&begin.message||'Gagal menyiapkan data Calculate.');
     var token=String(begin.token||'');
     try{

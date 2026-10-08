@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const espree = require('espree');
+const zlib = require('node:zlib');
 
 function collectFunctions(source, names) {
   const ast = espree.parse(source, { ecmaVersion: 'latest', range: true });
@@ -32,8 +33,9 @@ function inlineScripts(html) {
   const backendNames = new Set([
     'calculationTransferChunkCharsV48_', 'calculationDirectJsonLimitV48_',
     'calculationTransferFolderNameV48_', 'splitCalculationTransferTextV48_', 'compactCalculationResponseV49_',
+    'normalizeCalculationSourceEncodingV51_', 'decodeCalculationSourceTextV51_',
     'beginCalculationSourceTransferV48', 'uploadCalculationSourceChunkV48',
-    'readCalculationSourceTransferV48_', 'finishCalculationSourceTransferV48',
+    'readCalculationSourceTransferV48_', 'runProjectCalculationCompressedV51', 'finishCalculationSourceTransferV48',
     'stageCalculationResultV48_', 'getLatestCalculationResultTransferV48',
     'getCalculationResultChunkV48', 'finishCalculationResultTransferV48',
     'calculationProgressKey_'
@@ -65,9 +67,14 @@ function inlineScripts(html) {
       return projectFolder.folders.find(item => !item.trashed && item.name === name) || null;
     },
     cleanupCalculationTransfersV48_() {},
+    runProjectCalculation: payload => ({ success:true, received:payload }),
     Utilities: {
       getUuid: () => '12345678-1234-1234-1234-123456789012',
-      newBlob(data, type, name) { return { data: String(data), type, name, getDataAsString() { return this.data; } }; }
+      base64Decode(data) { return Buffer.from(String(data), 'base64'); },
+      ungzip(blob) { return this.newBlob(zlib.gunzipSync(blob.data), 'application/json'); },
+      newBlob(data, type, name) {
+        return { data, type, name, getDataAsString() { return Buffer.isBuffer(this.data) ? this.data.toString('utf8') : String(this.data); } };
+      }
     },
     PropertiesService: { getScriptProperties: () => ({
       setProperty(key, value) { properties.set(key, value); },
@@ -96,6 +103,17 @@ function inlineScripts(html) {
   assert.equal(sourceRead.payload.text, unicodeJson);
   assert.equal(backendContext.finishCalculationSourceTransferV48('P', sourceBegin.token).success, true);
   assert.equal(sourceRead.folder.trashed, true);
+
+  const compressedSource = zlib.gzipSync(Buffer.from(sourceJson, 'utf8')).toString('base64');
+  const compressedChunks = backendContext.splitCalculationTransferTextV48_(compressedSource);
+  const compressedBegin = backendContext.beginCalculationSourceTransferV48('P', compressedChunks.length, 'GZIP_BASE64_V51');
+  compressedChunks.forEach((chunk, index) => {
+    assert.equal(backendContext.uploadCalculationSourceChunkV48('P', compressedBegin.token, index, chunk).success, true);
+  });
+  assert.equal(backendContext.readCalculationSourceTransferV48_('P', compressedBegin.token).payload.text, unicodeJson);
+  const compressedDirectServer = backendContext.runProjectCalculationCompressedV51('P', compressedSource);
+  assert.equal(compressedDirectServer.success, true);
+  assert.equal(compressedDirectServer.received.text, unicodeJson);
 
   const largeResponse = { success: true, records: [{ recordId: 'R', text: unicodeJson }] };
   const staged = backendContext.stageCalculationResultV48_('P', largeResponse);
@@ -152,6 +170,7 @@ function inlineScripts(html) {
   const html = fs.readFileSync('Index.html', 'utf8');
   const frontendNames = new Set([
     'splitCalculationPayloadV48_', 'calculationTransportErrorV48_',
+    'compressCalculationPayloadV51_',
     'expandCalculationResponseV49_',
     'materializeCalculationResultV48_', 'recoverCalculationResultV48_',
     'callCalculationEndpointV48_', 'runCalculationPayloadV48_'
@@ -173,6 +192,7 @@ function inlineScripts(html) {
     CALC_TRANSFER_CHUNK_CHARS_V48_: limit,
     CALC_DIRECT_JSON_LIMIT_V48_: limit,
     calcResultTransferActiveV49_: false,
+    CompressionStream, TextEncoder, Blob, Response, btoa,
     setLocalCalculationProgressV2_() {},
     setTimeout(resolve) { resolve(); },
     callServer: async function (name, args) { calls.push({ name, args }); throw new Error('Unexpected ' + name); }
@@ -210,7 +230,20 @@ function inlineScripts(html) {
   assert.deepEqual(calls.map(call => call.name), ['runProjectCalculation']);
 
   calls.length = 0;
+  frontendContext.callServer = async function (name, args) {
+    calls.push({ name, args });
+    assert.equal(name, 'runProjectCalculationCompressedV51');
+    const decoded = JSON.parse(zlib.gunzipSync(Buffer.from(args[1], 'base64')).toString('utf8'));
+    assert.equal(decoded.text, unicodeJson);
+    return { success: true, records: [{ recordId: 'COMPRESSED' }] };
+  };
+  const compressedDirect = await frontendContext.runCalculationPayloadV48_({ projectId:'P', text:unicodeJson }, 'P');
+  assert.equal(compressedDirect.records[0].recordId, 'COMPRESSED');
+  assert.deepEqual(calls.map(call => call.name), ['runProjectCalculationCompressedV51']);
+
+  calls.length = 0;
   const uploaded = [];
+  frontendContext.CompressionStream = undefined;
   frontendContext.callServer = async function (name, args) {
     calls.push({ name, args });
     if (name === 'beginCalculationSourceTransferV48') return { success: true, token: 'SRC' };
@@ -226,6 +259,7 @@ function inlineScripts(html) {
   assert.ok(uploaded.every(chunk => chunk.length <= limit));
   assert.equal(calls.filter(call => call.name === 'runProjectCalculationFromTransferV48').length, 1);
   assert.equal(calls.at(-1).name, 'finishCalculationSourceTransferV48');
+  frontendContext.CompressionStream = CompressionStream;
 
   calls.length = 0;
   const resultJson = JSON.stringify({

@@ -4815,7 +4815,19 @@ function resetCalculationResultTransferV48_(projectId) {
   } catch (e) { /* stale transfer cleanup handles it later */ }
 }
 
-function beginCalculationSourceTransferV48(projectId, totalChunks) {
+function normalizeCalculationSourceEncodingV51_(encoding) {
+  var value = String(encoding || 'RAW_JSON_V48').toUpperCase();
+  return value === 'GZIP_BASE64_V51' ? value : 'RAW_JSON_V48';
+}
+
+function decodeCalculationSourceTextV51_(text, encoding) {
+  if (normalizeCalculationSourceEncodingV51_(encoding) !== 'GZIP_BASE64_V51') return String(text || '');
+  var compressedBytes = Utilities.base64Decode(String(text || ''));
+  return Utilities.ungzip(Utilities.newBlob(compressedBytes, 'application/gzip'))
+    .getDataAsString('UTF-8');
+}
+
+function beginCalculationSourceTransferV48(projectId, totalChunks, encoding) {
   try {
     if (!projectId) return { success:false, message:'Project ID wajib diisi.' };
     totalChunks = Number(totalChunks) || 0;
@@ -4827,7 +4839,8 @@ function beginCalculationSourceTransferV48(projectId, totalChunks) {
     var token = Utilities.getUuid().replace(/-/g, '');
     var folder = projectFolder.createFolder(calculationTransferFolderNameV48_('SOURCE', token));
     folder.createFile(Utilities.newBlob(JSON.stringify({
-      version:'CALC_SOURCE_TRANSFER_V48', projectId:String(projectId), totalChunks:totalChunks, createdAt:nowIso_()
+      version:'CALC_SOURCE_TRANSFER_V48', projectId:String(projectId), totalChunks:totalChunks,
+      encoding:normalizeCalculationSourceEncodingV51_(encoding), createdAt:nowIso_()
     }), 'application/json', '_MANIFEST.json'));
     return { success:true, token:token, totalChunks:totalChunks, chunkChars:calculationTransferChunkCharsV48_() };
   } catch (err) { return friendlyError_('beginCalculationSourceTransferV48', err); }
@@ -4862,7 +4875,23 @@ function readCalculationSourceTransferV48_(projectId, token) {
     if (!files.hasNext()) throw new Error('Transfer source Calculate belum lengkap pada chunk ' + (i + 1) + '/' + manifest.totalChunks + '.');
     chunks.push(files.next().getBlob().getDataAsString('UTF-8'));
   }
-  return { folder:folder, payload:JSON.parse(chunks.join('')) };
+  var sourceText = decodeCalculationSourceTextV51_(chunks.join(''), manifest.encoding);
+  return { folder:folder, payload:JSON.parse(sourceText) };
+}
+
+function runProjectCalculationCompressedV51(projectId, compressedBase64) {
+  try {
+    if (!projectId) return { success:false, message:'Project ID wajib diisi.' };
+    compressedBase64 = String(compressedBase64 || '');
+    if (!compressedBase64 || compressedBase64.length > calculationTransferChunkCharsV48_()) {
+      return { success:false, message:'Payload Calculate terkompresi tidak valid.' };
+    }
+    var payload = JSON.parse(decodeCalculationSourceTextV51_(compressedBase64, 'GZIP_BASE64_V51'));
+    payload.projectId = String(projectId);
+    return runProjectCalculation(payload);
+  } catch (err) {
+    return friendlyError_('runProjectCalculationCompressedV51', err);
+  }
 }
 
 function runProjectCalculationFromTransferV48(projectId, token) {
