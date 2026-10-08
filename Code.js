@@ -4947,7 +4947,12 @@ function runProjectCalculationFromTransferV48(projectId, token) {
   }
 }
 
-function stageCalculationResultV48_(projectId, response) {
+function encodeCalculationResultGzipV53_(json) {
+  var blob = Utilities.gzip(Utilities.newBlob(String(json || ''), 'application/json'));
+  return Utilities.base64Encode(blob.getBytes());
+}
+
+function stageCalculationResultV48_(projectId, response, allowCompressedResult) {
   var originalJson = JSON.stringify(response);
   if (!projectId || originalJson.length <= calculationDirectJsonLimitV48_()) return response;
 
@@ -4957,27 +4962,53 @@ function stageCalculationResultV48_(projectId, response) {
   var json = JSON.stringify(transportResponse);
   if (json.length <= calculationDirectJsonLimitV48_()) return transportResponse;
 
+  var resultEncoding = 'RAW_JSON_V48';
+  if (allowCompressedResult) {
+    var compressedResult = encodeCalculationResultGzipV53_(json);
+    if (compressedResult.length <= calculationDirectJsonLimitV48_()) {
+      return {
+        success:true, resultTransport:'GZIP_BASE64_V53', data:compressedResult,
+        totalChars:json.length, compressedChars:compressedResult.length,
+        recordCount:response && response.records ? response.records.length : 0
+      };
+    }
+    json = compressedResult;
+    resultEncoding = 'GZIP_BASE64_V53';
+  }
+
   var totalChunks = Math.ceil(json.length / calculationTransferChunkCharsV48_());
   var projectFolder = calculationProjectFolderV48_(projectId);
   cleanupCalculationTransfersV48_(projectFolder);
   var token = Utilities.getUuid().replace(/-/g, '');
   var folder = projectFolder.createFolder(calculationTransferFolderNameV48_('RESULT', token));
-  // One Drive write replaces one file per chunk. Chunks are sliced only when
-  // the browser requests them, which avoids dozens of slow createFile calls.
-  folder.createFile(Utilities.newBlob(json, 'application/json', '_RESULT.json'));
+  if (resultEncoding === 'GZIP_BASE64_V53') {
+    // Compressed results need only a few pieces. Store those pieces separately
+    // so each browser request reads its own 2M file instead of rereading the
+    // entire result blob for every chunk.
+    splitCalculationTransferTextV48_(json).forEach(function (chunk, index) {
+      folder.createFile(Utilities.newBlob(
+        chunk, 'text/plain', 'OUT_' + ('00000' + index).slice(-5) + '.txt'
+      ));
+    });
+  } else {
+    // Compatibility path for browsers without result decompression support.
+    folder.createFile(Utilities.newBlob(json, 'application/json', '_RESULT.json'));
+  }
   folder.createFile(Utilities.newBlob(JSON.stringify({
     version:'CALC_RESULT_TRANSFER_V49', projectId:String(projectId), totalChunks:totalChunks,
-    totalChars:json.length, recordCount:response && response.records ? response.records.length : 0, createdAt:nowIso_()
+    totalChars:json.length, resultEncoding:resultEncoding,
+    recordCount:response && response.records ? response.records.length : 0, createdAt:nowIso_()
   }), 'application/json', '_MANIFEST.json'));
   try {
     PropertiesService.getScriptProperties().setProperty(
       'CALC_RESULT_TRANSFER_V48_' + calculationProgressKey_(projectId),
-      JSON.stringify({ token:token, totalChunks:totalChunks, totalChars:json.length, recordCount:response && response.records ? response.records.length : 0 })
+      JSON.stringify({ token:token, totalChunks:totalChunks, totalChars:json.length,
+        resultEncoding:resultEncoding, recordCount:response && response.records ? response.records.length : 0 })
     );
   } catch (e) { /* returned manifest remains sufficient */ }
   return {
     success:true, resultTransport:'CHUNKED_V48', transferToken:token,
-    totalChunks:totalChunks, totalChars:json.length,
+    totalChunks:totalChunks, totalChars:json.length, resultEncoding:resultEncoding,
     recordCount:response && response.records ? response.records.length : 0
   };
 }
@@ -4992,6 +5023,7 @@ function getLatestCalculationResultTransferV48(projectId) {
     return {
       success:true, available:true, resultTransport:'CHUNKED_V48', transferToken:manifest.token,
       totalChunks:Number(manifest.totalChunks)||0, totalChars:Number(manifest.totalChars)||0,
+      resultEncoding:manifest.resultEncoding || 'RAW_JSON_V48',
       recordCount:Number(manifest.recordCount)||0
     };
   } catch (err) { return friendlyError_('getLatestCalculationResultTransferV48', err); }
@@ -5454,7 +5486,8 @@ function runProjectCalculation(payload) {
         blockingValidationCount: validations.filter(function (x) { return x.level === 'error'; }).length }
     });
     setCalculationProgress_(progressProjectId, { status: 'RUNNING', stage: 'RESULT_PREPARATION', stageIndex: 9, percent: 98, message: 'Menyiapkan hasil Calculation untuk ditampilkan...', processed: finalRecords.length, total: finalRecords.length });
-    var stagedResponse = stageCalculationResultV48_(progressProjectId, calculationResponse);
+    var stagedResponse = stageCalculationResultV48_(progressProjectId, calculationResponse,
+      payload.resultCompressionSupportedV53 === true);
     setCalculationProgress_(progressProjectId, { status: 'COMPLETED', stage: 'COMPLETED', stageIndex: 9, percent: 100, message: 'Calculation selesai. Hasil siap direview dan disimpan.', processed: finalRecords.length, total: finalRecords.length });
     return stagedResponse;
   } catch (err) {

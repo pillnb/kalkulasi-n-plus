@@ -13356,19 +13356,54 @@
     return result;
   }
 
+  async function decompressCalculationResultV53_(encoded){
+    if(typeof DecompressionStream==='undefined'||typeof Blob==='undefined'||typeof atob!=='function'){
+      throw new Error('Browser tidak mendukung decompression hasil Calculate. Gunakan Chrome/Edge terbaru.');
+    }
+    var binary=atob(String(encoded||'')),bytes=new Uint8Array(binary.length);
+    for(var i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    var stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Response(stream).text();
+  }
+
   async function materializeCalculationResultV48_(result,projectId){
+    if(result&&result.resultTransport==='GZIP_BASE64_V53'){
+      setLocalCalculationProgressV2_(99,9,'Membuka hasil terkompresi...','RESULT_DECOMPRESSION');
+      return expandCalculationResponseV49_(JSON.parse(await decompressCalculationResultV53_(result.data)));
+    }
     if(!result||result.resultTransport!=='CHUNKED_V48')return expandCalculationResponseV49_(result);
     var token=String(result.transferToken||''),total=Number(result.totalChunks)||0,chunks=[];
     if(!token||total<=0)throw new Error('Manifest hasil Calculate bertahap tidak lengkap.');
     calcResultTransferActiveV49_=true;
     try{
-      for(var i=0;i<total;i++){
-        setLocalCalculationProgressV2_(96+Math.round(((i+1)/total)*4),9,'Mengambil hasil '+(i+1)+'/'+total+'...','RESULT_TRANSFER');
-        var part=await callServer('getCalculationResultChunkV48',[projectId,token,i]);
-        if(!part||!part.success)throw new Error(part&&part.message||('Hasil bagian '+(i+1)+' gagal dimuat.'));
-        chunks.push(String(part.data||''));
+      if(result.resultEncoding==='GZIP_BASE64_V53'&&total>1){
+        chunks=new Array(total);
+        var nextIndex=0,completed=0,workerCount=Math.min(3,total);
+        async function fetchCompressedResultWorkerV53_(){
+          while(nextIndex<total){
+            var index=nextIndex++;
+            var part=await callServer('getCalculationResultChunkV48',[projectId,token,index]);
+            if(!part||!part.success)throw new Error(part&&part.message||('Hasil bagian '+(index+1)+' gagal dimuat.'));
+            chunks[index]=String(part.data||'');
+            completed++;
+            setLocalCalculationProgressV2_(96+Math.round((completed/total)*3),9,'Mengambil hasil terkompresi '+completed+'/'+total+'...','RESULT_TRANSFER');
+          }
+        }
+        await Promise.all(Array.from({length:workerCount},function(){return fetchCompressedResultWorkerV53_();}));
+      }else{
+        for(var i=0;i<total;i++){
+          setLocalCalculationProgressV2_(96+Math.round(((i+1)/total)*4),9,'Mengambil hasil '+(i+1)+'/'+total+'...','RESULT_TRANSFER');
+          var part=await callServer('getCalculationResultChunkV48',[projectId,token,i]);
+          if(!part||!part.success)throw new Error(part&&part.message||('Hasil bagian '+(i+1)+' gagal dimuat.'));
+          chunks.push(String(part.data||''));
+        }
       }
-      return expandCalculationResponseV49_(JSON.parse(chunks.join('')));
+      var resultText=chunks.join('');
+      if(result.resultEncoding==='GZIP_BASE64_V53'){
+        setLocalCalculationProgressV2_(99,9,'Membuka hasil terkompresi...','RESULT_DECOMPRESSION');
+        resultText=await decompressCalculationResultV53_(resultText);
+      }
+      return expandCalculationResponseV49_(JSON.parse(resultText));
     }finally{
       try{await callServer('finishCalculationResultTransferV48',[projectId,token]);}catch(e){}
       calcResultTransferActiveV49_=false;
@@ -13402,6 +13437,7 @@
   }
 
   async function runCalculationPayloadV48_(payload,projectId){
+    payload.resultCompressionSupportedV53=typeof DecompressionStream!=='undefined'&&typeof atob==='function';
     var json=JSON.stringify(payload);
     if(json.length<=CALC_DIRECT_JSON_LIMIT_V48_){
       return callCalculationEndpointV48_('runProjectCalculation',[payload],projectId);

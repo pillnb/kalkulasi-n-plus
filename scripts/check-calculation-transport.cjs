@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const espree = require('espree');
 const zlib = require('node:zlib');
+const crypto = require('node:crypto');
 
 function collectFunctions(source, names) {
   const ast = espree.parse(source, { ecmaVersion: 'latest', range: true });
@@ -33,6 +34,7 @@ function inlineScripts(html) {
   const backendNames = new Set([
     'calculationTransferChunkCharsV48_', 'calculationDirectJsonLimitV48_',
     'calculationTransferFolderNameV48_', 'splitCalculationTransferTextV48_', 'compactCalculationResponseV49_',
+    'encodeCalculationResultGzipV53_',
     'normalizeCalculationSourceEncodingV51_', 'decodeCalculationSourceTextV51_',
     'beginCalculationSourceTransferV48', 'uploadCalculationSourceChunkV48',
     'readCalculationSourceTransferV48_', 'runProjectCalculationCompressedV51', 'finishCalculationSourceTransferV48',
@@ -71,9 +73,15 @@ function inlineScripts(html) {
     Utilities: {
       getUuid: () => '12345678-1234-1234-1234-123456789012',
       base64Decode(data) { return Buffer.from(String(data), 'base64'); },
+      base64Encode(data) { return Buffer.from(data).toString('base64'); },
+      gzip(blob) { return this.newBlob(zlib.gzipSync(Buffer.from(blob.getDataAsString(), 'utf8')), 'application/gzip'); },
       ungzip(blob) { return this.newBlob(zlib.gunzipSync(blob.data), 'application/json'); },
       newBlob(data, type, name) {
-        return { data, type, name, getDataAsString() { return Buffer.isBuffer(this.data) ? this.data.toString('utf8') : String(this.data); } };
+        return {
+          data, type, name,
+          getBytes() { return Buffer.isBuffer(this.data) ? this.data : Buffer.from(String(this.data), 'utf8'); },
+          getDataAsString() { return Buffer.isBuffer(this.data) ? this.data.toString('utf8') : String(this.data); }
+        };
       }
     },
     PropertiesService: { getScriptProperties: () => ({
@@ -136,6 +144,23 @@ function inlineScripts(html) {
   assert.equal(stagedPayload.recordRows[0][1], unicodeJson);
   assert.equal(backendContext.finishCalculationResultTransferV48('P', staged.transferToken).success, true);
   assert.equal(backendContext.getLatestCalculationResultTransferV48('P').available, false);
+  const compressedStaged = backendContext.stageCalculationResultV48_('P', largeResponse, true);
+  assert.equal(compressedStaged.resultTransport, 'GZIP_BASE64_V53');
+  assert.ok(compressedStaged.data.length < limit, 'Compressed result should return in one response');
+  const incompressibleResponse = {
+    success:true,
+    records:[{ recordId:'RANDOM', text:crypto.randomBytes(4_200_000).toString('base64') }]
+  };
+  const compressedChunked = backendContext.stageCalculationResultV48_('P', incompressibleResponse, true);
+  assert.equal(compressedChunked.resultTransport, 'CHUNKED_V48');
+  assert.equal(compressedChunked.resultEncoding, 'GZIP_BASE64_V53');
+  const compressedFolder = backendContext.findCalculationTransferFolderV48_('P', 'RESULT', compressedChunked.transferToken);
+  assert.equal(compressedFolder.files.filter(file => !file.trashed && file.name === '_RESULT.json').length, 0);
+  assert.equal(
+    compressedFolder.files.filter(file => !file.trashed && /^OUT_/.test(file.name)).length,
+    compressedChunked.totalChunks,
+    'Compressed chunks must be stored separately for one small Drive read per request'
+  );
 
   const representativeRecords = Array.from({ length:15000 }, (_, index) => ({
     recordId:'B01_S' + index + '_100001', branch:'B01', kdStore:'S' + index,
@@ -171,6 +196,7 @@ function inlineScripts(html) {
   const frontendNames = new Set([
     'splitCalculationPayloadV48_', 'calculationTransportErrorV48_',
     'compressCalculationPayloadV51_',
+    'decompressCalculationResultV53_',
     'expandCalculationResponseV49_',
     'materializeCalculationResultV48_', 'recoverCalculationResultV48_',
     'callCalculationEndpointV48_', 'runCalculationPayloadV48_'
@@ -192,7 +218,7 @@ function inlineScripts(html) {
     CALC_TRANSFER_CHUNK_CHARS_V48_: limit,
     CALC_DIRECT_JSON_LIMIT_V48_: limit,
     calcResultTransferActiveV49_: false,
-    CompressionStream, TextEncoder, Blob, Response, btoa,
+    CompressionStream, DecompressionStream, TextEncoder, Blob, Response, btoa, atob,
     setLocalCalculationProgressV2_() {},
     setTimeout(resolve) { resolve(); },
     callServer: async function (name, args) { calls.push({ name, args }); throw new Error('Unexpected ' + name); }
@@ -213,6 +239,26 @@ function inlineScripts(html) {
   assert.deepEqual(dictionaryExpanded, representativeResponse, 'Dictionary transport changed calculation records');
   const directExpanded = JSON.parse(JSON.stringify(await frontendContext.materializeCalculationResultV48_(directCompact, 'P')));
   assert.deepEqual(directExpanded, mediumResponse, 'Direct compact response was not restored');
+  const compressedExpanded = JSON.parse(JSON.stringify(await frontendContext.materializeCalculationResultV48_(compressedStaged, 'P')));
+  assert.deepEqual(compressedExpanded, largeResponse, 'Compressed result response was not restored');
+  const compressedChunkCalls = [];
+  frontendContext.callServer = async function (name, args) {
+    compressedChunkCalls.push({ name, args });
+    if (name === 'getCalculationResultChunkV48') {
+      return backendContext.getCalculationResultChunkV48(args[0], args[1], args[2]);
+    }
+    if (name === 'finishCalculationResultTransferV48') {
+      return backendContext.finishCalculationResultTransferV48(args[0], args[1]);
+    }
+    throw new Error('Unexpected ' + name);
+  };
+  const chunkedExpanded = await frontendContext.materializeCalculationResultV48_(compressedChunked, 'P');
+  assert.equal(chunkedExpanded.records[0].text, incompressibleResponse.records[0].text);
+  assert.deepEqual(
+    compressedChunkCalls.filter(call => call.name === 'getCalculationResultChunkV48')
+      .map(call => call.args[2]).sort((a,b) => a-b),
+    Array.from({ length:compressedChunked.totalChunks }, (_, index) => index)
+  );
 
   const frontendChunks = frontendContext.splitCalculationPayloadV48_(unicodeJson);
   assert.equal(frontendChunks.join(''), unicodeJson);
@@ -311,7 +357,8 @@ function inlineScripts(html) {
   console.log(
     'Calculation transport preserves Unicode and HTTP 0 recovery; representative 15k response ' +
     representativeOriginalChars + ' -> ' + representativeCompactChars + ' chars, result requests ' +
-    oldResultChunks + ' -> ' + newResultRequests + '.'
+    oldResultChunks + ' -> ' + newResultRequests + '; gzip direct and ' + compressedChunked.totalChunks +
+    '-part incompressible fallback round trips passed.'
   );
 })().catch(error => {
   console.error(error);
