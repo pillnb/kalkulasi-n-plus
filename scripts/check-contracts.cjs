@@ -55,6 +55,7 @@ const explicit = new Set(['buildFilters', 'updateAllViews', 'applyFilters', 'map
   'saveAdjustment', 'markCurrentFinal', 'applyBulkPreviewV15_', 'applyProductCapV16_',
   'confirmProductNoAdjustmentV16_', 'saveAllProductAdjustmentsV29_',
   'confirmAllProductReviewedV29_', 'confirmAllRemainingProjectV38_', 'updateReviewDecisionUiV38_',
+  'renderReviewTable', 'refreshReviewMutationV44_',
   'clearWorkingState', 'confirmResetSession', 'resumeProject', 'runConsolidation',
   'uploadSndFeedbackFile', 'runSndMatch', 'runSndProcess', 'renderSndFeedbackView', 'markSndNotNeeded',
   'renderResumeBranchView', 'confirmResumeBranch', 'finalizeReviewed',

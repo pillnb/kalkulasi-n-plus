@@ -6,7 +6,7 @@ for (const file of ['check-contracts', 'compare-primitives', 'compare-mappers',
   'compare-matrix-context', 'check-matrix-windowing',
   'compare-snd-snapshot-io', 'compare-finalization-context',
   'check-long-action-busy', 'check-calculation-transport',
-  'check-session-workflow']) {
+  'check-session-workflow', 'check-product-review-board']) {
   cp.execFileSync(process.execPath, ['scripts/' + file + '.cjs'], { stdio: 'inherit' });
 }
 cp.execFileSync('git', ['diff', '--check'], { stdio: 'inherit' });
