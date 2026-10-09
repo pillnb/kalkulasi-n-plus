@@ -1417,16 +1417,29 @@ function applyLowerBoundV16_(records, promo, targetQty) {
   };
 }
 
-function upperRuleCandidatesV16_(ruleSet, record, promo) {
+function ruleMatchCacheKeyV16_(record, promo) {
+  return [
+    normV2_(promo), normV2_(record.buyer), normV2_(record.kategori),
+    parseCategoryCodeV3_(record.kategori), normV2_(record.divisi)
+  ].join('\u001f');
+}
+
+function upperRuleCandidatesV16_(ruleSet, record, promo, matchCache) {
+  var cacheKey = matchCache ? ruleMatchCacheKeyV16_(record, promo) : '';
+  if (matchCache && Object.prototype.hasOwnProperty.call(matchCache, cacheKey)) {
+    return matchCache[cacheKey];
+  }
   var normalizedSet = { categoryRules:(ruleSet.normalizedCategoryRules || ruleSet.categoryRules || []) };
   var adjustSet = { categoryRules:(ruleSet.adjustCategoryRules || []) };
-  return {
+  var result = {
     normalized: matchingCategoryRulesV2_(normalizedSet, record.buyer, record.kategori, record.divisi, promo),
     adjust: matchingCategoryRulesV2_(adjustSet, record.buyer, record.kategori, record.divisi, promo)
   };
+  if (matchCache) matchCache[cacheKey] = result;
+  return result;
 }
 
-function evaluateRuleV16_(ruleSet, record, promo) {
+function evaluateRuleV16_(ruleSet, record, promo, matchCache) {
   var jp = normV2_(promo);
   var explanation = [], flags = [], labels = [];
   var bounds = {
@@ -1447,7 +1460,7 @@ function evaluateRuleV16_(ruleSet, record, promo) {
     add('ADJUST_RULE_PARSE_WARNING','ADJUST N+ FINAL tidak dapat diparse untuk cross-check batas atas: '+ruleSet.adjustRuleParseError,'WARNING');
   }
 
-  var candidates = upperRuleCandidatesV16_(ruleSet, record, jp);
+  var candidates = upperRuleCandidatesV16_(ruleSet, record, jp, matchCache && matchCache.upper);
   var n = candidates.normalized.length ? candidates.normalized[0] : null;
   var a = candidates.adjust.length ? candidates.adjust[0] : null;
   var chosen = null;
@@ -1513,7 +1526,14 @@ function evaluateRuleV16_(ruleSet, record, promo) {
     add('TAG_NOT_SET','Tidak disetting N+ — TAG "'+record.tag+'" terdapat pada RULE_TAG.','NEED_REVIEW',{tag:record.tag});
   }
 
-  var buyerWarnings = matchingBuyerWarningsV2_(ruleSet, record.buyer, jp, record.kategori, record.divisi);
+  var buyerCacheKey = matchCache ? ruleMatchCacheKeyV16_(record, jp) : '';
+  var buyerWarnings;
+  if (matchCache && Object.prototype.hasOwnProperty.call(matchCache.buyer, buyerCacheKey)) {
+    buyerWarnings = matchCache.buyer[buyerCacheKey];
+  } else {
+    buyerWarnings = matchingBuyerWarningsV2_(ruleSet, record.buyer, jp, record.kategori, record.divisi);
+    if (matchCache) matchCache.buyer[buyerCacheKey] = buyerWarnings;
+  }
   if (buyerWarnings.length) {
     bounds.buyerWarningApplied = true;
     labels.push('KONFIRMASI BUYER');
@@ -1663,6 +1683,7 @@ function calculateProjectCore(input, observer) {
     profileEnd_('branchPluGroupingMs', groupingStarted_);
 
     var finalRecords = [], partials = [], seenBranchTarget = {}, branchStatsByGroupV50_ = {};
+    var ruleMatchCacheV16_ = { upper:{}, buyer:{} };
     var classificationWarnedV14 = {};
     var missingStores = 0, missingPlu = 0, missingProductMaster = 0, missingC2 = 0, missingTargetOgm = 0,
       badTq = 0, badAsq = 0, missingPeriod = 0, negativeFinal = 0, param2Confirm = 0, ruleConflictRecords = 0;
@@ -1800,7 +1821,7 @@ function calculateProjectCore(input, observer) {
         r.preSndNPlusFinal = n;
 
         var ruleStarted_ = profileStart_();
-        var anomaly = evaluateRuleV16_(ruleSet, r, promo);
+        var anomaly = evaluateRuleV16_(ruleSet, r, promo, ruleMatchCacheV16_);
         r.anomaly = anomaly.ruleMatched || '';
         r.ruleMatched = anomaly.ruleMatched || '';
         r.ruleExplanation = anomaly.explanation.join(' | ');
