@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
+const cp = require('node:child_process');
 const { performance } = require('node:perf_hooks');
 const { buildScaleFixture } = require('./lib/calculation-scale-fixture.cjs');
 
@@ -14,12 +15,19 @@ function argument(name, fallback) {
   return match ? Number(match.slice(prefix.length)) : fallback;
 }
 
+function stringArgument(name, fallback) {
+  const prefix = `--${name}=`;
+  const match = process.argv.find(value => value.startsWith(prefix));
+  return match ? match.slice(prefix.length) : fallback;
+}
+
 const config = {
   records:argument('records', 1000),
   stores:argument('stores', 100),
   plus:argument('plus', 10),
   branches:argument('branches', 11),
-  runs:argument('runs', 3)
+  runs:argument('runs', 3),
+  coreRef:stringArgument('core-ref', '')
 };
 
 function gc() {
@@ -37,7 +45,10 @@ function loadCore() {
     isFinite, isNaN, parseFloat, parseInt
   };
   vm.createContext(context);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'CalculationCore.js'), 'utf8'), context, {
+  const source = config.coreRef
+    ? cp.execFileSync('git', ['show', `${config.coreRef}:CalculationCore.js`], { encoding:'utf8', maxBuffer:8e6 })
+    : fs.readFileSync(path.join(ROOT, 'CalculationCore.js'), 'utf8');
+  vm.runInContext(source, context, {
     filename:'CalculationCore.js'
   });
   if (typeof context.calculateProjectCore !== 'function') throw new Error('calculateProjectCore is unavailable');
@@ -176,6 +187,7 @@ try {
   const profile = profileRun();
   process.stdout.write(JSON.stringify({
     success:true,
+    coreRef:config.coreRef || 'WORKTREE',
     fixture:{ records:config.records, stores:config.stores, plus:config.plus, branches:config.branches },
     runsMs:measured.map(value => Number(value.toFixed(2))),
     medianMs:Number(median(measured).toFixed(2)),

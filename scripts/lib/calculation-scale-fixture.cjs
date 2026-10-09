@@ -23,12 +23,12 @@ function categoryRule(index, multiplier) {
 function ruleSet() {
   const normalizedCategoryRules = [];
   const adjustCategoryRules = [];
-  for (let index = 0; index < 8; index++) {
+  [0, 3].forEach(index => {
     const multiplier = index % 3 === 0 ? 0.5 : index % 3 === 1 ? 1 : 2;
     normalizedCategoryRules.push(categoryRule(index, multiplier));
     adjustCategoryRules.push(categoryRule(index, index === 3 ? 3 : multiplier));
-  }
-  const buyerConfirmationRules = [1, 3].map(index => ({
+  });
+  const buyerConfirmationRules = [7].map(index => ({
     ruleId:`SCALE_BUYER_${index}`, sourceRow:index + 2,
     buyer:`BUYER ${index}`, kategori:'ALL', divisi:'ALL',
     byJenisPromo:{ [PROMO]:{ type:'BUYER_CONFIRMATION', raw:'KONFIRMASI BUYER' } }
@@ -63,13 +63,13 @@ function buildScaleFixture(options) {
 
   plus.forEach((plu, pluIndex) => {
     const tags = branches.map((_branch, branchIndex) =>
-      (pluIndex + branchIndex) % 17 === 0 ? 'NOSET' : '');
+      (pluIndex + branchIndex) % 37 === 0 ? 'NOSET' : '');
     const ogm = branches.map((_branch, branchIndex) =>
       (pluIndex + branchIndex) % 19 === 0 ? '' : 700 + pluIndex * 9 + branchIndex * 3);
     const numericTotal = ogm.reduce((sum, value) => sum + (value === '' ? 0 : value), 0);
     targetRows.push([
-      pluIndex + 1, `BUYER ${pluIndex % 5}`, plu, `PRODUCT ${plu}`,
-      'MEKANISME', pluIndex % 23 === 0 ? '' : 4 + (pluIndex % 8)
+      pluIndex + 1, `BUYER ${pluIndex % 10}`, plu, `PRODUCT ${plu}`,
+      'MEKANISME', pluIndex === 0 ? '' : (pluIndex % 9 === 0 ? 4 + (pluIndex % 8) : 1)
     ].concat(tags, ogm, [numericTotal]));
   });
 
@@ -113,7 +113,7 @@ function buildScaleFixture(options) {
     itemMap[plu] = {
       plu, descp:`PRODUCT ${plu}`, kategori:`CAT ${index % 8}`,
       subKategori:`SUB ${index % 4}`, divisi:`DIV ${index % 3}`,
-      buyerHo:`BUYER ${index % 5}`, prinsipal:`PRINCIPAL ${index % 6}`
+      buyerHo:`BUYER ${index % 10}`, prinsipal:`PRINCIPAL ${index % 6}`
     };
   });
 

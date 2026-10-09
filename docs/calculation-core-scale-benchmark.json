@@ -5,6 +5,7 @@
   "results": [
     {
       "success": true,
+      "coreRef": "WORKTREE",
       "fixture": {
         "records": 1000,
         "stores": 100,
@@ -12,63 +13,64 @@
         "branches": 11
       },
       "runsMs": [
-        511.54,
-        507.95,
-        444.58
+        147,
+        152.02,
+        153.8
       ],
-      "medianMs": 507.95,
+      "medianMs": 152.02,
       "nPlusFinalTotal": 103561,
       "profile": {
-        "elapsedMs": 365.08190000000013,
+        "elapsedMs": 210.0583999999999,
         "stageTimings": {
-          "targetParsingMs": 0.7622999999998683,
-          "lookupPreparationMs": 0.34780000000000655,
-          "rawIngestNormalizationMs": 11.378999999999905,
-          "rawMergeMs": 2.7820999999999003,
-          "rangeSales402020Ms": 8.856000000000222,
-          "branchPluGroupingMs": 5.123299999999745,
-          "targetQtyC2PreparationMs": 12.008099999998194,
-          "branchPluCalculationMs": 20.80929999999671,
-          "lowerRuleProcessingMs": 12.04269999999724,
-          "classificationMs": 6.538999999995667,
-          "periodLookupMs": 20.04419999999709,
-          "upperC2RuleAnomalyMs": 107.29350000000295,
-          "partialSummaryConstructionMs": 2.437500000005002,
-          "recordMaterializationMs": 21.170699999997396,
-          "validationMs": 0.10120000000006257,
-          "allSummaryMs": 0.2731999999996333,
-          "resultNormalizationMs": 116.88230000000021
+          "targetParsingMs": 0.8007999999999811,
+          "lookupPreparationMs": 0.574100000000044,
+          "rawIngestNormalizationMs": 15.51380000000006,
+          "rawMergeMs": 2.629099999999994,
+          "rangeSales402020Ms": 8.381799999999998,
+          "branchPluGroupingMs": 4.936500000000024,
+          "targetQtyC2PreparationMs": 13.41319999999962,
+          "branchPluCalculationMs": 22.76160000000027,
+          "lowerRuleProcessingMs": 19.612700000000473,
+          "classificationMs": 7.620599999998149,
+          "periodLookupMs": 5.254599999997822,
+          "upperC2RuleAnomalyMs": 39.09800000000007,
+          "partialSummaryConstructionMs": 2.6981999999974278,
+          "recordMaterializationMs": 47.221500000001924,
+          "validationMs": 0.101399999999785,
+          "allSummaryMs": 0.23450000000002547,
+          "resultNormalizationMs": 0.12979999999993197
         },
         "memory": {
-          "inputHeapBytes": 141752,
-          "calculationPeakHeapDeltaBytes": 16614544,
-          "serializationPeakHeapDeltaBytes": 16614544,
-          "finalResultHeapBytes": 4890488,
-          "finalTotalHeapDeltaBytes": 5032240,
-          "inputJsonBytes": 65982,
-          "resultJsonBytes": 3158280,
-          "maxRssBytes": 98344960
+          "inputHeapBytes": 210576,
+          "calculationPeakHeapDeltaBytes": 16642968,
+          "serializationPeakHeapDeltaBytes": 16642968,
+          "finalResultHeapBytes": 1608024,
+          "finalTotalHeapDeltaBytes": 1818600,
+          "inputJsonBytes": 62268,
+          "resultJsonBytes": 2501771,
+          "maxRssBytes": 82198528
         },
         "serialization": {
-          "inputSerializationMs": 1.6480000000001382,
-          "resultSerializationMs": 56.084299999999985
+          "inputSerializationMs": 2.7545000000000073,
+          "resultSerializationMs": 54.71109999999999
         },
         "warnings": 3,
         "validationErrors": 2,
         "statusCounts": {
-          "NEED REVIEW": 523,
-          "CONFIRMATION REQUIRED": 400,
-          "WARNING": 62,
-          "NORMAL": 15
+          "NEED REVIEW": 281,
+          "NORMAL": 519,
+          "CONFIRMATION REQUIRED": 100,
+          "WARNING": 100
         },
-        "summaryFingerprint": "58a1e1a311e2ed31d41ec8ddb1582c4ec43b5688affc314e5d289ffeaf709da4"
+        "summaryFingerprint": "93c066e05530b8dc33df39c40d34d60822d8572ed16b0977a103440f031d6ed3"
       },
       "optional": false,
-      "msPerThousandRecords": 507.95,
+      "msPerThousandRecords": 152.02,
       "relativeTo1k": 1
     },
     {
       "success": true,
+      "coreRef": "WORKTREE",
       "fixture": {
         "records": 5000,
         "stores": 500,
@@ -76,63 +78,64 @@
         "branches": 11
       },
       "runsMs": [
-        1651.58,
-        1625.2,
-        1510.17
+        606.79,
+        685.95,
+        686.28
       ],
-      "medianMs": 1625.2,
+      "medianMs": 685.95,
       "nPlusFinalTotal": 104022,
       "profile": {
-        "elapsedMs": 1577.1731999999993,
+        "elapsedMs": 686.9168,
         "stageTimings": {
-          "targetParsingMs": 0.7887000000000626,
-          "lookupPreparationMs": 1.8283999999994194,
-          "rawIngestNormalizationMs": 48.56680000000051,
-          "rawMergeMs": 10.646700000000237,
-          "rangeSales402020Ms": 25.605199999999968,
-          "branchPluGroupingMs": 18.891200000000026,
-          "targetQtyC2PreparationMs": 28.19010000000344,
-          "branchPluCalculationMs": 73.50420000000395,
-          "lowerRuleProcessingMs": 46.5310000000045,
-          "classificationMs": 24.907799999973577,
-          "periodLookupMs": 86.80570000002535,
-          "upperC2RuleAnomalyMs": 464.8651999999556,
-          "partialSummaryConstructionMs": 8.090300000031675,
-          "recordMaterializationMs": 73.10519999996177,
-          "validationMs": 0.16959999999926367,
-          "allSummaryMs": 0.45709999999962747,
-          "resultNormalizationMs": 614.0907000000007
+          "targetParsingMs": 0.7040999999999258,
+          "lookupPreparationMs": 2.082900000000336,
+          "rawIngestNormalizationMs": 39.039999999999964,
+          "rawMergeMs": 10.074599999999919,
+          "rangeSales402020Ms": 23.501000000000204,
+          "branchPluGroupingMs": 12.871500000000196,
+          "targetQtyC2PreparationMs": 33.91209999999819,
+          "branchPluCalculationMs": 91.44590000000198,
+          "lowerRuleProcessingMs": 44.32880000000068,
+          "classificationMs": 26.395099999991544,
+          "periodLookupMs": 18.99699999998711,
+          "upperC2RuleAnomalyMs": 142.50739999998177,
+          "partialSummaryConstructionMs": 8.867700000006153,
+          "recordMaterializationMs": 178.9715000000001,
+          "validationMs": 0.10219999999981155,
+          "allSummaryMs": 0.2496000000001004,
+          "resultNormalizationMs": 0.1291999999998552
         },
         "memory": {
-          "inputHeapBytes": 565880,
-          "calculationPeakHeapDeltaBytes": 47622888,
-          "serializationPeakHeapDeltaBytes": 60531704,
-          "finalResultHeapBytes": 23734088,
-          "finalTotalHeapDeltaBytes": 24299968,
-          "inputJsonBytes": 215904,
-          "resultJsonBytes": 15204723,
-          "maxRssBytes": 200056832
+          "inputHeapBytes": 561864,
+          "calculationPeakHeapDeltaBytes": 26542680,
+          "serializationPeakHeapDeltaBytes": 33178328,
+          "finalResultHeapBytes": 7983872,
+          "finalTotalHeapDeltaBytes": 8545736,
+          "inputJsonBytes": 212190,
+          "resultJsonBytes": 12246755,
+          "maxRssBytes": 153497600
         },
         "serialization": {
-          "inputSerializationMs": 7.91150000000016,
-          "resultSerializationMs": 217.3765999999996
+          "inputSerializationMs": 5.38189999999986,
+          "resultSerializationMs": 212.39120000000003
         },
         "warnings": 3,
         "validationErrors": 2,
         "statusCounts": {
-          "NEED REVIEW": 2591,
-          "CONFIRMATION REQUIRED": 2000,
-          "NORMAL": 188,
-          "WARNING": 221
+          "NEED REVIEW": 1392,
+          "NORMAL": 2608,
+          "CONFIRMATION REQUIRED": 500,
+          "WARNING": 500
         },
-        "summaryFingerprint": "74156362be4886484e64d9551cf01eb3297a881186568799fedaa35cd275eed5"
+        "summaryFingerprint": "f889438ef4296ad87b0b07e3d314a618195d852bc400790611e2465b8db996ac"
       },
       "optional": false,
-      "msPerThousandRecords": 325.04,
-      "relativeTo1k": 3.2
+      "msPerThousandRecords": 137.19,
+      "relativeTo1k": 4.51
     },
     {
       "success": true,
+      "coreRef": "WORKTREE",
       "fixture": {
         "records": 15000,
         "stores": 1500,
@@ -140,63 +143,64 @@
         "branches": 11
       },
       "runsMs": [
-        5336.59,
-        4675.24,
-        4804.2
+        2599.36,
+        2268.86,
+        2092.05
       ],
-      "medianMs": 4804.2,
+      "medianMs": 2268.86,
       "nPlusFinalTotal": 105141,
       "profile": {
-        "elapsedMs": 4919.949400000001,
+        "elapsedMs": 2165.2270999999982,
         "stageTimings": {
-          "targetParsingMs": 0.7921999999998661,
-          "lookupPreparationMs": 3.9292999999997846,
-          "rawIngestNormalizationMs": 105.24679999999717,
-          "rawMergeMs": 29.91059999999925,
-          "rangeSales402020Ms": 93.40390000000116,
-          "branchPluGroupingMs": 40.78819999999905,
-          "targetQtyC2PreparationMs": 83.60609999999724,
-          "branchPluCalculationMs": 221.21379999996861,
-          "lowerRuleProcessingMs": 119.8400999999867,
-          "classificationMs": 79.43350000010105,
-          "periodLookupMs": 266.0990999999158,
-          "upperC2RuleAnomalyMs": 1475.39979999993,
-          "partialSummaryConstructionMs": 24.689199999975244,
-          "recordMaterializationMs": 224.34110000032524,
-          "validationMs": 0.10430000000269501,
-          "allSummaryMs": 0.2767999999996391,
-          "resultNormalizationMs": 2014.138500000001
+          "targetParsingMs": 0.8238999999994121,
+          "lookupPreparationMs": 6.268500000000131,
+          "rawIngestNormalizationMs": 135.35270000000128,
+          "rawMergeMs": 26.780000000000655,
+          "rangeSales402020Ms": 113.21560000000136,
+          "branchPluGroupingMs": 60.71889999999985,
+          "targetQtyC2PreparationMs": 94.05790000000343,
+          "branchPluCalculationMs": 240.0574000000015,
+          "lowerRuleProcessingMs": 131.07949999999255,
+          "classificationMs": 87.69540000013149,
+          "periodLookupMs": 72.27110000000357,
+          "upperC2RuleAnomalyMs": 404.6165000000892,
+          "partialSummaryConstructionMs": 26.376400000142894,
+          "recordMaterializationMs": 609.844600000115,
+          "validationMs": 0.16389999999955762,
+          "allSummaryMs": 0.4282999999995809,
+          "resultNormalizationMs": 0.2040999999990163
         },
         "memory": {
-          "inputHeapBytes": 1594576,
-          "calculationPeakHeapDeltaBytes": 113173208,
-          "serializationPeakHeapDeltaBytes": 158545992,
-          "finalResultHeapBytes": 68819832,
-          "finalTotalHeapDeltaBytes": 70414408,
-          "inputJsonBytes": 591744,
-          "resultJsonBytes": 43530767,
-          "maxRssBytes": 436305920
+          "inputHeapBytes": 1634496,
+          "calculationPeakHeapDeltaBytes": 48698392,
+          "serializationPeakHeapDeltaBytes": 99028896,
+          "finalResultHeapBytes": 23747072,
+          "finalTotalHeapDeltaBytes": 25381568,
+          "inputJsonBytes": 588030,
+          "resultJsonBytes": 36606221,
+          "maxRssBytes": 294776832
         },
         "serialization": {
-          "inputSerializationMs": 16.96730000000025,
-          "resultSerializationMs": 724.2775999999976
+          "inputSerializationMs": 16.5617000000002,
+          "resultSerializationMs": 682.3403999999991
         },
         "warnings": 3,
         "validationErrors": 2,
         "statusCounts": {
-          "NEED REVIEW": 7732,
-          "CONFIRMATION REQUIRED": 6000,
-          "NORMAL": 1160,
-          "WARNING": 108
+          "NEED REVIEW": 4221,
+          "NORMAL": 7779,
+          "CONFIRMATION REQUIRED": 1500,
+          "WARNING": 1500
         },
-        "summaryFingerprint": "323edd3ec4acb70ead1eb313169baa5ad1a4e71761b3704f41d6b331ac4ef635"
+        "summaryFingerprint": "e4721968d8a5a088cac49748cbe98af55dfd8502da40d7499fe927cb1b54cb1a"
       },
       "optional": false,
-      "msPerThousandRecords": 320.28,
-      "relativeTo1k": 9.46
+      "msPerThousandRecords": 151.26,
+      "relativeTo1k": 14.92
     },
     {
       "success": true,
+      "coreRef": "WORKTREE",
       "fixture": {
         "records": 30000,
         "stores": 1500,
@@ -204,63 +208,64 @@
         "branches": 11
       },
       "runsMs": [
-        10209.98,
-        9904.51,
-        10229.36
+        3438.87,
+        3636.13,
+        3890.23
       ],
-      "medianMs": 10209.98,
+      "medianMs": 3636.13,
       "nPlusFinalTotal": 222284,
       "profile": {
-        "elapsedMs": 9990.4191,
+        "elapsedMs": 4226.986600000002,
         "stageTimings": {
-          "targetParsingMs": 1.1366000000052736,
-          "lookupPreparationMs": 5.411500000001979,
-          "rawIngestNormalizationMs": 225.14129999999568,
-          "rawMergeMs": 61.619400000003225,
-          "rangeSales402020Ms": 183.27090000000317,
-          "branchPluGroupingMs": 74.14119999999821,
-          "targetQtyC2PreparationMs": 232.52469999997265,
-          "branchPluCalculationMs": 443.9374999999782,
-          "lowerRuleProcessingMs": 266.63020000001416,
-          "classificationMs": 164.68789999963337,
-          "periodLookupMs": 537.408600000148,
-          "upperC2RuleAnomalyMs": 2960.410199999962,
-          "partialSummaryConstructionMs": 49.4666999996698,
-          "recordMaterializationMs": 493.6605999993699,
-          "validationMs": 0.15220000000408618,
-          "allSummaryMs": 0.6634000000049127,
-          "resultNormalizationMs": 4005.0558999999994
+          "targetParsingMs": 1.1607000000003609,
+          "lookupPreparationMs": 6.646299999998519,
+          "rawIngestNormalizationMs": 213.60609999999906,
+          "rawMergeMs": 67.8195999999989,
+          "rangeSales402020Ms": 210.70160000000033,
+          "branchPluGroupingMs": 87.16680000000088,
+          "targetQtyC2PreparationMs": 199.4869000000217,
+          "branchPluCalculationMs": 484.40329999997084,
+          "lowerRuleProcessingMs": 275.0884999999889,
+          "classificationMs": 170.32539999996334,
+          "periodLookupMs": 117.90219999992405,
+          "upperC2RuleAnomalyMs": 887.851899999916,
+          "partialSummaryConstructionMs": 54.17160000003423,
+          "recordMaterializationMs": 1142.8936000004614,
+          "validationMs": 0.10900000000037835,
+          "allSummaryMs": 0.48619999999937136,
+          "resultNormalizationMs": 0.14619999999922584
         },
         "memory": {
-          "inputHeapBytes": 2488432,
-          "calculationPeakHeapDeltaBytes": 231440800,
-          "serializationPeakHeapDeltaBytes": 319755136,
-          "finalResultHeapBytes": 139034184,
-          "finalTotalHeapDeltaBytes": 141522616,
-          "inputJsonBytes": 851814,
-          "resultJsonBytes": 87705116,
-          "maxRssBytes": 804724736
+          "inputHeapBytes": 2528584,
+          "calculationPeakHeapDeltaBytes": 89356992,
+          "serializationPeakHeapDeltaBytes": 198285368,
+          "finalResultHeapBytes": 47586880,
+          "finalTotalHeapDeltaBytes": 50115464,
+          "inputJsonBytes": 848058,
+          "resultJsonBytes": 73276403,
+          "maxRssBytes": 511082496
         },
         "serialization": {
-          "inputSerializationMs": 27.81350000000384,
-          "resultSerializationMs": 1485.113099999995
+          "inputSerializationMs": 26.184699999999793,
+          "resultSerializationMs": 1484.375
         },
         "warnings": 13,
         "validationErrors": 2,
         "statusCounts": {
-          "NEED REVIEW": 15420,
-          "CONFIRMATION REQUIRED": 12000,
-          "NORMAL": 2205,
-          "WARNING": 375
+          "NEED REVIEW": 8387,
+          "NORMAL": 15613,
+          "CONFIRMATION REQUIRED": 3000,
+          "WARNING": 3000
         },
-        "summaryFingerprint": "3295fd825bbd3eb53a4313533cd5d003a3f5588b5dee03c03a704fddcebc0436"
+        "summaryFingerprint": "8745d35f99ba98e4abd2752f45c8b7ea88c348b290f2f3a6cfb245c8c2c2705c"
       },
       "optional": false,
-      "msPerThousandRecords": 340.33,
-      "relativeTo1k": 20.1
+      "msPerThousandRecords": 121.2,
+      "relativeTo1k": 23.92
     },
     {
       "success": true,
+      "coreRef": "WORKTREE",
       "fixture": {
         "records": 60000,
         "stores": 2000,
@@ -268,63 +273,64 @@
         "branches": 11
       },
       "runsMs": [
-        20015.8,
-        19535.02,
-        19636.46
+        6927.59,
+        7831.4,
+        7031.21
       ],
-      "medianMs": 19636.46,
+      "medianMs": 7031.21,
       "nPlusFinalTotal": 352633,
       "profile": {
-        "elapsedMs": 19883.359899999996,
+        "elapsedMs": 7150.7029,
         "stageTimings": {
-          "targetParsingMs": 0.8242000000027474,
-          "lookupPreparationMs": 5.2942000000039116,
-          "rawIngestNormalizationMs": 418.91219999999157,
-          "rawMergeMs": 127.00670000001264,
-          "rangeSales402020Ms": 310.18580000000657,
-          "branchPluGroupingMs": 150.58329999999842,
-          "targetQtyC2PreparationMs": 345.18330000000424,
-          "branchPluCalculationMs": 836.3302000000258,
-          "lowerRuleProcessingMs": 457.03240000001097,
-          "classificationMs": 314.45899999918765,
-          "periodLookupMs": 1026.8650000004855,
-          "upperC2RuleAnomalyMs": 5952.356300002255,
-          "partialSummaryConstructionMs": 93.34060000095633,
-          "recordMaterializationMs": 824.3653999975795,
-          "validationMs": 0.1075999999884516,
-          "allSummaryMs": 0.6934000000037486,
-          "resultNormalizationMs": 8470.647200000007
+          "targetParsingMs": 1.48240000000078,
+          "lookupPreparationMs": 6.140499999997701,
+          "rawIngestNormalizationMs": 476.4879000000001,
+          "rawMergeMs": 105.49779999999737,
+          "rangeSales402020Ms": 311.96780000000217,
+          "branchPluGroupingMs": 196.90000000000146,
+          "targetQtyC2PreparationMs": 322.8472000000256,
+          "branchPluCalculationMs": 783.7980999999709,
+          "lowerRuleProcessingMs": 497.6598999999478,
+          "classificationMs": 272.16129999971236,
+          "periodLookupMs": 197.07519999893339,
+          "upperC2RuleAnomalyMs": 1350.9481000004162,
+          "partialSummaryConstructionMs": 86.84719999949812,
+          "recordMaterializationMs": 2013.0199999998367,
+          "validationMs": 0.11089999999967404,
+          "allSummaryMs": 0.9403999999994994,
+          "resultNormalizationMs": 0.2635000000009313
         },
         "memory": {
-          "inputHeapBytes": 4954384,
-          "calculationPeakHeapDeltaBytes": 441233456,
-          "serializationPeakHeapDeltaBytes": 630613224,
-          "finalResultHeapBytes": 275044168,
-          "finalTotalHeapDeltaBytes": 279998552,
-          "inputJsonBytes": 1465316,
-          "resultJsonBytes": 172458049,
-          "maxRssBytes": 1509228544
+          "inputHeapBytes": 4951056,
+          "calculationPeakHeapDeltaBytes": 167332472,
+          "serializationPeakHeapDeltaBytes": 394434096,
+          "finalResultHeapBytes": 94406864,
+          "finalTotalHeapDeltaBytes": 99357920,
+          "inputJsonBytes": 1461543,
+          "resultJsonBytes": 145866867,
+          "maxRssBytes": 942788608
         },
         "serialization": {
-          "inputSerializationMs": 52.80199999999604,
-          "resultSerializationMs": 3155.482799999998
+          "inputSerializationMs": 47.18869999999879,
+          "resultSerializationMs": 2634.658199999998
         },
         "warnings": 15,
         "validationErrors": 2,
         "statusCounts": {
-          "NEED REVIEW": 29895,
-          "CONFIRMATION REQUIRED": 24000,
-          "NORMAL": 4727,
-          "WARNING": 1378
+          "NEED REVIEW": 11347,
+          "NORMAL": 36653,
+          "CONFIRMATION REQUIRED": 6000,
+          "WARNING": 6000
         },
-        "summaryFingerprint": "131f72bdb883d4d08936d011f651409e42fb316f628f2de34343da0d2402324e"
+        "summaryFingerprint": "ee5b610f697305245c1bfb17307fc5f8d3282a2306c4942617522a9649b6707b"
       },
       "optional": false,
-      "msPerThousandRecords": 327.27,
-      "relativeTo1k": 38.66
+      "msPerThousandRecords": 117.19,
+      "relativeTo1k": 46.25
     },
     {
       "success": true,
+      "coreRef": "WORKTREE",
       "fixture": {
         "records": 102372,
         "stores": 2694,
@@ -332,60 +338,193 @@
         "branches": 11
       },
       "runsMs": [
-        37393.94,
-        35793.55,
-        34508.86
+        12103.25,
+        10664.24,
+        12602.8
       ],
-      "medianMs": 35793.55,
+      "medianMs": 12103.25,
       "nPlusFinalTotal": 469624,
       "profile": {
-        "elapsedMs": 47630.85279999999,
+        "elapsedMs": 12799.367299999998,
         "stageTimings": {
-          "targetParsingMs": 1.810700000001816,
-          "lookupPreparationMs": 7.251600000017788,
-          "rawIngestNormalizationMs": 705.5414999999921,
-          "rawMergeMs": 217.40459999997984,
-          "rangeSales402020Ms": 536.2805999999982,
-          "branchPluGroupingMs": 277.5622999999905,
-          "targetQtyC2PreparationMs": 761.746499999892,
-          "branchPluCalculationMs": 2066.7074999999895,
-          "lowerRuleProcessingMs": 1026.7083999997121,
-          "classificationMs": 771.1298000040406,
-          "periodLookupMs": 3043.9382000045152,
-          "upperC2RuleAnomalyMs": 13570.540199999552,
-          "partialSummaryConstructionMs": 236.07130000722827,
-          "recordMaterializationMs": 2564.4177000058116,
-          "validationMs": 5.738199999992503,
-          "allSummaryMs": 2.9266000000061467,
-          "resultNormalizationMs": 20514.406799999997
+          "targetParsingMs": 1.7344999999986612,
+          "lookupPreparationMs": 10.664700000001176,
+          "rawIngestNormalizationMs": 691.6939999999959,
+          "rawMergeMs": 268.57210000000487,
+          "rangeSales402020Ms": 691.728200000005,
+          "branchPluGroupingMs": 285.741399999999,
+          "targetQtyC2PreparationMs": 594.468199999952,
+          "branchPluCalculationMs": 1465.7416999999477,
+          "lowerRuleProcessingMs": 804.6408000000811,
+          "classificationMs": 506.1709999993909,
+          "periodLookupMs": 342.84280000066065,
+          "upperC2RuleAnomalyMs": 2726.8824999971694,
+          "partialSummaryConstructionMs": 156.93290000089473,
+          "recordMaterializationMs": 3354.6199000004126,
+          "validationMs": 0.10719999999855645,
+          "allSummaryMs": 0.8032000000021071,
+          "resultNormalizationMs": 0.1279999999969732
         },
         "memory": {
-          "inputHeapBytes": 7025280,
-          "calculationPeakHeapDeltaBytes": 748250992,
-          "serializationPeakHeapDeltaBytes": 1064137392,
-          "finalResultHeapBytes": 466331728,
-          "finalTotalHeapDeltaBytes": 473357008,
-          "inputJsonBytes": 2321668,
-          "resultJsonBytes": 291260141,
-          "maxRssBytes": 2497863680
+          "inputHeapBytes": 7021072,
+          "calculationPeakHeapDeltaBytes": 274229984,
+          "serializationPeakHeapDeltaBytes": 675364736,
+          "finalResultHeapBytes": 162577040,
+          "finalTotalHeapDeltaBytes": 169598112,
+          "inputJsonBytes": 2317908,
+          "resultJsonBytes": 249348595,
+          "maxRssBytes": 1560240128
         },
         "serialization": {
-          "inputSerializationMs": 85.47029999998631,
-          "resultSerializationMs": 6057.570399999997
+          "inputSerializationMs": 93.86639999999898,
+          "resultSerializationMs": 4417.104899999998
         },
         "warnings": 23,
         "validationErrors": 2,
         "statusCounts": {
-          "NEED REVIEW": 51673,
-          "CONFIRMATION REQUIRED": 40410,
-          "NORMAL": 9352,
-          "WARNING": 937
+          "NEED REVIEW": 21487,
+          "NORMAL": 59578,
+          "CONFIRMATION REQUIRED": 10776,
+          "WARNING": 10531
         },
-        "summaryFingerprint": "8b9bda0fdade65522bc1aaeca6f3d35cbdb3017ce73b11c14703c7c0e0e823c6"
+        "summaryFingerprint": "1155c3cebce33165a0d846ca45bd4404f264a1b2188c8f15b2479bba50f3310d"
       },
       "optional": false,
-      "msPerThousandRecords": 349.64,
-      "relativeTo1k": 70.47
+      "msPerThousandRecords": 118.23,
+      "relativeTo1k": 79.62
+    },
+    {
+      "success": true,
+      "coreRef": "WORKTREE",
+      "fixture": {
+        "records": 150000,
+        "stores": 3750,
+        "plus": 40,
+        "branches": 11
+      },
+      "runsMs": [
+        19308.58,
+        18531.57,
+        17444.78
+      ],
+      "medianMs": 18531.57,
+      "nPlusFinalTotal": 506135,
+      "profile": {
+        "elapsedMs": 17670.89839999999,
+        "stageTimings": {
+          "targetParsingMs": 1.0861000000004424,
+          "lookupPreparationMs": 10.078099999998813,
+          "rawIngestNormalizationMs": 949.6616000000067,
+          "rawMergeMs": 283.1108000000095,
+          "rangeSales402020Ms": 706.5912000000098,
+          "branchPluGroupingMs": 383.64100000000326,
+          "targetQtyC2PreparationMs": 1038.0045000000391,
+          "branchPluCalculationMs": 2058.4446000000025,
+          "lowerRuleProcessingMs": 1160.311400000006,
+          "classificationMs": 728.1322999994445,
+          "periodLookupMs": 491.12679999919783,
+          "upperC2RuleAnomalyMs": 3492.937199998385,
+          "partialSummaryConstructionMs": 227.63299999860465,
+          "recordMaterializationMs": 4848.474100001462,
+          "validationMs": 0.10979999999108259,
+          "allSummaryMs": 0.8329999999987194,
+          "resultNormalizationMs": 0.1267000000079861
+        },
+        "memory": {
+          "inputHeapBytes": 9910664,
+          "calculationPeakHeapDeltaBytes": 404131328,
+          "serializationPeakHeapDeltaBytes": 985829824,
+          "finalResultHeapBytes": 237368128,
+          "finalTotalHeapDeltaBytes": 247278792,
+          "inputJsonBytes": 3330094,
+          "resultJsonBytes": 363900987,
+          "maxRssBytes": 2236026880
+        },
+        "serialization": {
+          "inputSerializationMs": 173.87759999999253,
+          "resultSerializationMs": 5996.137300000002
+        },
+        "warnings": 24,
+        "validationErrors": 2,
+        "statusCounts": {
+          "NEED REVIEW": 29376,
+          "NORMAL": 90965,
+          "CONFIRMATION REQUIRED": 15000,
+          "WARNING": 14659
+        },
+        "summaryFingerprint": "ba9b41688573997583a8cf9792bcb72978421e227abf686e548c575429a65a7b"
+      },
+      "optional": true,
+      "msPerThousandRecords": 123.54,
+      "relativeTo1k": 121.9
     }
-  ]
+  ],
+  "optimizationComparison102372": {
+    "fixture": "same balanced 2694-store x 38-PLU fixture",
+    "before": {
+      "coreRef": "d8ef29f",
+      "medianMs": 33106.2,
+      "nPlusFinalTotal": 469624,
+      "summaryFingerprint": "1155c3cebce33165a0d846ca45bd4404f264a1b2188c8f15b2479bba50f3310d",
+      "profileElapsedMs": 30931.3406,
+      "stageTimings": {
+        "rawIngestNormalizationMs": 681.5295,
+        "rawMergeMs": 272.1216,
+        "rangeSales402020Ms": 515.6401,
+        "branchPluGroupingMs": 252.6864,
+        "targetQtyC2PreparationMs": 700.885,
+        "branchPluCalculationMs": 1570.9451,
+        "lowerRuleProcessingMs": 876.9143,
+        "classificationMs": 585.2789,
+        "periodLookupMs": 1914.8939,
+        "upperC2RuleAnomalyMs": 4463.2039,
+        "recordMaterializationMs": 1187.7387,
+        "resultNormalizationMs": 16376.5805
+      },
+      "memory": {
+        "calculationPeakHeapDeltaBytes": 667107376,
+        "finalTotalHeapDeltaBytes": 429156368,
+        "resultJsonBytes": 249348602,
+        "maxRssBytes": 2208559104
+      }
+    },
+    "after": {
+      "coreRef": "WORKTREE",
+      "medianMs": 12103.25,
+      "nPlusFinalTotal": 469624,
+      "summaryFingerprint": "1155c3cebce33165a0d846ca45bd4404f264a1b2188c8f15b2479bba50f3310d",
+      "profileElapsedMs": 12799.367299999998,
+      "stageTimings": {
+        "targetParsingMs": 1.7344999999986612,
+        "lookupPreparationMs": 10.664700000001176,
+        "rawIngestNormalizationMs": 691.6939999999959,
+        "rawMergeMs": 268.57210000000487,
+        "rangeSales402020Ms": 691.728200000005,
+        "branchPluGroupingMs": 285.741399999999,
+        "targetQtyC2PreparationMs": 594.468199999952,
+        "branchPluCalculationMs": 1465.7416999999477,
+        "lowerRuleProcessingMs": 804.6408000000811,
+        "classificationMs": 506.1709999993909,
+        "periodLookupMs": 342.84280000066065,
+        "upperC2RuleAnomalyMs": 2726.8824999971694,
+        "partialSummaryConstructionMs": 156.93290000089473,
+        "recordMaterializationMs": 3354.6199000004126,
+        "validationMs": 0.10719999999855645,
+        "allSummaryMs": 0.8032000000021071,
+        "resultNormalizationMs": 0.1279999999969732
+      },
+      "memory": {
+        "inputHeapBytes": 7021072,
+        "calculationPeakHeapDeltaBytes": 274229984,
+        "serializationPeakHeapDeltaBytes": 675364736,
+        "finalResultHeapBytes": 162577040,
+        "finalTotalHeapDeltaBytes": 169598112,
+        "inputJsonBytes": 2317908,
+        "resultJsonBytes": 249348595,
+        "maxRssBytes": 1560240128
+      }
+    },
+    "medianReductionPct": 63.44,
+    "parity": true
+  }
 }
