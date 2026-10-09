@@ -1684,6 +1684,7 @@ function calculateProjectCore(input, observer) {
 
     var finalRecords = [], partials = [], seenBranchTarget = {}, branchStatsByGroupV50_ = {};
     var ruleMatchCacheV16_ = { upper:{}, buyer:{} };
+    var periodWindowCacheV16_ = {};
     var classificationWarnedV14 = {};
     var missingStores = 0, missingPlu = 0, missingProductMaster = 0, missingC2 = 0, missingTargetOgm = 0,
       badTq = 0, badAsq = 0, missingPeriod = 0, negativeFinal = 0, param2Confirm = 0, ruleConflictRecords = 0;
@@ -1800,8 +1801,17 @@ function calculateProjectCore(input, observer) {
 
         var periodStarted_ = profileStart_();
         var periodRangeSales = normalizeRangeSalesV17_(r.rangeSales);
-        var winNas = resolveWindowV3_(periodeLookup, promo, periodRangeSales, DISTRIBUTION_NASIONAL, projectStart);
-        var winTitip = resolveWindowV3_(periodeLookup, promo, periodRangeSales, DISTRIBUTION_TITIP, projectStart);
+        var periodCacheKeyV16_ = normV2_(periodRangeSales) || 'ALL';
+        var cachedWindowsV16_ = periodWindowCacheV16_[periodCacheKeyV16_];
+        if (!cachedWindowsV16_) {
+          cachedWindowsV16_ = {
+            nas:resolveWindowV3_(periodeLookup, promo, periodRangeSales, DISTRIBUTION_NASIONAL, projectStart),
+            titip:resolveWindowV3_(periodeLookup, promo, periodRangeSales, DISTRIBUTION_TITIP, projectStart)
+          };
+          periodWindowCacheV16_[periodCacheKeyV16_] = cachedWindowsV16_;
+        }
+        var winNas = cachedWindowsV16_.nas;
+        var winTitip = cachedWindowsV16_.titip;
         var selectedWin = r.distributionType === DISTRIBUTION_TITIP ? winTitip :
           (r.distributionType === DISTRIBUTION_NASIONAL ? winNas : null);
         if (!selectedWin) {
