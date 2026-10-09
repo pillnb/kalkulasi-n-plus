@@ -375,6 +375,11 @@ function jsonSafeForClient_(value) {
   return value;
 }
 
+function clientDateValue_(value) {
+  if (value instanceof Date) return isNaN(value.getTime()) ? '' : value.toISOString();
+  return value;
+}
+
 function normV2_(v) {
   return String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, ' ');
 }
@@ -1850,10 +1855,10 @@ function calculateProjectCore(input, observer) {
           nPlusAfterReview: n, nPlusAfterSND: '', reviewStatus: r.status === 'NORMAL' ? 'NOT_REVIEWED' : 'PENDING', sndAction: '', sndMatchStatus: '',
           ruleBoundsJson: JSON.stringify(anomaly.bounds || {}), staticFlagsJson: JSON.stringify(anomaly.staticFlags || []),
           ruleMatched: anomaly.ruleMatched || '', ruleExplanation: anomaly.explanation.join(' | '), targetOgm: targetOgm,
-          calculationWindowNasStart: r.calcWindow && r.calcWindow.nas ? r.calcWindow.nas.startDate : '',
-          calculationWindowNasEnd: r.calcWindow && r.calcWindow.nas ? r.calcWindow.nas.endDate : '',
-          calculationWindowTitipStart: r.calcWindow && r.calcWindow.titip ? r.calcWindow.titip.startDate : '',
-          calculationWindowTitipEnd: r.calcWindow && r.calcWindow.titip ? r.calcWindow.titip.endDate : '',
+          calculationWindowNasStart: r.calcWindow && r.calcWindow.nas ? clientDateValue_(r.calcWindow.nas.startDate) : '',
+          calculationWindowNasEnd: r.calcWindow && r.calcWindow.nas ? clientDateValue_(r.calcWindow.nas.endDate) : '',
+          calculationWindowTitipStart: r.calcWindow && r.calcWindow.titip ? clientDateValue_(r.calcWindow.titip.startDate) : '',
+          calculationWindowTitipEnd: r.calcWindow && r.calcWindow.titip ? clientDateValue_(r.calcWindow.titip.endDate) : '',
           calculationWindowPromo: promo,
           sourceRangeSales: r.sourceRangeSales, sourceJenis: r.sourceJenis, sourceType: r.sourceType, sourceSpd: r.sourceSpd, sourceHk: r.sourceHk, sourceTanggalBuka: r.sourceTanggalBuka,
           sourceAsq: r.sourceAsq, sourceContAsqPct: r.sourceContAsqPct, sourceTargetQty: r.sourceTargetQty,
@@ -1861,8 +1866,8 @@ function calculateProjectCore(input, observer) {
           buyer: r.buyer || '', kategori: r.kategori || '', subKategori: r.subKategori || '',
           divisi: r.divisi || '', prinsipal: r.prinsipal || '', tag: r.tag || '',
           targetBranch: targetBranch, masterRangeSales: r.masterRangeSales || '', masterAreaToko: r.masterAreaToko || '',
-          calculationWindowStart: r.calcWindow && r.calcWindow.selected ? r.calcWindow.selected.startDate : '',
-          calculationWindowEnd: r.calcWindow && r.calcWindow.selected ? r.calcWindow.selected.endDate : '',
+          calculationWindowStart: r.calcWindow && r.calcWindow.selected ? clientDateValue_(r.calcWindow.selected.startDate) : '',
+          calculationWindowEnd: r.calcWindow && r.calcWindow.selected ? clientDateValue_(r.calcWindow.selected.endDate) : '',
           periodRuleKey: r.calcWindow && r.calcWindow.selected ? r.calcWindow.selected.ruleKey : '',
           productMasterFound: r.productMasterFound || 'NO',
           rangeSalesRank: r.rangeSalesRank === undefined ? '' : r.rangeSalesRank,
@@ -1906,7 +1911,7 @@ function calculateProjectCore(input, observer) {
     performanceV50_.serverBeforeResponseMs = nowMs_() - coreStartedMs_;
 
     var resultNormalizationStarted_ = profileStart_();
-    var calculationResponse = jsonSafeForClient_({
+    var calculationResponse = {
       success: true, records: finalRecords, warnings: warnings, duplicates: merged.duplicates,
       partials: partials, summary: allSummaryResult, branches: targetParsed.branches,
       branchStatsByGroup: branchStatsByGroupV50_,
@@ -1932,7 +1937,7 @@ function calculateProjectCore(input, observer) {
           sourceSnapshotWritesBeforeResponse: 0
         },
         blockingValidationCount: validations.filter(function (x) { return x.level === 'error'; }).length }
-    });
+    };
   profileEnd_('resultNormalizationMs', resultNormalizationStarted_);
   calculationResponse.stats = {
     rawIngestMs: performanceV50_.rawIngestMs,
