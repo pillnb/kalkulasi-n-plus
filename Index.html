@@ -6231,6 +6231,16 @@
     saveInProgress: false,
     savedAuditLength: 0,
 
+    // Full calculation rows exist only for the active browser session until
+    // the user explicitly saves. These checkpoints are not durable state.
+    hasLiveCalculationSession: false,
+    sessionWorkflow: {
+      consolidation: null,
+      snd: null,
+      resume: null,
+      finalization: null
+    },
+
     // Bulk Review V15 — local UI selection + preview only.
     selectedRecordIds: new Set(),
     bulkPreview: null,
@@ -17973,7 +17983,7 @@
       }else{
         info.innerHTML=
           '<strong style="color:var(--success)">Review selesai</strong> • Tidak ada review tertunda. '+
-          (state.isDirty?'Klik Save sebelum lanjut ke SND.':'Siap lanjut ke SND.');
+          (state.hasLiveCalculationSession?'Siap lanjut ke SND pada session aktif.':(state.isDirty?'Klik Save sebelum lanjut ke SND.':'Siap lanjut ke SND.'));
       }
     }
 
@@ -17997,7 +18007,7 @@
 
       var rows=pendingProjectRows38();
       if(!rows.length){
-        showStatus('Tidak ada Pending Review tersisa. Project dapat dilanjutkan setelah perubahan tersimpan.','success');
+        showStatus(state.hasLiveCalculationSession?'Tidak ada Pending Review tersisa. Session dapat langsung dilanjutkan ke SND.':'Tidak ada Pending Review tersisa. Project dapat dilanjutkan setelah perubahan tersimpan.','success');
         updateDecisionUi38();
         return;
       }
@@ -18016,7 +18026,7 @@
         'N+ Final tidak akan berubah. Warning sistem tetap tersimpan pada record sebagai jejak audit. '+
         'NASIONAL: '+formatNumber(areaCounts.NASIONAL)+' • TITIP: '+formatNumber(areaCounts.TITIP)+
         (areaCounts.OTHER?' • Lainnya: '+formatNumber(areaCounts.OTHER):'')+
-        '. Setelah konfirmasi, klik Save sebelum lanjut ke SND.';
+        (state.hasLiveCalculationSession?'. Setelah konfirmasi, session dapat langsung dilanjutkan ke SND.':'. Setelah konfirmasi, klik Save sebelum lanjut ke SND.');
 
       var ok=await appConfirmV2_(
         'Confirm All Remaining Review',
@@ -18082,7 +18092,7 @@
       window.refreshReviewMutationV44_();
 
       showStatus(
-        formatNumber(rows.length)+' record berhasil ditandai Reviewed/Accepted tanpa mengubah N+. Klik Save project sebelum lanjut ke SND.',
+        formatNumber(rows.length)+' record berhasil ditandai Reviewed/Accepted tanpa mengubah N+. '+(state.hasLiveCalculationSession?'Session dapat langsung dilanjutkan ke SND.':'Klik Save project sebelum lanjut ke SND.'),
         'success'
       );
     }catch(e){
@@ -18141,6 +18151,394 @@
 
   window.updateReviewDecisionUiV38_=updateDecisionUi38;
   document.addEventListener('DOMContentLoaded',function(){setTimeout(updateDecisionUi38,0);});
+
+(function(){
+  'use strict';
+
+  var historicalClearWorkingStateV55_=window.clearWorkingState;
+  var historicalConfirmResetSessionV55_=window.confirmResetSession;
+  var historicalProcessCalculationsV55_=window.processCalculations;
+  var historicalResumeProjectV55_=window.resumeProject;
+  var historicalRunConsolidationV55_=window.runConsolidation;
+  var historicalUploadSndV55_=window.uploadSndFeedbackFile;
+  var historicalMatchSndV55_=window.runSndMatch;
+  var historicalProcessSndV55_=window.runSndProcess;
+  var historicalRenderSndV55_=window.renderSndFeedbackView;
+  var historicalMarkSndNotNeededV55_=window.markSndNotNeeded;
+
+  var DEFAULT_BRANCH_MAP_V55_={
+    SCZ1:'BKS',SEZ1:'MKS',SFZ1:'MDN',SGZ1:'SMD',SHZ1:'BTG',SLZ1:'PSN',
+    SNZ1:'ABN',SOZ1:'PLU2',SQZ1:'BYL',SRZ1:'KDR2',SSZ1:'MDO2'
+  };
+
+  function normV55_(value){
+    return String(value==null?'':value).trim().toUpperCase().replace(/\s+/g,' ');
+  }
+
+  function areaV55_(value){
+    var v=normV55_(value);
+    if(v==='TITIP'||v.indexOf('TITIP')>=0)return'TITIP';
+    if(v==='NASIONAL'||v.indexOf('NASIONAL')>=0||v.indexOf('REGULER')>=0)return'NASIONAL';
+    return'';
+  }
+
+  function pluV55_(value){
+    return String(value==null?'':value).trim().replace(/^'+/,'').replace(/\.0+$/,'');
+  }
+
+  function actionV55_(value){
+    var v=normV55_(value);
+    if(v==='SETTING N+'||v==='SETTING N PLUS'||v==='SETTING NPLUS')return'Setting N+';
+    if(v==='ALOKASI WH'||v==='ALOKASI WAREHOUSE')return'Alokasi WH';
+    return'';
+  }
+
+  function presentNumberV55_(value){
+    if(value===null||value===undefined||value==='')return null;
+    var n=Number(value);
+    return Number.isFinite(n)?n:null;
+  }
+
+  function reviewedValueV55_(row){
+    var value=presentNumberV55_(row&&row.nAfterReview);
+    if(value===null)value=presentNumberV55_(row&&row.nAdjusted);
+    if(value===null)value=presentNumberV55_(row&&row.nCalculated);
+    return value===null?0:value;
+  }
+
+  function emptySessionWorkflowV55_(){
+    return {consolidation:null,snd:null,resume:null,finalization:null};
+  }
+
+  function resetSessionWorkflowV55_(){
+    state.hasLiveCalculationSession=false;
+    state.sessionWorkflow=emptySessionWorkflowV55_();
+    state.sessionSndIndexV55_=null;
+  }
+
+  function startSessionWorkflowV55_(){
+    state.hasLiveCalculationSession=true;
+    state.sessionWorkflow=emptySessionWorkflowV55_();
+    state.sessionWorkflow.snd={byArea:{NASIONAL:[],TITIP:[]},notRequired:false};
+    state.sessionSndIndexV55_=null;
+    state.currentProjectMeta=state.currentProjectMeta||{};
+    state.currentProjectMeta.consolidationStatus='';
+    state.currentProjectMeta.sndStatus='';
+    state.currentProjectMeta.resumeStatus='';
+  }
+
+  function isLiveSessionV55_(){
+    return state.hasLiveCalculationSession===true&&Array.isArray(state.rows)&&state.rows.length>0;
+  }
+
+  function pendingReviewV55_(row){
+    var status=normV55_(row&&row.status).replace(/_/g,' ');
+    var review=normV55_(row&&row.reviewStatus).replace(/_/g,' ');
+    var resolved=review==='RESOLVED'||review==='CONFIRMED'||status==='FINALIZED';
+    return !resolved&&(review==='PENDING'||['NEED REVIEW','WARNING','EXCEPTION','CONFIRMATION REQUIRED'].indexOf(status)>=0);
+  }
+
+  function classificationCountsV55_(){
+    return (state.rows||[]).reduce(function(out,row){
+      var area=areaV55_(row&&row.distributionType);
+      if(area==='NASIONAL')out.national++;
+      else if(area==='TITIP')out.titip++;
+      else out.unclassified++;
+      return out;
+    },{national:0,titip:0,unclassified:0});
+  }
+
+  function assertSndPrerequisitesV55_(){
+    var counts=classificationCountsV55_();
+    if(!state.sessionWorkflow.consolidation||state.sessionWorkflow.consolidation.status!=='COMPLETED')throw new Error('Consolidation/Classification belum selesai.');
+    if(counts.unclassified>0)throw new Error('Classification Nasional/Titip belum lengkap.');
+    var pending=(state.rows||[]).filter(pendingReviewV55_).length;
+    if(pending)throw new Error('Masih ada '+pending+' record Pending Review.');
+    return counts;
+  }
+
+  function addSessionAuditV55_(action,reason,oldValue,newValue){
+    state.auditLog=state.auditLog||[];
+    state.auditLog.push({
+      timestamp:new Date().toISOString(),action:action,user:CURRENT_USER_NAME,
+      recordId:'',branchCode:'',kdStore:'',namaStore:'',plu:'',product:'',
+      oldValue:oldValue==null?'':oldValue,newValue:newValue==null?'':newValue,
+      adjustment:0,previousStatus:'',newStatus:'',reason:reason||''
+    });
+  }
+
+  function aliasesV55_(rawBranch,targetBranch){
+    var raw=normV55_(rawBranch),persisted=normV55_(targetBranch),mapped=normV55_(DEFAULT_BRANCH_MAP_V55_[raw]);
+    var set={};
+    function add(v){v=normV55_(v);if(v)set[v]=true;}
+    add(raw);add(persisted);add(mapped);
+    [persisted,mapped].forEach(function(v){if(/2$/.test(v))add(v.replace(/2$/,''));});
+    [raw,persisted,mapped].forEach(function(v){if(v==='BYL')add('BYI');if(v==='BYI')add('BYL');});
+    return Object.keys(set);
+  }
+
+  function branchKeyV55_(area,branch,plu){return areaV55_(area)+'|'+normV55_(branch)+'|'+pluV55_(plu);}
+
+  function buildSndIndexV55_(){
+    if(state.sessionSndIndexV55_)return state.sessionSndIndexV55_;
+    var index={branch:{},aliasRaw:{},branches:{},plus:{}};
+    (state.rows||[]).forEach(function(row){
+      var area=areaV55_(row.distributionType),raw=normV55_(row.branchCode),plu=pluV55_(row.plu);
+      if(!area||!raw||!plu)return;
+      index.plus[plu]=true;
+      aliasesV55_(raw,row.targetBranch).forEach(function(alias){
+        index.branches[alias]=true;
+        var aliasArea=area+'|'+alias;
+        if(!index.aliasRaw[aliasArea])index.aliasRaw[aliasArea]={};
+        index.aliasRaw[aliasArea][raw]=true;
+        var bk=branchKeyV55_(area,alias,plu);
+        if(!index.branch[bk])index.branch[bk]=[];
+        index.branch[bk].push(row);
+      });
+    });
+    state.sessionSndIndexV55_=index;
+    return index;
+  }
+
+  function sndStateV55_(){
+    state.sessionWorkflow=state.sessionWorkflow||emptySessionWorkflowV55_();
+    if(!state.sessionWorkflow.snd)state.sessionWorkflow.snd={byArea:{NASIONAL:[],TITIP:[]},notRequired:false};
+    if(!state.sessionWorkflow.snd.byArea)state.sessionWorkflow.snd.byArea={NASIONAL:[],TITIP:[]};
+    return state.sessionWorkflow.snd;
+  }
+
+  function requiredAreasV55_(){
+    var required={NASIONAL:false,TITIP:false};
+    (state.rows||[]).forEach(function(row){var area=areaV55_(row.distributionType);if(area)required[area]=true;});
+    return required;
+  }
+
+  function sndRollupV55_(){
+    var snd=sndStateV55_(),byArea={},total={total:0,pending:0,matched:0,unmatched:0,duplicate:0,conflict:0,processed:0};
+    ['TITIP','NASIONAL'].forEach(function(area){
+      var out={total:0,pending:0,matched:0,unmatched:0,duplicate:0,conflict:0,processed:0};
+      (snd.byArea[area]||[]).forEach(function(row){
+        var key=normV55_(row.matchStatus||'PENDING').toLowerCase();
+        out.total++;
+        if(Object.prototype.hasOwnProperty.call(out,key))out[key]++;
+        else out.pending++;
+      });
+      byArea[area]=out;
+      Object.keys(total).forEach(function(key){total[key]+=out[key];});
+    });
+    total.byArea=byArea;
+    return total;
+  }
+
+  function sndOverallV55_(){
+    var snd=sndStateV55_();
+    if(snd.notRequired)return'NOT_REQUIRED';
+    var required=requiredAreasV55_(),roll=sndRollupV55_(),needed=Object.keys(required).filter(function(a){return required[a];});
+    if(!needed.length)return'WAITING';
+    var done=needed.filter(function(area){
+      var x=roll.byArea[area];
+      return x.total>0&&x.processed===x.total&&!(x.pending+x.matched+x.unmatched+x.duplicate+x.conflict);
+    }).length;
+    return done===needed.length?'PROCESSED':(done>0?'PARTIAL':'WAITING');
+  }
+
+  function sessionSndResponseV55_(){
+    var snd=sndStateV55_(),rows=[];
+    ['TITIP','NASIONAL'].forEach(function(area){rows=rows.concat(snd.byArea[area]||[]);});
+    return {success:true,rows:rows,rollup:sndRollupV55_(),requiredAreas:requiredAreasV55_(),overallStatus:sndOverallV55_(),processedHistoryRows:rows.filter(function(r){return normV55_(r.matchStatus)==='PROCESSED';}),historyCount:0};
+  }
+
+  function matchSessionSndV55_(area){
+    area=areaV55_(area);var snd=sndStateV55_(),rows=snd.byArea[area]||[],index=buildSndIndexV55_();
+    var duplicateCount={},result={matched:0,matchedStores:0,unmatched:0,duplicate:0,conflict:0,currentBatchRows:rows.length,diagnostics:{missingBranches:[],missingPlus:[],projectSndBranches:Object.keys(index.branches).sort()}};
+    rows.forEach(function(row){
+      var key=branchKeyV55_(area,row.branch,row.plu);
+      duplicateCount[key]=(duplicateCount[key]||0)+1;
+    });
+    var missingBranch={},missingPlu={};
+    rows.forEach(function(row){
+      var branch=normV55_(row.branch),plu=pluV55_(row.plu),scope='BRANCH_PLU';
+      var key=branchKeyV55_(area,branch,plu);
+      var matches=index.branch[key]||[];
+      var rawBranches=Object.keys(index.aliasRaw[area+'|'+branch]||{});
+      row.matchedRowsV55_=matches;
+      row.matchedStoreCount=matches.length;
+      row.matchLevel=scope;
+      if(!branch||!plu){row.matchStatus='CONFLICT';row.matchNote='KEY_KOSONG';result.conflict++;}
+      else if(duplicateCount[key]>1){row.matchStatus='DUPLICATE';row.matchNote='DUPLICATE_DI_BATCH_TERBARU';result.duplicate++;}
+      else if(!actionV55_(row.sndAction)){row.matchStatus='CONFLICT';row.matchNote='ACTION_TIDAK_VALID';result.conflict++;}
+      else if(rawBranches.length>1){row.matchStatus='CONFLICT';row.matchNote='BRANCH_ALIAS_AMBIGUOUS_'+rawBranches.join('_');result.conflict++;}
+      else if(!matches.length){
+        row.matchStatus='UNMATCHED';result.unmatched++;
+        if(!index.branches[branch])missingBranch[branch]=true;
+        if(!index.plus[plu])missingPlu[plu]=true;
+        row.matchNote=!index.branches[branch]&&!index.plus[plu]?'BRANCH_DAN_PLU_TIDAK_ADA_DI_PROJECT':!index.branches[branch]?'BRANCH_TIDAK_ADA_DI_PROJECT':!index.plus[plu]?'PLU_TIDAK_ADA_DI_PROJECT':'KOMBINASI_BRANCH_PLU_TIDAK_ADA_DI_AREA_'+area;
+      }else{row.matchStatus='MATCHED';row.matchNote='MATCHED_'+matches.length+'_STORE';result.matched++;result.matchedStores+=matches.length;}
+    });
+    result.diagnostics.missingBranches=Object.keys(missingBranch).sort();
+    result.diagnostics.missingPlus=Object.keys(missingPlu).sort();
+    return result;
+  }
+
+  function processSessionSndV55_(area){
+    area=areaV55_(area);
+    var rows=sndStateV55_().byArea[area]||[];
+    assertSndPrerequisitesV55_();
+    if(rows.some(function(r){return ['CONFLICT','DUPLICATE'].indexOf(normV55_(r.matchStatus))>=0;}))throw new Error('Masih ada conflict/duplicate SND yang belum diselesaikan.');
+    var matched=rows.filter(function(r){return normV55_(r.matchStatus)==='MATCHED';});
+    if(!matched.length){
+      if(rows.length&&rows.every(function(r){return normV55_(r.matchStatus)==='PROCESSED';}))return{alreadyProcessed:true,processedFeedback:0,processedRecords:0,whZeroed:0,settingKept:0,changedFinalRecords:0,sndStatus:sndOverallV55_()};
+      throw new Error('Tidak ada feedback MATCHED pada batch terbaru '+area+'.');
+    }
+    var decisions=new Map();
+    matched.forEach(function(feedback){
+      var action=actionV55_(feedback.sndAction);
+      (feedback.matchedRowsV55_||[]).forEach(function(row){
+        if(decisions.has(row)&&decisions.get(row)!==action)throw new Error('Conflict SND: satu record terkena lebih dari satu keputusan pada batch yang sama.');
+        decisions.set(row,action);
+      });
+    });
+    var processedRecords=0,whZeroed=0,settingKept=0,changed=0,now=new Date().toISOString(),touched=new Set();
+    matched.forEach(function(feedback){
+      var action=actionV55_(feedback.sndAction),isWh=action==='Alokasi WH',oldTotal=0,newTotal=0;
+      (feedback.matchedRowsV55_||[]).forEach(function(row){
+        if(touched.has(row))return;
+        touched.add(row);
+        var old=Number(row.nFinal);if(!Number.isFinite(old))old=0;
+        var reviewed=reviewedValueV55_(row);
+        var pre=Math.max(0,Math.floor(reviewed+0.5)),post=isWh?0:pre;
+        row.preSndNFinal=pre;row.nAfterSND=post;row.nFinal=post;row.sndAction=action;
+        row.sndMatchStatus='PROCESSED';row.isWhAllocation=isWh;
+        oldTotal+=old;newTotal+=post;processedRecords++;
+        if(old!==post)changed++;
+        if(isWh)whZeroed++;else settingKept++;
+      });
+      feedback.matchStatus='PROCESSED';feedback.processedAt=now;feedback.processedBy=CURRENT_USER_NAME;
+      feedback.matchNote='PROCESSED_'+feedback.matchedStoreCount+'_STORE_'+(isWh?'ALOKASI_WH_TO_ZERO':'SETTING_N_PLUS');
+      addSessionAuditV55_('SND_ADJUSTMENT_'+area,action+' • Branch '+feedback.branch+' • PLU '+feedback.plu+' • '+feedback.matchedStoreCount+' store diproses.',oldTotal,newTotal);
+    });
+    var status=sndOverallV55_();
+    state.currentProjectMeta=state.currentProjectMeta||{};
+    state.currentProjectMeta.sndStatus=status;
+    markProjectDirty('Hasil SND session belum disimpan.');
+    return{alreadyProcessed:false,processedFeedback:matched.length,processedRecords:processedRecords,whZeroed:whZeroed,settingKept:settingKept,changedFinalRecords:changed,sndStatus:status};
+  }
+
+  function renderSessionSndV55_(){
+    var res=sessionSndResponseV55_(),roll=res.rollup,summary=document.getElementById('sndSummary'),table=document.getElementById('sndFeedbackTableContainer');
+    state.sndProcessedHistoryV49=res.processedHistoryRows;
+    if(typeof window.renderSndDecisionHistoryV49_==='function')window.renderSndDecisionHistoryV49_();
+    if(summary)summary.innerHTML=
+      '<div class="kpi-card"><div class="kpi-label">Status SND</div><div class="kpi-value" style="font-size:17px">'+escapeHtml(res.overallStatus)+'</div></div>'+
+      '<div class="kpi-card"><div class="kpi-label">Keputusan</div><div class="kpi-value">'+formatNumber(roll.total)+'</div></div>'+
+      '<div class="kpi-card success"><div class="kpi-label">Store Cocok</div><div class="kpi-value">'+formatNumber(res.rows.reduce(function(s,r){return s+(['MATCHED','PROCESSED'].indexOf(normV55_(r.matchStatus))>=0?Number(r.matchedStoreCount||0):0);},0))+'</div></div>'+
+      '<div class="kpi-card warning"><div class="kpi-label">Menunggu Proses</div><div class="kpi-value">'+formatNumber(roll.matched)+'</div></div>'+
+      '<div class="kpi-card red"><div class="kpi-label">Masalah</div><div class="kpi-value">'+formatNumber(roll.unmatched+roll.duplicate+roll.conflict)+'</div></div>';
+    ['TITIP','NASIONAL'].forEach(function(area){
+      var suffix=area==='TITIP'?'Titip':'Nasional',x=roll.byArea[area],required=res.requiredAreas[area];
+      var status=!required?'NOT REQUIRED':x.total&&x.processed===x.total?'PROCESSED':x.total?'IN PROGRESS':'WAITING';
+      var st=document.getElementById('sndStatus'+suffix+'V17'),mini=document.getElementById('sndMini'+suffix+'V17');
+      if(st)st.textContent=status;
+      if(mini)mini.innerHTML='<strong>'+formatNumber(x.total)+'</strong> keputusan • '+formatNumber(x.processed)+' diproses • '+formatNumber(x.unmatched+x.duplicate+x.conflict)+' masalah';
+    });
+    if(!table)return;
+    if(!res.rows.length){table.innerHTML=emptyState('Belum ada feedback','Upload file matrix TITIP atau NASIONAL pada kartu di atas.');return;}
+    var html='<table><thead><tr><th>Area</th><th>File</th><th>Branch</th><th>PLU</th><th>Aksi SND</th><th>Scope</th><th>Store Cocok</th><th>Status Match</th><th>Catatan</th><th>Diproses</th></tr></thead><tbody>';
+    res.rows.forEach(function(row){html+='<tr><td><strong>'+escapeHtml(row.feedbackArea)+'</strong></td><td>'+escapeHtml(row.sourceFileName||'-')+'</td><td><strong>'+escapeHtml(row.branch||'-')+'</strong></td><td>'+escapeHtml(row.plu||'-')+'</td><td>'+escapeHtml(row.sndAction||'-')+'</td><td>'+escapeHtml(row.matchLevel||'BRANCH_PLU')+'</td><td>'+formatNumber(row.matchedStoreCount||0)+'</td><td>'+statusBadge(row.matchStatus)+'</td><td>'+escapeHtml(row.matchNote||'-')+'</td><td>'+formatDateTime(row.processedAt)+'</td></tr>';});
+    table.innerHTML=html+'</tbody></table>';
+  }
+
+  window.clearWorkingState=function(options){
+    var result=historicalClearWorkingStateV55_.apply(this,arguments);resetSessionWorkflowV55_();return result;
+  };
+
+  window.confirmResetSession=function(){
+    var result=historicalConfirmResetSessionV55_.apply(this,arguments);resetSessionWorkflowV55_();return result;
+  };
+
+  window.processCalculations=async function(){
+    var previousRows=state.rows;
+    await historicalProcessCalculationsV55_.apply(this,arguments);
+    if(state.rows!==previousRows&&Array.isArray(state.rows)&&state.rows.length)startSessionWorkflowV55_();
+  };
+
+  window.resumeProject=async function(projectId,triggerButton){
+    var previousRows=state.rows;
+    await historicalResumeProjectV55_.apply(this,arguments);
+    if(state.rows!==previousRows&&String(state.currentProjectId||'')===String(projectId||''))resetSessionWorkflowV55_();
+  };
+
+  window.runConsolidation=function(){
+    if(!isLiveSessionV55_())return historicalRunConsolidationV55_.apply(this,arguments);
+    var counts=classificationCountsV55_();
+    state.sessionWorkflow.consolidation={status:'COMPLETED',all:state.rows.length,national:counts.national,titip:counts.titip,unclassified:counts.unclassified,completedAt:new Date().toISOString()};
+    state.currentProjectMeta=state.currentProjectMeta||{};
+    state.currentProjectMeta.consolidationStatus='COMPLETED';
+    state.currentProjectMeta.projectStage=counts.unclassified?'ALL_READY':'CLASSIFIED';
+    addSessionAuditV55_('CONSOLIDATION_SESSION','Session Consolidation dari classification hasil Calculation.','',counts.national+' Nasional / '+counts.titip+' Titip / '+counts.unclassified+' Unclassified');
+    markProjectDirty('Session Consolidation selesai dan belum disimpan.');
+    renderConsolidationView();
+    var note=document.getElementById('consolidationOutputNote');
+    if(note){note.style.display='flex';note.innerHTML='<i class="bi bi-check-circle-fill"></i><div><strong>Session Consolidation selesai.</strong> Hasil menggunakan classification yang sudah ada di Calculation. Tidak ada output Spreadsheet yang dibuat.</div>';}
+    updateProjectBarUI();
+    showStatus('Session Consolidation selesai: '+formatNumber(counts.national)+' Nasional, '+formatNumber(counts.titip)+' Titip, '+formatNumber(counts.unclassified)+' Unclassified.','success');
+  };
+
+  window.uploadSndFeedbackFile=async function(area){
+    if(!isLiveSessionV55_())return historicalUploadSndV55_.apply(this,arguments);
+    try{assertSndPrerequisitesV55_();}catch(preconditionError){showStatus(preconditionError.message||String(preconditionError),'warning');return;}
+    area=areaV55_(area);var suffix=area==='TITIP'?'Titip':'Nasional',input=document.getElementById('sndFeedbackFile'+suffix),file=input&&input.files&&input.files[0];
+    if(!file){showStatus('Pilih file feedback SND '+area+' terlebih dahulu.','warning');return;}
+    try{
+      var parsed=await window.parseSndWorkbookV32_(file,area),batch=state.currentProjectId+'_SESSION_SND_'+area+'_'+Date.now(),now=new Date().toISOString();
+      var rows=(parsed.rows||[]).map(function(row,index){return{feedbackId:batch+'_'+index,uploadedAt:now,feedbackArea:area,sourceFileName:file.name,uploadBatchId:batch,branch:String(row.branch||'').trim(),store:String(row.store||'').trim(),plu:pluV55_(row.plu),sndAction:actionV55_(row.sndAction),rawValue:row.rawValue,matchLevel:normV55_(row.matchLevel)==='STORE_PLU'?'STORE_PLU':'BRANCH_PLU',matchStatus:'PENDING',matchedStoreCount:0,matchNote:'CURRENT_BATCH',processedAt:'',processedBy:''};});
+      if(!rows.length)throw new Error('Tidak ada kombinasi Branch + PLU yang valid pada file feedback.');
+      sndStateV55_().byArea[area]=rows;sndStateV55_().notRequired=false;
+      state.currentProjectMeta=state.currentProjectMeta||{};state.currentProjectMeta.sndStatus='WAITING';
+      addSessionAuditV55_('SND_UPLOAD_'+area,'Session SND '+area+' dari '+file.name+'.','',rows.length+' decisions uploaded');
+      markProjectDirty('Feedback SND session belum disimpan.');renderSessionSndV55_();
+      showStatus(formatNumber(rows.length)+' keputusan SND '+area+' dimuat ke session. Klik Match untuk mencocokkan ke hasil Calculation.','success');
+    }catch(err){showStatus('Upload '+area+' gagal: '+(err.message||err),'danger');}
+  };
+
+  window.runSndMatch=async function(area){
+    if(!isLiveSessionV55_())return historicalMatchSndV55_.apply(this,arguments);
+    try{assertSndPrerequisitesV55_();var res=matchSessionSndV55_(area);state.currentProjectMeta=state.currentProjectMeta||{};state.currentProjectMeta.sndStatus=sndOverallV55_();markProjectDirty('Hasil matching SND session belum disimpan.');renderSessionSndV55_();showStatus('Match '+areaV55_(area)+': '+formatNumber(res.matched)+' matched ke '+formatNumber(res.matchedStores)+' store • '+formatNumber(res.unmatched)+' unmatched • '+formatNumber(res.duplicate)+' duplicate • '+formatNumber(res.conflict)+' conflict.',res.unmatched+res.duplicate+res.conflict?'warning':'success');}
+    catch(err){showStatus('Matching '+areaV55_(area)+' gagal: '+(err.message||err),'danger');}
+  };
+
+  window.runSndProcess=async function(area){
+    if(!isLiveSessionV55_())return historicalProcessSndV55_.apply(this,arguments);
+    try{var res=processSessionSndV55_(area);updateAllViews();renderSessionSndV55_();showStatus(formatNumber(res.processedFeedback)+' keputusan '+areaV55_(area)+' diproses ke '+formatNumber(res.processedRecords)+' record store • '+formatNumber(res.whZeroed)+' Alokasi WH → 0 • '+formatNumber(res.settingKept)+' Setting N+ dipertahankan. Status SND: '+res.sndStatus,'success');}
+    catch(err){showStatus('Process '+areaV55_(area)+' gagal: '+(err.message||err),'danger');}
+  };
+
+  window.renderSndFeedbackView=function(){
+    if(!isLiveSessionV55_())return historicalRenderSndV55_.apply(this,arguments);
+    renderSessionSndV55_();
+  };
+
+  window.markSndNotNeeded=async function(){
+    if(!isLiveSessionV55_())return historicalMarkSndNotNeededV55_.apply(this,arguments);
+    var counts=classificationCountsV55_(),pending=(state.rows||[]).filter(pendingReviewV55_).length;
+    if(!state.sessionWorkflow.consolidation||state.sessionWorkflow.consolidation.status!=='COMPLETED'){showStatus('Consolidation/Classification belum selesai.','warning');return;}
+    if(counts.unclassified){showStatus('Classification Nasional/Titip belum lengkap.','warning');return;}
+    if(pending){showStatus('Masih ada '+pending+' record Pending Review.','warning');return;}
+    var ok=await appConfirmV2_('SND tidak diperlukan','Project session akan menganggap SND sebagai NOT_REQUIRED.','Keputusan tetap belum tersimpan sampai Save dilakukan.','Tandai Tidak Perlu SND');
+    if(!ok)return;
+    sndStateV55_().notRequired=true;state.currentProjectMeta=state.currentProjectMeta||{};state.currentProjectMeta.sndStatus='NOT_REQUIRED';
+    addSessionAuditV55_('SND_NOT_REQUIRED','Session project dinyatakan tidak membutuhkan SND.','','NOT_REQUIRED');markProjectDirty('Keputusan SND session belum disimpan.');renderSessionSndV55_();updateProjectBarUI();showStatus('Session project ditandai tidak membutuhkan SND.','success');
+  };
+
+  window.sessionWorkflowV55_={
+    isLive:isLiveSessionV55_,start:startSessionWorkflowV55_,reset:resetSessionWorkflowV55_,
+    consolidate:function(){window.runConsolidation();return state.sessionWorkflow.consolidation;},
+    counts:classificationCountsV55_,pendingReview:pendingReviewV55_,assertSndReady:assertSndPrerequisitesV55_,buildSndIndex:buildSndIndexV55_,
+    matchSnd:matchSessionSndV55_,processSnd:processSessionSndV55_,sndSummary:sessionSndResponseV55_,
+    normalizeArea:areaV55_,normalizePlu:pluV55_,aliases:aliasesV55_
+  };
+})();
+
 })();
 </script>
 
