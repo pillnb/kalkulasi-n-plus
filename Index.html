@@ -18539,6 +18539,212 @@
   };
 })();
 
+(function(){
+  'use strict';
+
+  var historicalFinalizeReviewedV56_=window.finalizeReviewed;
+  var historicalRenderResumeV56_=window.renderResumeBranchView;
+  var historicalConfirmResumeV56_=window.confirmResumeBranch;
+  var historicalRenderFinalizationV56_=window.renderFinalizationView;
+  var historicalFinalizeProjectV56_=window.finalizeProjectNow;
+
+  function liveV56_(){
+    return !!(window.sessionWorkflowV55_&&window.sessionWorkflowV55_.isLive());
+  }
+
+  function presentNumberV56_(value){
+    if(value===null||value===undefined||value==='')return null;
+    var n=Number(value);
+    return Number.isFinite(n)?n:null;
+  }
+
+  function postSndValueV56_(row){
+    var value=presentNumberV56_(row&&row.nAfterSND);
+    if(value===null)value=presentNumberV56_(row&&row.nAfterReview);
+    if(value===null)value=presentNumberV56_(row&&row.nAdjusted);
+    if(value===null)value=presentNumberV56_(row&&row.nCalculated);
+    return value===null?0:value;
+  }
+
+  function sessionItemsV56_(rows){
+    var map={};
+    (rows||[]).forEach(function(row){
+      var plu=String(row&&row.plu||'').trim();
+      if(!plu||map[plu])return;
+      map[plu]={plu:plu,desc:row.desc||row.product||'',c2:row.c2};
+    });
+    return Object.keys(map).sort(function(a,b){return a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'});}).map(function(plu){return map[plu];});
+  }
+
+  function formatResumeDateV56_(value){
+    if(value===null||value===undefined||value==='')return'';
+    var raw=String(value).trim(),iso=raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s]|$)/);
+    if(iso)return iso[3]+'/'+iso[2]+'/'+iso[1];
+    var parsed=new Date(value);
+    if(!isNaN(parsed.getTime()))return String(parsed.getDate()).padStart(2,'0')+'/'+String(parsed.getMonth()+1).padStart(2,'0')+'/'+parsed.getFullYear();
+    return raw.replace(/\s+00:00:00\s+GMT[^\n]*$/i,'').replace(/T00:00:00(?:\.000)?(?:Z|[+-]\d{2}:?\d{2})?$/i,'');
+  }
+
+  function buildResumeV56_(){
+    var rows=state.rows||[],items=sessionItemsV56_(rows),national={},titip={},grand={};
+    items.forEach(function(item){grand[item.plu]=0;});
+    rows.forEach(function(row){
+      var branch=String(row&&row.branchCode||'').trim(),plu=String(row&&row.plu||'').trim();
+      if(!branch||!plu)return;
+      var area=window.sessionWorkflowV55_.normalizeArea(row.distributionType);
+      var bucket=area==='TITIP'?titip:(area==='NASIONAL'?national:null);
+      if(!bucket)return;
+      var value=Math.max(0,Math.floor(postSndValueV56_(row)+0.5));
+      if(!bucket[branch])bucket[branch]={};
+      bucket[branch][plu]=(bucket[branch][plu]||0)+value;
+      grand[plu]=(grand[plu]||0)+value;
+    });
+    function pack(map){return Object.keys(map).sort().map(function(branch){return{branch:branch,values:map[branch]};});}
+    var meta=state.currentProjectMeta||{},start=formatResumeDateV56_(meta.periodStart),end=formatResumeDateV56_(meta.periodEnd);
+    var period=start&&end?start+' s/d '+end:'';
+    return{title:[meta.promoName||meta.promoType||'RESUME BRANCH',period].filter(Boolean).join(' \u2022 '),items:items,national:pack(national),titip:pack(titip),grandTotal:grand};
+  }
+
+  function sessionReadinessV56_(){
+    var counts=window.sessionWorkflowV55_.counts(),pending=(state.rows||[]).filter(window.sessionWorkflowV55_.pendingReview).length;
+    var snd=window.sessionWorkflowV55_.sndSummary(),roll=snd.rollup||{};
+    var consolidation=!!(state.sessionWorkflow&&state.sessionWorkflow.consolidation&&state.sessionWorkflow.consolidation.status==='COMPLETED');
+    return{
+      consolidation:consolidation,
+      unclassified:counts.unclassified,
+      pendingReview:pending,
+      sndStatus:snd.overallStatus,
+      sndIssues:Number(roll.unmatched||0)+Number(roll.duplicate||0)+Number(roll.conflict||0),
+      sndRollup:roll
+    };
+  }
+
+  function assertResumeReadyV56_(){
+    var ready=sessionReadinessV56_();
+    if(!ready.consolidation)throw new Error('Consolidation/Classification belum selesai.');
+    if(ready.unclassified)throw new Error('Classification Nasional/Titip belum lengkap.');
+    if(ready.pendingReview)throw new Error('Masih ada '+ready.pendingReview+' record Pending Review.');
+    if(ready.sndStatus!=='PROCESSED'&&ready.sndStatus!=='NOT_REQUIRED')throw new Error('SND belum diproses atau ditandai NOT_REQUIRED.');
+    if(ready.sndIssues)throw new Error('Masih ada unmatched, duplicate, atau conflict SND yang belum diselesaikan.');
+    return ready;
+  }
+
+  function renderResumePivotV56_(pivot){
+    var container=document.getElementById('resumeBranchTableContainer'),metaEl=document.getElementById('resumeBranchMeta'),button=document.getElementById('btnConfirmResume');
+    if(!container)return;
+    if(!pivot||!pivot.items||!pivot.items.length){container.innerHTML=emptyState('Belum ada data','Selesaikan review dan SND terlebih dahulu.');return;}
+    if(metaEl)metaEl.textContent=(pivot.title||'Resume Branch')+' \u2022 '+formatNumber(pivot.items.length)+' PLU \u2022 session aktif, belum disimpan';
+    var items=pivot.items,nas=pivot.national||[],titip=pivot.titip||[],grand=pivot.grandTotal||{};
+    var html='<div class="resume-title">'+escapeHtml(pivot.title||'RESUME BRANCH')+'</div><div class="workbook-scroll"><table class="workbook-matrix"><thead><tr><th>BRANCH</th>'+items.map(function(item){return'<th>'+escapeHtml(item.plu)+'</th>';}).join('')+'<th>TOTAL</th></tr><tr><th></th>'+items.map(function(item){return'<th>'+escapeHtml(truncate(item.desc||'',24))+'</th>';}).join('')+'<th></th></tr></thead><tbody><tr class="resume-section-row"><td colspan="'+(items.length+2)+'">NASIONAL</td></tr>';
+    function rowHtml(row){var total=0,out='<tr><td class="identity">'+escapeHtml(row.branch)+'</td>';items.forEach(function(item){var value=numberOrZero((row.values||{})[item.plu]);total+=value;out+='<td>'+(value?formatNumber(value):'-')+'</td>';});return out+'<td>'+formatNumber(total)+'</td></tr>';}
+    nas.forEach(function(row){html+=rowHtml(row);});
+    html+='<tr class="resume-section-row titip"><td colspan="'+(items.length+2)+'">TOKO TITIP</td></tr>';
+    titip.forEach(function(row){html+=rowHtml(row);});
+    html+='<tr class="resume-grand"><td>GRAND TOTAL</td>';var grandTotal=0;
+    items.forEach(function(item){var value=numberOrZero(grand[item.plu]);grandTotal+=value;html+='<td>'+formatNumber(value)+'</td>';});
+    html+='<td>'+formatNumber(grandTotal)+'</td></tr></tbody></table></div>';
+    container.innerHTML=html;
+    if(button)button.disabled=!!(state.sessionWorkflow.resume&&state.sessionWorkflow.resume.status==='READY');
+  }
+
+  function targetStatusV56_(){
+    var missing=0,invalid=0,missingPlu={};
+    (state.rows||[]).forEach(function(row){
+      var value=row&&row.targetOgm;
+      if(value===null||value===undefined||value===''||String(value).trim()==='-'){missing++;if(row.plu)missingPlu[String(row.plu)]=true;}
+      else if(!Number.isFinite(Number(value)))invalid++;
+    });
+    return{missing:missing,missingPlu:Object.keys(missingPlu).length,invalid:invalid};
+  }
+
+  function blockingValidationV56_(){
+    return(state.validationResults||[]).filter(function(item){
+      var blocking=String(item&&item.status||'').toUpperCase()==='BLOCKING'||String(item&&item.level||'').toLowerCase()==='error';
+      if(!blocking)return false;
+      var title=String(item.title||'').toUpperCase(),detail=String(item.detail||'').toUpperCase();
+      var missingTarget=title.indexOf('TARGET OGM')>=0&&(title.indexOf('MISSING')>=0||detail.indexOf('TIDAK MEMILIKI TARGET OGM')>=0||detail.indexOf('TARGET OGM MISSING')>=0);
+      return!missingTarget;
+    });
+  }
+
+  function finalizationChecklistV56_(){
+    var rows=state.rows||[],ready=sessionReadinessV56_(),target=targetStatusV56_(),resumeReady=!!(state.sessionWorkflow.resume&&state.sessionWorkflow.resume.status==='READY');
+    var calculationMissing=rows.filter(function(row){return row.nCalculated===null||row.nCalculated===undefined||row.nCalculated===''||!Number.isFinite(Number(row.nCalculated));}).length;
+    var adjustmentPending=rows.filter(function(row){return String(row.status||'').toUpperCase()==='ADJUSTED'&&(presentNumberV56_(row.nAdjusted)===null||!String(row.adjustmentReason||'').trim());}).length;
+    var negative=rows.filter(function(row){var value=presentNumberV56_(row.nFinal);return value!==null&&value<0;}).length;
+    var validation=blockingValidationV56_(),sndDone=ready.sndStatus==='PROCESSED'||ready.sndStatus==='NOT_REQUIRED';
+    var checklist=[
+      {key:'target',label:'Target OGM',met:target.missing===0&&target.invalid===0,blocking:target.invalid>0,detail:target.invalid?target.invalid+' record memiliki Target OGM terisi tetapi tidak numerik.':(target.missing?target.missing+' record / '+target.missingPlu+' PLU tidak memiliki Target OGM. Gap dan Deviasi OGM tidak dihitung untuk data tersebut.':'Semua record memiliki Target OGM numerik.'),actionKey:'validation',actionLabel:'Lihat Data Quality'},
+      {key:'calculation',label:'Calculation selesai',met:rows.length>0&&calculationMissing===0,detail:calculationMissing?calculationMissing+' record belum mempunyai hasil N+ Calculated.':rows.length+' record mempunyai N+ Calculated.',actionKey:'calculation',actionLabel:'Buka Calculation'},
+      {key:'all',label:'ALL berhasil',met:ready.consolidation,detail:ready.consolidation?'Session Consolidation selesai tanpa membuat output Spreadsheet.':'Run Consolidation belum selesai atau belum dijalankan.',actionKey:'consolidation',actionLabel:'Buka Consolidation'},
+      {key:'classification',label:'Classification Nasional/Titip lengkap',met:ready.unclassified===0&&rows.length>0,detail:ready.unclassified?ready.unclassified+' record masih UNCLASSIFIED.':'Semua store sudah terklasifikasi sebagai Nasional atau Titip.',actionKey:'unclassified',actionLabel:'Lihat Unclassified'},
+      {key:'anomaly',label:'Anomaly sudah direview',met:ready.pendingReview===0,detail:ready.pendingReview?ready.pendingReview+' anomaly masih menunggu keputusan analyst.':'Tidak ada anomaly yang masih menunggu keputusan review.',actionKey:'review_anomaly',actionLabel:'Buka Review'},
+      {key:'adjustment',label:'Adjustment selesai / tidak ada adjustment pending',met:adjustmentPending===0,detail:adjustmentPending?adjustmentPending+' adjustment belum memiliki nilai atau alasan.':'Tidak ada adjustment yang pending.',actionKey:'review_adjustment',actionLabel:'Lihat Adjustment'},
+      {key:'snd',label:'SND feedback sudah diproses bila diperlukan',met:sndDone,detail:sndDone?'SND status: '+ready.sndStatus+'.':'Belum diproses. Upload feedback SND atau tandai Tidak Perlu SND.',actionKey:'snd',actionLabel:'Buka SND Feedback'},
+      {key:'snd_conflict',label:'SND tidak memiliki unresolved match issue',met:sndDone&&ready.sndIssues===0,detail:sndDone&&ready.sndIssues===0?'Tidak ada unmatched, duplicate, atau conflict pada SND.':'Unmatched '+Number(ready.sndRollup.unmatched||0)+' \u2022 Duplicate '+Number(ready.sndRollup.duplicate||0)+' \u2022 Conflict '+Number(ready.sndRollup.conflict||0)+'.',actionKey:'snd',actionLabel:'Periksa Matching'},
+      {key:'resume',label:'Resume Branch berhasil',met:resumeReady,detail:resumeReady?'Resume Branch session sudah dibuat dan dikonfirmasi.':(sndDone?'Resume Branch belum di-generate / dikonfirmasi.':'Menunggu SND selesai sebelum Resume Branch dapat dibuat.'),actionKey:'resume',actionLabel:'Buka Resume Branch'},
+      {key:'blocking',label:'Tidak ada blocking issue tambahan',met:validation.length===0&&negative===0,detail:validation.length||negative?validation.length+' validation BLOCKING \u2022 N+ negatif '+negative+'.':'Tidak ada validation blocker tambahan atau nilai N+ negatif.',actionKey:'validation',actionLabel:'Buka Validation'}
+    ];
+    var blocked=checklist.filter(function(item){return!item.met&&item.blocking!==false;});
+    var result={success:true,ok:blocked.length===0,reasons:blocked.map(function(item){return'BLOCKED: '+item.label+' \u2014 '+item.detail;}),checklist:checklist,diagnostics:{targetMissingRecords:target.missing,targetInvalidRecords:target.invalid,unclassifiedRecords:ready.unclassified,unresolvedAnomalyCount:ready.pendingReview,sndIssueCount:ready.sndIssues,negativeNPlus:negative,validationBlockingCount:validation.length}};
+    state.sessionWorkflow.finalization=result;
+    return result;
+  }
+
+  function renderFinalizationResultV56_(result){
+    var checklistEl=document.getElementById('finalizationChecklist'),reasonsEl=document.getElementById('finalizationReasons'),button=document.getElementById('btnFinalizeProject');
+    var blocked=(result.checklist||[]).filter(function(item){return!item.met&&item.blocking!==false;});
+    if(checklistEl)checklistEl.innerHTML='<div class="finalization-checklist">'+(result.checklist||[]).map(function(item){
+      var warning=!item.met&&item.blocking===false,action='';
+      if(!item.met&&item.actionKey)action='<button type="button" class="small-action finalization-action" onclick="openFinalizationActionV12_(\''+escapeJs(item.actionKey)+'\')">'+escapeHtml(item.actionLabel||'Buka')+' <i class="bi bi-arrow-right"></i></button>';
+      return'<div class="finalization-item '+(item.met?'met':(warning?'bg-warning-subtle':'unmet'))+'"><div class="finalization-item-icon"><i class="bi '+(item.met?'bi-check-lg':'bi-exclamation-lg')+'"></i></div><div class="finalization-item-copy"><div class="finalization-item-title">'+escapeHtml(item.label)+'</div><div class="finalization-item-detail">'+escapeHtml(item.detail||'')+'</div></div><div class="finalization-item-side"><span class="finalization-state-badge">'+(item.met?'READY':(warning?'WARNING':'BLOCKED'))+'</span>'+action+'</div></div>';
+    }).join('')+'</div>';
+    if(reasonsEl)reasonsEl.innerHTML=result.ok?'<div class="finalization-summary-box ready"><i class="bi bi-check-circle-fill"></i><div><strong>Siap Finalisasi</strong>Seluruh pengecekan finalisasi sudah terpenuhi. Commit final akan tersedia setelah lightweight persistence diterapkan.</div></div>':'<div class="finalization-summary-box blocked"><i class="bi bi-exclamation-triangle-fill"></i><div><strong>'+formatNumber(blocked.length)+' pemeriksaan masih BLOCKED</strong>Selesaikan item BLOCKED di atas. Preview memakai data session yang belum disimpan.</div></div>';
+    if(button){button.disabled=true;button.title='Commit final session belum tersedia sebelum lightweight persistence diterapkan.';}
+  }
+
+  window.renderResumeBranchView=function(){
+    if(!liveV56_())return historicalRenderResumeV56_.apply(this,arguments);
+    var container=document.getElementById('resumeBranchTableContainer');
+    try{assertResumeReadyV56_();var pivot=state.sessionWorkflow.resume&&state.sessionWorkflow.resume.pivot||buildResumeV56_();renderResumePivotV56_(pivot);}
+    catch(error){if(container)container.innerHTML=emptyState('Resume Branch belum siap',error.message||'');}
+  };
+
+  window.confirmResumeBranch=async function(){
+    if(!liveV56_())return historicalConfirmResumeV56_.apply(this,arguments);
+    try{assertResumeReadyV56_();}
+    catch(error){showStatus(error.message||String(error),'warning');return;}
+    var confirmed=await appConfirmV2_('Konfirmasi Resume Branch','Resume Branch Final akan dibuat dari hasil post-SND session dan dijadikan checkpoint sebelum finalization.','Data tetap belum tersimpan sampai Save dilakukan.','Konfirmasi Resume');
+    if(!confirmed)return;
+    var pivot=buildResumeV56_();
+    state.sessionWorkflow.resume={status:'READY',pivot:pivot,generatedAt:new Date().toISOString()};
+    state.currentProjectMeta=state.currentProjectMeta||{};state.currentProjectMeta.resumeStatus='READY';
+    state.auditLog=state.auditLog||[];state.auditLog.push({timestamp:new Date().toISOString(),action:'RESUME_CONFIRMED_SESSION',user:CURRENT_USER_NAME,recordId:'',branchCode:'',kdStore:'',namaStore:'',plu:'',product:'',oldValue:'',newValue:'READY',adjustment:0,previousStatus:'',newStatus:'',reason:'Resume Branch session dikonfirmasi dari hasil post-SND.'});
+    markProjectDirty('Resume Branch session dikonfirmasi dan belum disimpan.');renderResumePivotV56_(pivot);window.renderFinalizationView();updateProjectBarUI();showStatus('Resume Branch session berhasil dibuat dan dikonfirmasi.','success');
+  };
+
+  window.renderFinalizationView=function(){
+    if(!liveV56_())return historicalRenderFinalizationV56_.apply(this,arguments);
+    renderFinalizationResultV56_(finalizationChecklistV56_());
+  };
+
+  window.finalizeProjectNow=async function(){
+    if(!liveV56_())return historicalFinalizeProjectV56_.apply(this,arguments);
+    var result=finalizationChecklistV56_();renderFinalizationResultV56_(result);
+    if(!result.ok){showStatus('Finalization masih BLOCKED. Baca alasan pada checklist.','warning');return;}
+    showStatus('Seluruh pengecekan finalisasi sudah terpenuhi. Commit final akan tersedia setelah lightweight persistence diterapkan.','info');
+  };
+
+  window.finalizeReviewed=async function(){
+    if(!liveV56_())return historicalFinalizeReviewedV56_.apply(this,arguments);
+    switchView('finalization');window.renderFinalizationView();
+  };
+
+  window.sessionWorkflowV56_={
+    buildResume:buildResumeV56_,readiness:sessionReadinessV56_,assertResumeReady:assertResumeReadyV56_,
+    checklist:finalizationChecklistV56_,blockingValidation:blockingValidationV56_,postSndValue:postSndValueV56_
+  };
+})();
 })();
 </script>
 

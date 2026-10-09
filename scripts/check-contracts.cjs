@@ -54,7 +54,10 @@ const explicit = new Set(['buildFilters', 'updateAllViews', 'applyFilters', 'map
   'setProcessing',
   'saveAdjustment', 'markCurrentFinal', 'applyBulkPreviewV15_', 'applyProductCapV16_',
   'confirmProductNoAdjustmentV16_', 'saveAllProductAdjustmentsV29_',
-  'confirmAllProductReviewedV29_', 'confirmAllRemainingProjectV38_',
+  'confirmAllProductReviewedV29_', 'confirmAllRemainingProjectV38_', 'updateReviewDecisionUiV38_',
+  'clearWorkingState', 'confirmResetSession', 'resumeProject', 'runConsolidation',
+  'uploadSndFeedbackFile', 'runSndMatch', 'runSndProcess', 'renderSndFeedbackView', 'markSndNotNeeded',
+  'renderResumeBranchView', 'confirmResumeBranch', 'finalizeReviewed',
   'renderFinalizationView', 'finalizeProjectNow', 'downloadExcel', 'processCalculations']);
 const numericNames = /\b(nV4_|v15N_|numV16_|v17Num|num28|num29)\b/g;
 let frontend = 0;

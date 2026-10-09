@@ -8,7 +8,7 @@ function run(context, hasRows, lastUpdated, hasElement, area) {
   }
   context.formatDateTime = value => 'DATE:' + value;
   context.document.getElementById = id => hasElement ? elements[id] : null;
-  context.setTimeout = (fn, delay) => { timers.push(fn); calls.push(['timer', delay, fn.toString()]); };
+  context.setTimeout = (fn, delay) => { timers.push(fn); calls.push(['timer', delay, fn.name || fn.toString()]); };
   context.fixture = hasRows ? [{ id: 1 }] : [];
   context.date = lastUpdated; context.area = area;
   vm.runInContext('state.rows=fixture; state.filteredRows=[]; state.lastUpdated=date; state.reviewAreaMode=area;', context);
