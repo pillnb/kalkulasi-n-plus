@@ -11,7 +11,7 @@ var DISTRIBUTION_NASIONAL = 'NASIONAL';
 var DISTRIBUTION_TITIP = 'TITIP';
 var DISTRIBUTION_UNCLASSIFIED = 'UNCLASSIFIED';
 var FORMULA_VERSION_V2 = 'BASELINE_V1';
-var RULE_VERSION_V2 = 'RULESET_V1';
+var RULE_VERSION_V2 = 'RULESET_V84';
 
 var RAW_IDENTITY_LABELS_ = [
   'RANGE SALES', 'JENIS', 'TYPE', 'SPD', 'HK', 'TANGGAL_BUKA',
@@ -494,6 +494,14 @@ function resolveWindowV3_(periodeLookup, promo, rangeSales, dist, promoStart) {
   };
 }
 
+// Approved correction: category 1112 TTM is 12 x C2; normalize the legacy duplicate 10 x entry.
+function canonicalCategoryUpperV84_(category, promo, cfg) {
+  if (parseCategoryCodeV3_(category) === '1112' && normV2_(promo) === 'TTM' && cfg && cfg.type === 'MULTIPLIER' && Number(cfg.multiplier) === 10) {
+    return {type:'MULTIPLIER',multiplier:12,raw:'12 KALI DARI C2',correction:'1112_TTM_12_C2'};
+  }
+  return cfg;
+}
+
 function parseRuleCategoryPromoV3_(rows) {
   var result = { rules: [], conflicts: [] };
   if (!rows || !rows.length) return result;
@@ -532,6 +540,7 @@ function parseRuleCategoryPromoV3_(rows) {
       ruleId:ruleId, sourceRow:offset + 2, buyer:buyer, kodeKategori:kodeKategori,
       kategori:kategori, divisi:divisi, byJenisPromo:{}, ruleVersion:ruleVersion, note:note
     };
+    cfg = canonicalCategoryUpperV84_(kodeKategori || kategori, promo, cfg);
     rule.byJenisPromo[promo] = cfg;
     result.rules.push(rule);
 
@@ -642,36 +651,90 @@ function parseBranchMapV2_(rows) {
   return map;
 }
 
+function parseTargetTextV75_(value) {
+  return String(value === null || value === undefined ? '' : value)
+    .replace(/&nbsp;|&#(?:160|32);|&#x(?:a0|20);/gi, ' ')
+    .replace(/[\s\u200B\uFEFF]+/g, ' ').trim();
+}
+
+function parseTargetNumberV75_(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  var text = parseTargetTextV75_(value).replace(/\s/g, '');
+  if (!text || /^[-\u2013\u2014]$/.test(text)) return null;
+  // Excel numeric cells stay numeric. Text cells use Indonesian separators.
+  if (/^[+-]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(text)) text = text.replace(/\./g, '').replace(',', '.');
+  else if (/^[+-]?\d+(,\d+)$/.test(text)) text = text.replace(',', '.');
+  else if (/^[+-]?\d{1,3}(,\d{3})+\.\d+$/.test(text)) text = text.replace(/,/g, '');
+  if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(text)) return null;
+  var number = Number(text);
+  return Number.isFinite(number) ? number : null;
+}
+
+function resolveTargetBranchV75_(rawBranch, branchMap, available) {
+  var raw = parseTargetTextV75_(rawBranch).toUpperCase();
+  var configured = branchMap && branchMap[raw];
+  var defaults = {SCZ1:'BKS',SEZ1:'MKS',SFZ1:'MDN',SGZ1:'SMD',SHZ1:'BTG',SLZ1:'PSN',
+    SNZ1:'ABN',SOZ1:'PLU2',SQZ1:'BYL',SRZ1:'KDR2',SSZ1:'MDO2'};
+  var desired = parseTargetTextV75_(configured || raw).toUpperCase();
+  function match(code) {
+    if (Object.prototype.hasOwnProperty.call(available || {}, code)) return code;
+    var alias = /^(MDO|KDR|PLU)2?$/.test(code) ? code.replace(/2$/, '') : '';
+    if (alias && Object.prototype.hasOwnProperty.call(available || {}, alias)) return alias;
+    if (alias && Object.prototype.hasOwnProperty.call(available || {}, alias + '2')) return alias + '2';
+    return '';
+  }
+  // Explicit BRANCH_MAP overrides win, even if their destination is missing.
+  return match(desired) || (!configured && match(defaults[raw] || '')) || desired;
+}
+
 function parseTargetV2_(rows2D) {
   if (!rows2D || !rows2D.length) throw new Error('Target kosong.');
+  function header(value) { return parseTargetTextV75_(value).toUpperCase(); }
   var h = -1;
   for (var r = 0; r < Math.min(rows2D.length, 30); r++) {
-    var row = (rows2D[r] || []).map(normV2_);
+    var row = (rows2D[r] || []).map(header);
     if (row.indexOf('PLU') !== -1 && row.some(function (x) { return x.indexOf('TARGET OGM') !== -1; })) { h = r; break; }
   }
   if (h < 0 || !rows2D[h + 1]) throw new Error('Header Target (PLU / TARGET OGM) tidak ditemukan.');
   var main = rows2D[h], sub = rows2D[h + 1];
-  var idxPlu = main.map(normV2_).indexOf('PLU');
-  var idxDesc = main.map(normV2_).indexOf('DESCP');
-  var idxBuyer = main.map(normV2_).indexOf('BUYER');
-  var idxMech = main.map(normV2_).indexOf('MEKANISME_PROMO');
-  var idxC2 = main.map(normV2_).indexOf('C2');
-  var idxTotal = main.map(normV2_).findIndex(function (x) { return x === 'TOTAL' || x.indexOf('TOTAL TARGET OGM') >= 0; });
+  var idxPlu = main.map(header).indexOf('PLU');
+  var idxDesc = main.map(header).indexOf('DESCP');
+  var idxBuyer = main.map(header).indexOf('BUYER');
+  var idxMech = main.map(header).indexOf('MEKANISME_PROMO');
+  var idxC2 = main.map(header).indexOf('C2');
+  var idxTotal = main.map(header).findIndex(function (x) { return x === 'TOTAL' || x.indexOf('TOTAL TARGET OGM') >= 0; });
   var tagStart = -1, ogmStart = -1;
   main.forEach(function (v, i) {
-    var n = normV2_(v);
+    var n = header(v);
     if (tagStart < 0 && n === 'TAG') tagStart = i;
     if (ogmStart < 0 && n.indexOf('TARGET OGM') !== -1) ogmStart = i;
   });
   if (idxPlu < 0 || tagStart < 0 || ogmStart < 0) throw new Error('Target: kolom PLU/TAG/TARGET OGM belum lengkap.');
   var tagBranches = [];
-  for (var c = tagStart; c < ogmStart; c++) if (String(sub[c] || '').trim()) tagBranches.push({ col: c, branch: String(sub[c]).trim().toUpperCase() });
+  for (var c = tagStart; c < ogmStart; c++) if (header(sub[c])) tagBranches.push({ col: c, branch: header(sub[c]) });
   var ogmEnd = idxTotal >= 0 ? idxTotal : sub.length;
   var ogmBranches = [];
-  for (var c2 = ogmStart; c2 < ogmEnd; c2++) if (String(sub[c2] || '').trim()) ogmBranches.push({ col: c2, branch: String(sub[c2]).trim().toUpperCase() });
+  for (var c2 = ogmStart; c2 < ogmEnd; c2++) if (header(sub[c2])) ogmBranches.push({ col: c2, branch: header(sub[c2]) });
+
+  // Also accept a flattened two-row export only when both branch lists match
+  // exactly and data width proves where TAG, OGM and TOTAL actually start.
+  if (ogmStart === tagStart + 1 && idxTotal === ogmStart + 1) {
+    var compact = sub.filter(function(value) { return !!header(value); }).map(header);
+    var half = compact.length / 2;
+    if (half > 1 && half % 1 === 0 && compact.slice(0, half).every(function(value, index) { return value === compact[index + half]; }) &&
+        rows2D.slice(h + 2).some(function(row) { return row && row.length >= tagStart + half * 2 + 1; })) {
+      ogmStart = tagStart + half;
+      idxTotal = ogmStart + half;
+      tagBranches = compact.slice(0, half).map(function(branch, index) { return {col:tagStart + index, branch:branch}; });
+      ogmBranches = compact.slice(half).map(function(branch, index) { return {col:ogmStart + index, branch:branch}; });
+    }
+  }
+  if (!ogmBranches.length || tagBranches.length !== ogmBranches.length ||
+      tagBranches.some(function(item, index) { return item.branch !== ogmBranches[index].branch; })) {
+    throw new Error('Header TAG/TARGET OGM tidak sinkron. Periksa dua baris header dan posisi kolom cabang.');
+  }
 
   var warnings = [];
-  if (tagBranches.length !== ogmBranches.length) warnings.push({ level: 'error', title: 'Branch TAG/TARGET OGM tidak sinkron', detail: 'Jumlah kolom TAG dan TARGET OGM berbeda.' });
   var items = [];
   rows2D.slice(h + 2).forEach(function (row) {
     var plu = idxPlu >= 0 ? String(row[idxPlu] || '').trim() : '';
@@ -680,11 +743,11 @@ function parseTargetV2_(rows2D) {
     tagBranches.forEach(function (b) { tags[b.branch] = row[b.col]; });
     ogmBranches.forEach(function (b) {
       var raw = row[b.col];
-      var n = raw === '' || raw === null || raw === undefined || normV2_(raw) === '-' ? null : Number(raw);
-      ogm[b.branch] = Number.isFinite(n) ? n : null;
+      var n = parseTargetNumberV75_(raw);
+      ogm[b.branch] = n;
     });
     var c2raw = idxC2 >= 0 ? row[idxC2] : '';
-    var c2 = c2raw === '' || c2raw === null || c2raw === undefined || normV2_(c2raw) === '-' ? null : Number(c2raw);
+    var c2 = parseTargetNumberV75_(c2raw);
     items.push({
       plu: plu,
       descp: idxDesc >= 0 ? String(row[idxDesc] || '').trim() : '',
@@ -694,10 +757,13 @@ function parseTargetV2_(rows2D) {
       c2Source: c2raw,
       tagByBranch: tags,
       targetOgmByBranch: ogm,
-      total: idxTotal >= 0 ? row[idxTotal] : ''
+      total: idxTotal >= 0 ? (parseTargetNumberV75_(row[idxTotal]) === null ? '' : parseTargetNumberV75_(row[idxTotal])) : ''
     });
   });
-  return { items: items, branches: ogmBranches.map(function (x) { return x.branch; }), warnings: warnings };
+  var branchColumns = {};
+  ogmBranches.forEach(function(item) { branchColumns[item.branch] = item.col; });
+  return { items: items, branches: ogmBranches.map(function (x) { return x.branch; }), warnings: warnings,
+    headerRow:h, branchColumns:branchColumns };
 }
 
 function parseRekapTokoV2_(rows) {
@@ -919,7 +985,10 @@ function inclusiveDaysV2_(startDate, endDate) {
 
 function ruleConfigSignatureV2_(cfg) {
   if (!cfg) return 'EMPTY';
-  return [cfg.type || '', cfg.multiplier == null ? '' : cfg.multiplier, normV2_(cfg.raw || '')].join('|');
+  // Compare meaning, not display text: normalized and wide sheets format the same rule differently.
+  if (cfg.type === 'MULTIPLIER') return 'MULTIPLIER|' + Number(cfg.multiplier);
+  if (['EMPTY','NOT_SET','BUYER_CONFIRMATION'].indexOf(cfg.type) >= 0) return cfg.type;
+  return [cfg.type || '', normV2_(cfg.raw || '')].join('|');
 }
 
 function parseAdjustRulesV2_(rows) {
@@ -935,7 +1004,7 @@ function parseAdjustRulesV2_(rows) {
     var h = (rows[r] || []).map(normV2_);
     if (h.indexOf('BUYER') >= 0 &&
         h.some(function (x) { return x.indexOf('BATAS ATAS N+ FINAL') >= 0; }) &&
-        h.indexOf('TAG YANG TIDAK DISETTING N+') >= 0) {
+        h.indexOf('KATEGORI') >= 0 && h.indexOf('DIVISI') >= 0) {
       mainRow = r; break;
     }
   }
@@ -954,16 +1023,17 @@ function parseAdjustRulesV2_(rows) {
   var lower = main.indexOf('BATAS BAWAH N+ FINAL');
   var p1 = main.indexOf('PARAMETER 1');
   var p2 = main.indexOf('PARAMETER 2');
-  if (upper < 0 || tag < 0 || jenis < 0) throw new Error('ADJUST N+ FINAL: block rule tidak lengkap.');
+  if (upper < 0) throw new Error('ADJUST N+ FINAL: block batas atas tidak lengkap.');
 
   var promoCols = [];
-  for (var c = upper; c < tag; c++) {
+  for (var c = upper; c < (tag >= 0 ? tag : Math.max(main.length, sub.length)); c++) {
     var promo = normV2_(sub[c] || main[c]);
-    if (promo && promo.indexOf('BATAS ATAS') < 0 && promo !== 'TAG YANG TIDAK DISETTING N+') {
+    if (['TTM','RPM','HAP','PHPIN','JSM'].indexOf(promo) >= 0) {
       promoCols.push({ col: c, promo: promo });
     }
   }
 
+  if (!promoCols.length) throw new Error('ADJUST N+ FINAL: kolom promo TTM/RPM/HAP/PHPIN/JSM tidak ditemukan.');
   var categoryRules = [], buyerRules = [], noSetting = [], lowerRules = {}, conflicts = [];
   var curBuyer = '', curKat = '', curDiv = '', curJenis = '';
 
@@ -983,7 +1053,7 @@ function parseAdjustRulesV2_(rows) {
 
     if (mainIdentityPresent || anyUpper) {
       var byPromo = {};
-      promoCols.forEach(function (pc) { byPromo[pc.promo] = parseMultiplierRule_(row[pc.col]); });
+      promoCols.forEach(function (pc) { byPromo[pc.promo] = canonicalCategoryUpperV84_(curKat, pc.promo, parseMultiplierRule_(row[pc.col])); });
       var rule = { sourceRow: mainRow + 3 + offset, buyer: curBuyer, kategori: curKat, divisi: curDiv, byJenisPromo: byPromo };
 
       var isBuyerWide = normV2_(curBuyer) && normV2_(curBuyer) !== 'ALL' &&
@@ -1048,11 +1118,18 @@ function matchingCategoryRulesV2_(ruleSet, buyer, kategori, divisi, promo) {
   var b = normV2_(buyer), k = normV2_(kategori), kc = parseCategoryCodeV3_(kategori), d = normV2_(divisi), p = normV2_(promo);
   var matches = [];
   (ruleSet.categoryRules || ruleSet.upperBoundRules || []).forEach(function (r) {
-    var rb = normV2_(r.buyer), rk = normV2_(r.kategori), rkc = String(r.kodeKategori || '').trim(), rd = normV2_(r.divisi);
+    var rb = normV2_(r.buyer), rk = normV2_(r.kategori), rkc = String(r.kodeKategori || parseCategoryCodeV3_(r.kategori) || '').trim(), rd = normV2_(r.divisi);
     var cfg = r.byJenisPromo && (r.byJenisPromo[p] || r.byJenisPromo.ALL);
     if (!cfg || cfg.type === 'EMPTY') return;
-    var categoryOk = (!rkc || rkc === 'ALL' || rkc === kc) && (!rk || rk === 'ALL' || rk === k || (rkc && rkc === kc));
-    if ((!rb || rb === 'ALL' || rb === b) && categoryOk && (!rd || rd === 'ALL' || rd === d)) {
+    // REKAP ITEM may contain a code, a code + name, or just the category name.
+    // Explicit codes are authoritative: never match conflicting codes by name.
+    var ruleName = rk.replace(/^\d+\s*[-.:]?\s*/, '').trim();
+    var itemName = k.replace(/^\d+\s*[-.:]?\s*/, '').trim();
+    var specificCode = rkc && rkc !== 'ALL';
+    var categoryOk = specificCode && kc ? rkc === kc
+      : (!specificCode && (!rk || rk === 'ALL')) ||
+        (!!itemName && !!ruleName && ruleName !== 'ALL' && itemName === ruleName);
+    if ((!rb || rb === 'ALL' || rb === b) && categoryOk && (!rd || rd === 'ALL' || rd.replace(/\s/g,'') === d.replace(/\s/g,''))) {
       var score = (rb && rb !== 'ALL' ? 4 : 0) + ((rkc && rkc !== 'ALL') || (rk && rk !== 'ALL') ? 2 : 0) + (rd && rd !== 'ALL' ? 1 : 0);
       matches.push({ rule: r, cfg: cfg, score: score });
     }
@@ -1290,6 +1367,8 @@ function c2PatternV16_(nPlus, c2) {
 }
 
 function resolveTargetQtyForLowerV16_(records, fallbackTotal) {
+  // Use the same authoritative Branch+PLU target as the formula and review.
+  if (fallbackTotal !== null && fallbackTotal !== undefined && String(fallbackTotal).trim() !== "" && Number.isFinite(Number(fallbackTotal))) return Number(fallbackTotal);
   var values = [];
   (records || []).forEach(function(r) {
     var raw = r && r.targetQty;
@@ -1319,102 +1398,41 @@ function rangeBucketV16_(value) {
 }
 
 function applyLowerBoundV16_(records, promo, targetQty) {
-  var rs = records || [];
-  var jp = normV2_(promo);
-
-  // V30 FINAL LOWER-BOUND BUSINESS RULE
-  // ---------------------------------------------------------
-  // Condition is evaluated per store:
-  //
-  // ASQ = 0 AND CONT % ASQ = 0
-  //   A) Target Qty = 0
-  //      -> FORCE N+ Final = 0
-  //      -> system-managed / no lower-bound review required
-  //
-  //   B) Target Qty > 0
-  //      -> TTM               : FORCE N+ Final = 2
-  //      -> RPM/HAP/PHPIN/JSM : FORCE N+ Final = 1
-  //      -> system-managed / no lower-bound review required
-  //
-  // Other rows keep the original formula result.
-  //
-  // This function intentionally NO LONGER performs the previous
-  // ALL -> HIGH+MIDDLE -> HIGH feasibility scenarios.
-  var supported = ['TTM','RPM','HAP','PHPIN','JSM'].indexOf(jp) >= 0;
-  var promoValue = jp === 'TTM' ? 2 :
-    (['RPM','HAP','PHPIN','JSM'].indexOf(jp) >= 0 ? 1 : null);
-
-  var changed = 0;
-  var zeroTargetCount = 0;
-  var promoValueCount = 0;
-  var unchanged = 0;
-
-  rs.forEach(function(r) {
-    var base = Math.max(0, roundNPlusV2_(r.nPlusFinal));
-    var asq = Number(r.asq);
-    var cont = Number(r.contAsqPct);
-    var tq = Number(r.targetQty);
-
-    r.formulaNPlusFinalV16 = base;
-
-    var asqContZero =
-      Number.isFinite(asq) &&
-      Number.isFinite(cont) &&
-      asq === 0 &&
-      cont === 0;
-
-    var next = base;
-    var handled = false;
-    var reason = 'FORMULA_ORIGINAL';
-
-    if (asqContZero && Number.isFinite(tq)) {
-      if (tq === 0) {
-        // Explicit business rule: ASQ=0, CONT=0, Target Qty=0 => N+ MUST be 0.
-        next = 0;
-        handled = true;
-        reason = 'ASQ_CONT_TARGET_ZERO_FORCE_ZERO';
-        zeroTargetCount++;
-      } else if (tq > 0 && supported) {
-        // Explicit business rule: force exact system value, not merely a minimum.
-        next = promoValue;
-        handled = true;
-        reason = 'ASQ_CONT_ZERO_TARGET_POSITIVE_FORCE_PROMO_VALUE';
-        promoValueCount++;
-      }
-    }
-
-    r.nPlusFinal = Math.max(0, roundNPlusV2_(next));
-    if (r.nPlusFinal !== base) changed++;
-    if (!handled) unchanged++;
-
-    r.lowerBoundMetaV16 = {
-      applied: handled && r.nPlusFinal !== base,
-      autoAdjustedBySystem: handled,
-      noReviewRequired: handled,
-      suppressC2Review: handled,
-      eligible: handled,
-      promo: jp,
-      actualLower: handled ? r.nPlusFinal : promoValue,
-      scenario: handled ? 'SYSTEM_FIXED_VALUE' : 'FORMULA_ORIGINAL',
-      targetQty: Number.isFinite(tq) ? tq : null,
-      groupTargetQty: Number.isFinite(Number(targetQty)) ? Number(targetQty) : null,
-      formulaValue: base,
-      calculatedValue: r.nPlusFinal,
-      reason: reason
-    };
+  var rs = records || [], jp = normV2_(promo);
+  var minimum = jp === 'TTM' ? 2 : (['RPM','HAP','PHPIN','JSM'].indexOf(jp) >= 0 ? 1 : null);
+  var bases = rs.map(function(r){
+    var base = Math.max(0,roundNPlusV2_(r.nPlusFinal));
+    if (r.formulaNPlusFinalV16 === undefined) r.formulaNPlusFinalV16 = base;
+    return base;
   });
-
-  return {
-    applied: changed > 0,
-    changed: changed,
-    zeroTargetCount: zeroTargetCount,
-    promoValueCount: promoValueCount,
-    unchanged: unchanged,
-    scenario: 'PER_STORE_FIXED_RULE',
-    promo: jp,
-    actualLower: promoValue,
-    reason: 'V30_FIXED_LOWER_RULE'
-  };
+  function zero(v){return v !== null && v !== undefined && String(v).trim() !== '' && Number(v) === 0;}
+  var eligible = rs.map(function(r){return !r.tagForcedZeroV83 && minimum !== null && zero(r.asq) && zero(r.contAsqPct) && Number(r.targetQty) > 0;});
+  var scenario = 'FORMULA_ORIGINAL', result = bases.slice();
+  if (eligible.some(function(value){return value;}) && targetQty !== null && targetQty !== undefined && Number.isFinite(Number(targetQty)) && Number(targetQty) > 0) {
+    ['ALL','HIGH_MID','HIGH'].some(function(scope){
+      var candidate = bases.map(function(base,i){
+        var range = rangeBucketV16_(rs[i].rangeSales);
+        var selected = scope === 'ALL' || range === 'HIGH' || (scope === 'HIGH_MID' && range === 'MID');
+        return eligible[i] && selected ? Math.max(base,minimum) : base;
+      });
+      if (candidate.reduce(function(sum,v){return sum+v;},0) <= Number(targetQty)) {
+        result=candidate; scenario=scope; return true;
+      }
+      return false;
+    });
+  }
+  var changed=0;
+  rs.forEach(function(r,i){
+    r.nPlusFinal=result[i];
+    var applied=result[i]!==bases[i];
+    if(applied) changed++;
+    r.lowerBoundMetaV16={applied:applied,autoAdjustedBySystem:applied,noReviewRequired:applied,
+      suppressC2Review:false,eligible:eligible[i],promo:jp,actualLower:minimum,scenario:scenario,
+      targetQty:Number(r.targetQty),groupTargetQty:targetQty,formulaValue:r.formulaNPlusFinalV16,
+      calculatedValue:result[i],reason:applied?'GROUP_MINIMUM_WITHIN_TARGET':'FORMULA_ORIGINAL'};
+  });
+  return {applied:changed>0,changed:changed,zeroTargetCount:0,promoValueCount:changed,
+    unchanged:rs.length-changed,scenario:scenario,promo:jp,actualLower:minimum,reason:'GROUP_MINIMUM_WITHIN_TARGET'};
 }
 
 function ruleMatchCacheKeyV16_(record, promo) {
@@ -1473,6 +1491,20 @@ function evaluateRuleV16_(ruleSet, record, promo, matchCache) {
     } else chosen = n;
   } else chosen = n || a;
 
+  // Equal-specificity rules within one source must not silently use the first row.
+  var ambiguous = [candidates.normalized, candidates.adjust].some(function(matches){
+    if (!matches.length) return false;
+    var signatures = {};
+    matches.filter(function(match){return match.score === matches[0].score;}).forEach(function(match){
+      signatures[ruleConfigSignatureV2_(match.cfg)] = true;
+    });
+    return Object.keys(signatures).length > 1;
+  });
+  if (ambiguous) {
+    chosen = null;
+    add('RULE_CONFLICT','Lebih dari satu batas atas berbeda dengan prioritas sama untuk '+(record.kategori||record.divisi||'-')+' / '+jp+'. Periksa baris master rule.','NEED_REVIEW');
+  }
+
   if (chosen) {
     var cfg = chosen.cfg;
     bounds.categoryRuleApplied = true;
@@ -1504,17 +1536,13 @@ function evaluateRuleV16_(ruleSet, record, promo, matchCache) {
     }
   }
 
-  // C2 packaging-pattern warning is independent from the upper-limit rule,
-  // EXCEPT for V30 system-managed ASQ=0 & CONT=0 lower-rule rows.
-  // Those values (0 / 1 / 2) are final system decisions and do not require review.
-  var lowerMetaV30 = record.lowerBoundMetaV16 || null;
-  var suppressC2V30 = !!(lowerMetaV30 && lowerMetaV30.noReviewRequired && lowerMetaV30.suppressC2Review);
-  if (!suppressC2V30 &&
+  // C2 pattern is evaluated independently of the automatic minimum.
+  if (
       record.c2 !== null && record.c2 !== undefined &&
       Number.isFinite(Number(record.c2)) && Number(record.c2)>0) {
     var pattern = c2PatternV16_(record.nPlusFinal, record.c2);
     if (!pattern.valid) {
-      add('C2_PATTERN_MISMATCH','N+ Final '+record.nPlusFinal+' tidak mengikuti pola C2 yang diizinkan: ¼ C2, ½ C2, 1 C2, 2 C2, 3 C2, dst. (C2 '+record.c2+').','NEED_REVIEW',{
+      add('C2_PATTERN_MISMATCH','N+ Final '+record.nPlusFinal+' tidak mengikuti pola C2 yang diizinkan: ¼ C2, ½ C2, 1 C2, 2 C2, 3 C2, dst. (C2 '+record.c2+').','WARNING',{
         actual:Number(record.nPlusFinal), c2:Number(record.c2)
       });
     }
@@ -1523,7 +1551,7 @@ function evaluateRuleV16_(ruleSet, record, promo, matchCache) {
   var tag = normV2_(record.tag);
   if (tag && (ruleSet.noSettingTags||[]).indexOf(tag)>=0) {
     labels.push('TAG:'+tag);
-    add('TAG_NOT_SET','Tidak disetting N+ — TAG "'+record.tag+'" terdapat pada RULE_TAG.','NEED_REVIEW',{tag:record.tag});
+    explanation.push('TAG '+record.tag+' tidak disetting N+: sistem menetapkan N+ = 0.');
   }
 
   var buyerCacheKey = matchCache ? ruleMatchCacheKeyV16_(record, jp) : '';
@@ -1544,6 +1572,7 @@ function evaluateRuleV16_(ruleSet, record, promo, matchCache) {
   // RULE_PROMO_PARAMETER. It is a system calculation, not a review warning.
   bounds.lower = jp==='TTM'?2:(['RPM','HAP','PHPIN','JSM'].indexOf(jp)>=0?1:null);
   var lbMeta = record.lowerBoundMetaV16 || null;
+  if (lbMeta && lbMeta.reason === 'GROUP_MINIMUM_WITHIN_TARGET') explanation.push('Minimum '+lbMeta.actualLower+' diterapkan dengan skenario '+lbMeta.scenario+'; total cabang/PLU tidak melebihi target.');
   if (lbMeta && lbMeta.reason === 'ASQ_CONT_TARGET_ZERO_FORCE_ZERO') {
     explanation.push(
       'ASQ = 0, CONT % ASQ = 0, dan Target Qty = 0. Sistem menetapkan N+ Final = 0 dan record tidak memerlukan review batas bawah.'
@@ -1705,8 +1734,8 @@ function calculateProjectCore(input, observer) {
           branch: rawBranch, plu: plu, processed: groupIndex + 1, total: groupTotal
         });
       }
-      var targetBranch = branchMap[rawBranch] || rawBranch;
       var targetItem = targetLookup[plu];
+      var targetBranch = resolveTargetBranchV75_(rawBranch, branchMap, targetItem && targetItem.targetOgmByBranch);
       var item = itemMap[plu] || null;
       var targetPreparationStarted_ = profileStart_();
       var branchTargetInfo = branchTargetQtyV2_(group);
@@ -1753,8 +1782,14 @@ function calculateProjectCore(input, observer) {
       profileEnd_('branchPluCalculationMs', branchCalculationStarted_);
       branchStatsByGroupV50_[key] = calc.branchStats;
       // V16 LOWER BOUND: preserve the formula result, then evaluate the promo-specific
-      // minimum as a Branch+PLU group against Target Qty. This is the only automatic
-      // N+ change introduced by the new anomaly-review flow.
+      // minimum as a Branch+PLU group against Target Qty, after forcing no-setting TAGs to zero.
+      calc.records.forEach(function(r){
+        r.formulaNPlusFinalV16 = r.nPlusFinal;
+        if ((ruleSet.noSettingTags || []).indexOf(normV2_(r.tag)) >= 0 && normV2_(r.tag)) {
+          r.tagForcedZeroV83 = true;
+          r.nPlusFinal = 0;
+        }
+      });
       var lowerRuleStarted_ = profileStart_();
       var lowerTargetQtyV16 = resolveTargetQtyForLowerV16_(group, branchTargetQty);
       var lowerResultV16 = applyLowerBoundV16_(calc.records, promo, lowerTargetQtyV16);

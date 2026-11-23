@@ -28,11 +28,13 @@
 
 var FORMULA_VERSION = 'BASELINE_V1'; // Business formula baseline; project-pinned.
 var RULE_VERSION = 'RULESET_V1';
+var DATABASE_SPREADSHEET_ID = '1NUE5I30y2wZO2wQA_9Kc89bAFPsBZl_GvCwc9IEIIj0';
 
 var SHEET_PROJECTS = 'PROJECTS';
 var SHEET_AUDIT = 'AUDIT_LOG';
 var SHEET_CLASSIFICATION = 'CLASSIFICATION';
 var SHEET_SND_FEEDBACK = 'SND_FEEDBACK';
+var SHEET_EMAIL_TEMPLATE = 'EMAIL_TEMPLATE';
 var DRIVE_ROOT_FOLDER_NAME = 'N+ Projects';
 var LOCK_TIMEOUT_MS = 30000;
 
@@ -76,13 +78,17 @@ var PROJECTS_HEADERS = [
   // --- additive (promo configuration) ---
   'PromoType',
   // --- additive V17 (persistent recalculation source) ---
-  'CalculationSourceFileId', 'CalculationSourceUpdatedAt'
+  'CalculationSourceFileId', 'CalculationSourceUpdatedAt',
+  // --- additive V78 (per-project Save file pointer) ---
+  'ProjectSpreadsheetId', 'ProjectSpreadsheetUrl', 'ProjectSpreadsheetSheetId',
+  // --- additive V79 (Create Project idempotency) ---
+  'CreateRequestId'
 ];
 
 var AUDIT_HEADERS = [
   'Timestamp', 'ProjectID', 'RecordID', 'User', 'Field',
   'OldValue', 'NewValue', 'Delta', 'Action', 'Reason',
-  'FormulaVersion', 'RuleVersion', 'PreviousStatus', 'NewStatus'
+  'FormulaVersion', 'RuleVersion', 'PreviousStatus', 'NewStatus', 'RequestId'
 ];
 
 var CLASSIFICATION_HEADERS = ['Branch', 'Store', 'DistributionType', 'UpdatedAt', 'UpdatedBy'];
@@ -177,7 +183,11 @@ var PROJECT_FIELD_KEYS = [
   // --- additive (promo configuration) ---
   'promoType',
   // --- additive V17 (persistent recalculation source) ---
-  'calculationSourceFileId', 'calculationSourceUpdatedAt'
+  'calculationSourceFileId', 'calculationSourceUpdatedAt',
+  // --- additive V78 (per-project Save file pointer) ---
+  'projectSpreadsheetId', 'projectSpreadsheetUrl', 'projectSpreadsheetSheetId',
+  // --- additive V79 (Create Project idempotency) ---
+  'createRequestId'
 ];
 
 var CLASSIFICATION_FIELD_KEYS = ['branch', 'store', 'distributionType', 'updatedAt', 'updatedBy'];
@@ -237,146 +247,34 @@ var CALC_META_HEADERS_V50_ = [
  * branch, since MEDIAN/MAX ASQ etc. are computed across all stores for a
  * given branch+PLU). Call this once per (branch, plu) group.
  */
+/**
+ * calculateBranchPluGroup_ — legacy entry point (Code.js).
+ *
+ * Delegates entirely to calcBranchPluV2_ (CalculationCore.js), which is the
+ * single canonical implementation of the Branch+PLU calculation engine.
+ * Do NOT re-implement formula logic here; all fixes must go to calcBranchPluV2_.
+ *
+ * Differences that were previously present in this copy (and are now fixed
+ * by delegating to the canonical version):
+ *   - storeCount used records.length instead of Excel COUNTA semantics
+ *     (rs.filter(r => !!normV2_(r.store)).length with fallback)
+ *   - maxContrib used Math.round instead of roundNPlusV2_
+ *   - SPD values included non-finite numbers instead of filtering them out
+ *   - ASQ null-guard missed empty string ''
+ *   - nPlusFinal lacked Math.max(0, ...) guard
+ */
 function calculateBranchPluGroup_(records) {
   if (!records || !records.length) {
     return { records: [], branchStats: null };
   }
-
-  // ---- STEP 1: MEDIAN ASQ, MAX ASQ, GROWTH ----
-  // BKS!L3 =IFERROR(MEDIAN(asq_range),0)   BKS!L4 =IFERROR(MAX(asq_range),0)
-  // BKS!M4 =IFERROR((MaxASQ-MedianASQ)/MedianASQ,0)
-  var asqValues = records.map(function (r) { return Number(r.asq); }).filter(function (v) { return Number.isFinite(v); });
-  var medianAsq = median_(asqValues);
-  var maxAsq = asqValues.length ? Math.max.apply(null, asqValues) : 0;
-  var growth = medianAsq !== 0 ? (maxAsq - medianAsq) / medianAsq : 0;
-
-  // ---- N+ BY CONTRIB (BKS!M19 formula, per store) ----
-  // =IF TargetQty=0 then blank/0; otherwise ROUND(ASQ*TargetQty,0), minimum 1.
-  records.forEach(function (r) {
-    var targetQty = Number(r.targetQty) || 0;
-    if (targetQty === 0) {
-      r.nPlusByContrib = null;
-    } else {
-      var raw = roundNPlusV2_((Number(r.contAsqPct) || 0) * targetQty);
-      r.nPlusByContrib = raw < 1 ? 1 : raw;
-    }
-  });
-
-  // ---- STEP 2: MIN/MEDIAN/MAX N+ CONTRIB, TOKO ASQ>0, TOKO AKTIF, %RATIO ----
-  var contribValues = records
-    .map(function (r) { return r.nPlusByContrib; })
-    .filter(function (v) { return v !== null && v !== undefined; });
-  var minContrib = contribValues.length ? Math.min.apply(null, contribValues) : 0;
-  var medianContrib = median_(contribValues);
-  // BKS!L9 =IFERROR(ROUND(MedianContrib*(1+Growth),0),0)
-  var maxContrib = Math.round(medianContrib * (1 + growth)) || 0;
-
-  var tokoAsqGtZero = records.filter(function (r) { return (Number(r.asq) || 0) > 0; }).length;
-  var tokoAktif = records.filter(function (r) { return (Number(r.targetQty) || 0) > 0; }).length;
-  var ratioPct = tokoAktif > 0 ? tokoAsqGtZero / tokoAktif : 0;
-
-  // ---- STEP 3: MIN SPD CABANG, AVG SPD CABANG ----
-  // BKS!L13 =IFERROR(AVERAGE(SPD_column),0)   BKS!L12 =IFERROR(L13*50%,0)
-  var spdValues = records.map(function (r) { return Number(r.spd) || 0; });
-  var avgSpdCabang = spdValues.length
-    ? spdValues.reduce(function (a, b) { return a + b; }, 0) / spdValues.length
-    : 0;
-  var minSpdCabang = avgSpdCabang * 0.5;
-  var totalSpdActive = records
-    .filter(function (r) { return (Number(r.targetQty) || 0) > 0; })
-    .reduce(function (sum, r) { return sum + (Number(r.spd) || 0); }, 0);
-
-  // ---- MATRIX N+ (BKS!N19 formula, per store) ----
-  records.forEach(function (r) {
-    if (r.asq === '-' || r.asq === null || r.asq === undefined) {
-      r.matrixNPlus = null;
-      return;
-    }
-    var asqVal = Number(r.asq) || 0;
-    var contrib = r.nPlusByContrib === null ? 0 : r.nPlusByContrib;
-
-    if (String(r.jenis || '').toUpperCase() === 'SUPERMARKET') {
-      // IF(M>MaxContrib, M, MaxContrib)
-      r.matrixNPlus = contrib > maxContrib ? contrib : maxContrib;
-      return;
-    }
-
-    if (asqVal >= avgSpdCabang) {
-      if (contrib < medianContrib) {
-        r.matrixNPlus = medianContrib;
-      } else if (contrib >= medianContrib && contrib < maxContrib) {
-        r.matrixNPlus = median_([medianContrib, maxContrib]);
-      } else {
-        r.matrixNPlus = maxContrib;
-      }
-    } else if (asqVal > minSpdCabang && asqVal < avgSpdCabang) {
-      if (contrib < medianContrib) {
-        r.matrixNPlus = median_([minContrib, medianContrib]);
-      } else {
-        r.matrixNPlus = median_([medianContrib, maxContrib]);
-      }
-    } else {
-      r.matrixNPlus = contrib;
-    }
-  });
-
-  var totalMatrixNPlus = records.reduce(function (sum, r) {
-    return sum + (Number(r.matrixNPlus) || 0);
-  }, 0);
-
-  // ---- N+ FINAL (BKS!O19 formula, per store) ----
-  // IF %RATIO<50%: ROUND(TargetQty * SPDtoko/SUM(SPDtoko where TargetQty>0),0)
-  // ELSE:
-  //   IF TargetQty <= tokoAktif*10%+tokoAktif: ASQ * TargetQty
-  //   ELSE: ROUND(MatrixN+/SUM(MatrixN+)*TargetQty,0); if < MinContrib -> MinContrib
-  var storeCount = records.length;
-  var thresholdQty = storeCount * 0.1 + storeCount;
-  records.forEach(function (r) {
-    var targetQty = Number(r.targetQty) || 0;
-    var spd = Number(r.spd) || 0;
-    var nFinal;
-    try {
-      if (ratioPct < 0.5) {
-        nFinal = totalSpdActive > 0
-          ? Math.round(targetQty * (spd / totalSpdActive))
-          : 0;
-      } else {
-        if (targetQty <= thresholdQty) {
-          nFinal = roundNPlusV2_((Number(r.contAsqPct) || 0) * targetQty);
-        } else {
-          var share = totalMatrixNPlus > 0
-            ? Math.round((Number(r.matrixNPlus) || 0) / totalMatrixNPlus * targetQty)
-            : 0;
-          nFinal = share < minContrib ? minContrib : share;
-        }
-      }
-    } catch (e) {
-      nFinal = 0;
-    }
-    r.nPlusFinal = Number.isFinite(nFinal) ? nFinal : 0;
-  });
-
-  var branchStats = {
-    medianAsq: medianAsq, maxAsq: maxAsq, growth: growth,
-    minContrib: minContrib, medianContrib: medianContrib, maxContrib: maxContrib,
-    tokoAsqGtZero: tokoAsqGtZero, tokoAktif: tokoAktif, ratioPct: ratioPct,
-    minSpdCabang: minSpdCabang, avgSpdCabang: avgSpdCabang,
-    totalMatrixNPlus: totalMatrixNPlus, totalSpdActive: totalSpdActive,
-    thresholdQty: thresholdQty
-  };
-
-  return { records: records, branchStats: branchStats };
+  return calcBranchPluV2_(records);
 }
 
-/** MEDIAN with Excel-like semantics (even count -> average of two middles). */
+/** MEDIAN with Excel-like semantics (even count -> average of two middles).
+ *  Canonical implementation lives in CalculationCore.js as medianV2_.
+ *  This alias keeps any direct callers inside Code.js working unchanged. */
 function median_(values) {
-  var arr = (values || [])
-    .filter(function (v) { return v !== null && v !== undefined && Number.isFinite(Number(v)); })
-    .map(Number)
-    .sort(function (a, b) { return a - b; });
-  if (!arr.length) return 0;
-  var mid = Math.floor(arr.length / 2);
-  return arr.length % 2 !== 0 ? arr[mid] : (arr[mid - 1] + arr[mid]) / 2;
+  return medianV2_(values);
 }
 
 /**
@@ -1117,6 +1015,8 @@ function computeProjectRecords_(opts) {
         namaStore: r.namaStore,
         plu: r.plu,
         product: (targetItem ? targetItem.descp : (opts.rekapItemMap[r.plu] ? opts.rekapItemMap[r.plu].descp : '')),
+        targetOgm: ogmForBranch,
+        targetBranch: targetBranch,
         rangeSales: r.rangeSales,
         jenis: r.jenis,
         type: r.type,
@@ -1306,42 +1206,10 @@ function getDatabaseInfo() {
 // =========================================================
 
 function getDb_(skipSchemaAssurance) {
-  // This project is container-bound to the Google Spreadsheet
-  // "N Plus Database". Use that spreadsheet as the single source of truth.
-  // Never create a separate database spreadsheet automatically.
-  var props = PropertiesService.getScriptProperties();
-  var ss = null;
-
-  // First, capture the bound spreadsheet when this function is run from the
-  // container-bound Apps Script context. Once known, persist its ID so the
-  // deployed web app has a stable spreadsheet reference.
-  try {
-    var active = SpreadsheetApp.getActiveSpreadsheet();
-    if (active) {
-      ss = active;
-      props.setProperty('BOUND_SPREADSHEET_ID', active.getId());
-    }
-  } catch (e) {
-    // Web-app execution can have no active UI context; fall through to ID.
-  }
-
-  if (!ss) {
-    var boundId = props.getProperty('BOUND_SPREADSHEET_ID');
-    if (boundId) {
-      try {
-        ss = SpreadsheetApp.openById(boundId);
-      } catch (e2) {
-        ss = null;
-      }
-    }
-  }
-
-  if (!ss) {
-    throw new Error(
-      'Spreadsheet database belum terhubung. Buka Apps Script dari spreadsheet container "N Plus Database", jalankan fungsi apa pun sekali, lalu deploy ulang Web App.'
-    );
-  }
-
+  // Use the same container in editor, triggers and deployed web apps.
+  // An active spreadsheet or stale BOUND_SPREADSHEET_ID must not redirect saves.
+  // Permission/access failures propagate; never fall back to another workbook.
+  var ss = SpreadsheetApp.openById(DATABASE_SPREADSHEET_ID);
   if (!skipSchemaAssurance) ensureCoreSheets_(ss);
   return ss;
 }
@@ -1378,10 +1246,9 @@ function ensureSheetWithHeaders_(ss, name, headers) {
   return sh;
 }
 
-
 function ensureAuditSchema_(ss) {
   var sh = ensureSheetWithHeaders_(ss, SHEET_AUDIT, AUDIT_HEADERS);
-  migrateSheetHeaders_(sh, ['PreviousStatus', 'NewStatus']);
+  migrateSheetHeaders_(sh, ['PreviousStatus', 'NewStatus', 'RequestId']);
   return sh;
 }
 
@@ -1429,8 +1296,19 @@ function ensureSndFeedbackSchema_(ss) {
 // column, additive-only. Call before reading/writing any project sheet
 // that may have been created by an older deploy.
 function ensureRecordSchema_(ss, projectId) {
+  if (simpleV70ReadExternalRef_(projectId)) {
+    throw new Error('Project memakai snapshot Simple di file project. Gunakan Save Project, bukan penulisan record format lama.');
+  }
   var sh = ss.getSheetByName(projectId);
+  // During the short staging-sheet rename, a concurrent legacy reader must
+  // not create a new empty project sheet and obstruct the commit/rollback.
+  if (!sh && PropertiesService.getScriptProperties().getProperty(simpleV70ActiveKey_(projectId))) {
+    throw new Error('Snapshot project sedang disimpan. Coba buka kembali setelah Save selesai.');
+  }
   if (!sh) return ensureSheetWithHeaders_(ss, projectId, RECORD_HEADERS);
+  if (isProjectSimpleV70_(sh)) {
+    throw new Error('Project memakai snapshot ringkas. Buka kembali project dan jalankan workflow dari state aktif; format record lama tidak dapat ditulis ke sheet ini.');
+  }
   return migrateSheetHeaders_(sh, RECORD_HEADERS);
 }
 
@@ -1543,7 +1421,7 @@ function friendlyError_(context, err) {
   }
   return {
     success: false,
-    message: 'Proses gagal di server (' + context + '): ' + detail
+    message: 'Proses gagal: ' + detail
   };
 }
 
@@ -1592,7 +1470,7 @@ function generateProjectId_(ss) {
 // PROJECT CRUD
 // =========================================================
 
-function createProject(promoName, periodStart, periodEnd, userName, promoType) {
+function createProject(promoName, periodStart, periodEnd, userName, promoType, requestId) {
   try {
     if (!promoName || !String(promoName).trim()) {
       return { success: false, message: 'Promo Name wajib diisi.' };
@@ -1603,13 +1481,37 @@ function createProject(promoName, periodStart, periodEnd, userName, promoType) {
     if (!periodStart || !periodEnd) {
       return { success: false, message: 'Period Start dan Period End wajib diisi.' };
     }
+    requestId = String(requestId || '').trim();
+    if (requestId && !/^[A-Za-z0-9_-]{16,128}$/.test(requestId)) {
+      return {success:false, message:'Create Request ID tidak valid.'};
+    }
 
     return withLock_(function () {
-      var ss = getDb_();
+      var ss = getDb_(true);
+      ensureProjectsSchema_(ss);
       var sh = ss.getSheetByName(SHEET_PROJECTS);
-      var projectId = generateProjectId_(ss);
       var user = getCurrentUser_(userName);
       var now = nowIso_();
+      var properties = requestId ? PropertiesService.getScriptProperties() : null;
+      var pendingKey = requestId ? 'NPLUS_CREATE_PROJECT_V79_' + requestId : '';
+      var existing = requestId ? findProjectByCreateRequestV79_(ss, requestId) : null;
+      if (existing) {
+        ensureSheetWithHeaders_(ss, existing.data.projectId, RECORD_HEADERS);
+        ensureProjectCreatedAuditV79_(ss, existing.data, user, requestId);
+        if (pendingKey) properties.deleteProperty(pendingKey);
+        return {success:true, project:existing.data, reused:true};
+      }
+
+      var projectId = pendingKey
+        ? String(properties.getProperty(pendingKey) || '') : '';
+      if (!projectId) {
+        projectId = generateProjectId_(ss);
+        if (pendingKey) properties.setProperty(pendingKey, projectId);
+      }
+      var existingProject = requestId ? findProjectRow_(ss, projectId) : null;
+      if (existingProject && String(existingProject.data.createRequestId || '') !== requestId) {
+        throw new Error('Project ID hasil pemulihan sudah digunakan oleh permintaan lain.');
+      }
 
       var row = {
         projectId: projectId,
@@ -1624,26 +1526,28 @@ function createProject(promoName, periodStart, periodEnd, userName, promoType) {
         createdAt: now, lastUpdated: now,
         createdBy: user, lastUpdatedBy: user,
         targetFileId: '', rawFileIds: '',
-        promoType: normV2_(promoType)
+        promoType: normV2_(promoType),
+        createRequestId:requestId
       };
 
-      // Header-aware append: historical PROJECTS sheets can have additive
-      // columns in a different physical order. Writing positionally would
-      // corrupt PromoType (for example with CALCULATED/ProjectStage).
-      ensureProjectsSchema_(ss);
-      sh = ss.getSheetByName(SHEET_PROJECTS);
-      var rowArray = buildProjectRowForActualHeadersV2_(sh, row, []);
-      sh.appendRow(rowArray);
-
-      // Create the per-project data sheet up-front.
       ensureSheetWithHeaders_(ss, projectId, RECORD_HEADERS);
-
-      writeAuditRow_(ss, {
-        projectId: projectId, recordId: '', user: user, field: 'PROJECT',
-        oldValue: '', newValue: 'DRAFT', delta: '', action: 'PROJECT_CREATED',
-        reason: 'Project dibuat: ' + row.promoName
-      });
-
+      if (!existingProject) {
+        // Header-aware append preserves historical PROJECTS column order.
+        var rowArray = buildProjectRowForActualHeadersV2_(sh, row, []);
+        sh.appendRow(rowArray);
+      } else {
+        row = existingProject.data;
+      }
+      if (requestId) {
+        ensureProjectCreatedAuditV79_(ss, row, user, requestId);
+      } else {
+        writeAuditRow_(ss, {
+          projectId:projectId, recordId:'', user:user, field:'PROJECT',
+          oldValue:'', newValue:'DRAFT', delta:'', action:'PROJECT_CREATED',
+          reason:'Project dibuat: ' + row.promoName
+        });
+      }
+      if (pendingKey) properties.deleteProperty(pendingKey);
       return { success: true, project: row };
     });
   } catch (err) {
@@ -1711,7 +1615,7 @@ function deleteProjectOutputSheetsV9_(ss, projectId) {
   var safeProject = String(projectId || '').replace(/[\\\/\?\*\[\]:]/g, '_');
   var suffix = '_' + safeProject;
   var removed = [];
-  var allowedPrefixes = ['ALL_', 'NAS_', 'TITIP_', 'ALL_SUM_', 'RESUME_', 'CALC_'];
+  var allowedPrefixes = ['ALL_', 'NAS_', 'TITIP_', 'ALL_SUM_', 'RESUME_', 'CALC_', 'SND_STATE_'];
 
   ss.getSheets().slice().forEach(function(sh) {
     var name = sh.getName();
@@ -1761,6 +1665,8 @@ function deleteProjectV9(projectId, userName) {
       var found = findProjectRow_(ss, projectId);
       if (!found) return { success:false, message:'Project tidak ditemukan atau sudah dihapus.' };
 
+      simpleV70DeleteProjectFiles_(ss, projectId);
+
       // Clear any unfinished chunked-save staging state for this project first.
       try { cleanupSaveV7Sessions_(ss, projectId); } catch (cleanupErr) {
         Logger.log('deleteProjectV9 cleanup save session: ' + cleanupErr.message);
@@ -1774,6 +1680,7 @@ function deleteProjectV9(projectId, userName) {
       // until all project-owned data has been cleaned up.
       found.sheet.deleteRow(found.rowNum);
       var trashedFolders = trashProjectSourceFolderV9_(projectId);
+      try { deleteProjectLiteV64Ref_(projectId); } catch (ignoreLiteRef) {}
       SpreadsheetApp.flush();
 
       return {
@@ -1829,81 +1736,217 @@ function loadProjectData(projectId) {
       return { success: false, message: 'Project tidak ditemukan.' };
     }
 
-    var dataSheet = ensureRecordSchema_(ss, projectId);
     var records = [];
+    var lightweightSnapshotV60_ = false;
+    var liteDataV60_ = null;
+    var liteDataV64_ = null;
+    var simpleDataV70_ = null;
 
-    if (dataSheet && dataSheet.getLastRow() > 1) {
-      var headerMap = headerIndexMap_(dataSheet);
-      var values = dataSheet.getRange(2, 1, dataSheet.getLastRow() - 1, dataSheet.getLastColumn()).getValues();
-      records = values
-        .filter(function (r) { return String(r[headerMap['RecordID']] || '').trim() !== ''; })
-        .map(function (r) { return recordRowToObject_(headerMap, r); });
+    // V70 first: one compact project sheet, no Drive snapshot.
+    try {
+      var simpleSheetV70_ = simpleV70ProjectSheet_(ss, projectId);
+      if (simpleSheetV70_ && isProjectSimpleV70_(simpleSheetV70_)) {
+        simpleDataV70_ = readProjectSimpleV70_(simpleSheetV70_, projectId);
+        records = simpleDataV70_.rows || [];
+        lightweightSnapshotV60_ = true;
+        try { recoverSimpleSnapshotClassificationV70_(ss, records); } catch (simpleClassErrV70_) {
+          Logger.log('Simple V70 historical classification recovery: ' + simpleClassErrV70_.message);
+        }
+      }
+    } catch (simpleReadErrV70_) {
+      // An unavailable committed external snapshot must never become an empty/stale load.
+      if (simpleV70ReadExternalRef_(projectId) || (simpleSheetV70_ && isProjectSimpleV70_(simpleSheetV70_))) throw simpleReadErrV70_;
+      Logger.log('Simple V70 historical snapshot read failed: ' + simpleReadErrV70_.message);
+      simpleDataV70_ = null;
     }
 
-    // New compact snapshots keep Target Qty / Target OGM / C2 once per
-    // Branch+PLU. Enrich the in-memory response for legacy frontend contracts;
-    // old full-width project sheets continue to work unchanged.
-    enrichMinimalRecordsFromCalculationMetaV50_(ss, projectId, records);
+    // V64 fallback: durable lightweight baseline in Drive from older migration builds.
+    // 100k-row spreadsheet sheet. This avoids the 20M-cell workbook limit.
+    try {
+      if (!simpleDataV70_ && hasProjectLiteV64_(projectId)) {
+        liteDataV64_ = readProjectLiteSnapshotV64_(projectId);
+        records = liteDataV64_.rows || [];
+        lightweightSnapshotV60_ = true;
+      }
+    } catch (v64Err) {
+      Logger.log('V64 historical snapshot read failed; falling back to sheet snapshot: ' + v64Err.message);
+      liteDataV64_ = null;
+    }
+
+    if (!simpleDataV70_ && !liteDataV64_) {
+      var dataSheet = ss.getSheetByName(String(projectId || ''));
+      if (dataSheet && isProjectLiteV60_(dataSheet)) {
+        liteDataV60_ = readProjectLiteSnapshotV60_(dataSheet, projectId);
+        records = liteDataV60_.rows || [];
+        lightweightSnapshotV60_ = true;
+        // V60/V61 snapshots predate persisted review context. Recover Area from
+        // current REKAP TOKO so Product Review and Matrix are not empty after load.
+        if (!liteDataV60_.reviewContextAvailable) {
+          try { recalcClassificationV2_(ss, projectId, records); } catch (liteClassErr) {
+            Logger.log('Lite historical classification recovery: ' + liteClassErr.message);
+          }
+        }
+      } else {
+        dataSheet = ensureRecordSchema_(ss, projectId);
+        if (dataSheet && dataSheet.getLastRow() > 1) {
+          var headerMap = headerIndexMap_(dataSheet);
+          var values = dataSheet.getRange(2, 1, dataSheet.getLastRow() - 1, dataSheet.getLastColumn()).getValues();
+          records = values
+            .filter(function (r) { return String(r[headerMap['RecordID']] || '').trim() !== ''; })
+            .map(function (r) { return recordRowToObject_(headerMap, r); });
+        }
+
+        enrichMinimalRecordsFromCalculationMetaV50_(ss, projectId, records);
+      }
+    }
 
     var auditLog = readAuditLogForProject_(ss, projectId);
 
-    // Backward compatibility for projects created before PromoType existed.
-    // Only infer from an explicit promo token already stored in PromoName.
-    // If it cannot be resolved safely, the existing project remains valid and
-    // the UI lets the user choose Jenis Promo once before recalculation.
-    var promoOptionsForLoad = getPromoTypeOptionsInternalV2_(ss);
+    // Read the promo master only when the saved project actually needs recovery.
     var storedPromoForLoad = normV2_(projectInfo.data.promoType || '');
-    if (!storedPromoForLoad || promoOptionsForLoad.indexOf(storedPromoForLoad) === -1 || isWorkflowStageValueV2_(storedPromoForLoad)) {
+    var needsPromoRecoveryForLoad = !storedPromoForLoad ||
+      isWorkflowStageValueV2_(storedPromoForLoad);
+    if (needsPromoRecoveryForLoad) {
+      var promoOptionsForLoad = getPromoTypeOptionsInternalV2_(ss);
       var inferredPromo = inferPromoTypeFromTextV2_(projectInfo.data.promoName || '', promoOptionsForLoad);
       if (inferredPromo) {
         projectInfo.data = updateProjectRow_(ss, projectId, { promoType: inferredPromo }, getCurrentUser_('Dashboard User')) || projectInfo.data;
       } else if (isWorkflowStageValueV2_(storedPromoForLoad)) {
-        // Do not expose known workflow states (e.g. CALCULATED) as Jenis Promo.
-        // Leave it blank in the response so the historical-project repair UI
-        // can ask for a valid master option instead of sending a bad payload.
         projectInfo.data.promoType = '';
       }
     }
 
+    var activeLite = simpleDataV70_ || liteDataV64_ || liteDataV60_;
     return {
       success: true,
       project: jsonSafeForClient_(projectInfo.data),
       records: jsonSafeForClient_(records),
-      auditLog: jsonSafeForClient_(auditLog)
+      workflow: simpleDataV70_ ? jsonSafeForClient_(simpleDataV70_.workflow || null) : null,
+      auditLog: jsonSafeForClient_(auditLog),
+      projectTargetSummary: simpleDataV70_ && simpleDataV70_.meta
+        ? {
+          source:'SIMPLE_V70_PROJECT_SHEET',
+          sourceLabel:'Project sheet (Target OGM + C2)',
+          byPlu:jsonSafeForClient_(simpleDataV70_.meta.byPlu || {})
+        }
+        : null,
+      lightweightSnapshot: lightweightSnapshotV60_,
+      lightweightSnapshotVersion: activeLite ? activeLite.snapshotVersion : '',
+      reviewContextAvailable: !lightweightSnapshotV60_ || !!(activeLite && activeLite.reviewContextAvailable),
+      calculationDetailAvailable: !lightweightSnapshotV60_,
+      simpleProjectSheet: !!simpleDataV70_
     };
   } catch (err) {
     return friendlyError_('loadProjectData', err);
   }
 }
 
+function recoverSimpleSnapshotClassificationV70_(ss, records) {
+  var needsRecovery = (records || []).filter(function(record) {
+    var area = normV2_(record.distributionType);
+    return area !== DISTRIBUTION_NASIONAL &&
+      area !== DISTRIBUTION_TITIP &&
+      area !== DISTRIBUTION_UNCLASSIFIED;
+  });
+  if (!needsRecovery.length) return {records:records,missing:0};
+
+  var rows = readMasterSourceRowsV2_(ss, 'REKAP_TOKO') || [];
+  var tokoMap = parseRekapTokoV2_(rows);
+  var branchMap = getActiveBranchMapV2_(ss);
+  var missing = 0;
+  needsRecovery.forEach(function(record) {
+    var branch = normV2_(record.branch);
+    var store = normV2_(record.kdStore);
+    var mappedBranch = branchMap[branch] || branch;
+    var entry = tokoMap[branch + '||' + store] ||
+      tokoMap[mappedBranch + '||' + store];
+    if (!entry) {
+      record.distributionType = DISTRIBUTION_UNCLASSIFIED;
+      record.classificationSource = 'REKAP TOKO: STORE_NOT_FOUND';
+      missing++;
+      return;
+    }
+
+    var area = normV2_(entry.statusAreaToko);
+    if (area.indexOf('TITIP') >= 0) {
+      record.distributionType = DISTRIBUTION_TITIP;
+    } else if (area.indexOf('NASIONAL') >= 0) {
+      record.distributionType = DISTRIBUTION_NASIONAL;
+    } else {
+      record.distributionType = DISTRIBUTION_UNCLASSIFIED;
+      record.classificationSource = 'REKAP TOKO: AREA_TOKO_INVALID';
+      missing++;
+      return;
+    }
+    record.classificationSource = 'REKAP TOKO';
+  });
+  return {records:records,missing:missing};
+}
+
 function readAuditLogForProject_(ss, projectId) {
+  var out = [];
   var sh = ss.getSheetByName(SHEET_AUDIT);
-  var lastRow = sh.getLastRow();
-  if (lastRow <= 1) return [];
+  var lastRow = sh ? sh.getLastRow() : 0;
+  if (sh && lastRow > 1) {
+    var headerMap = headerIndexMap_(sh);
+    var projectColumn = headerMap['ProjectID'];
+    if (projectColumn !== undefined) {
+      var lastColumn = sh.getLastColumn();
+      var matches = sh.getRange(2, projectColumn + 1, lastRow - 1, 1)
+        .createTextFinder(String(projectId))
+        .matchEntireCell(true)
+        .findAll();
+      var rowNumbers = matches.map(function(match) {
+        return match.getRow();
+      }).sort(function(a, b) { return a - b; });
+      var groups = [];
+      rowNumbers.forEach(function(rowNumber) {
+        var lastGroup = groups[groups.length - 1];
+        if (lastGroup && rowNumber === lastGroup.start + lastGroup.count) {
+          lastGroup.count++;
+        } else {
+          groups.push({start:rowNumber,count:1});
+        }
+      });
+      groups.forEach(function(group) {
+        var values = sh.getRange(
+          group.start,
+          1,
+          group.count,
+          lastColumn
+        ).getValues();
+        values.forEach(function(r) {
+          if (String(r[projectColumn] || '') !== String(projectId)) return;
+          out.push({
+            timestamp: r[headerMap['Timestamp']],
+            projectId: r[headerMap['ProjectID']],
+            recordId: r[headerMap['RecordID']],
+            user: r[headerMap['User']],
+            field: r[headerMap['Field']],
+            oldValue: r[headerMap['OldValue']],
+            newValue: r[headerMap['NewValue']],
+            delta: r[headerMap['Delta']],
+            action: r[headerMap['Action']],
+            reason: r[headerMap['Reason']],
+            formulaVersion: r[headerMap['FormulaVersion']],
+            ruleVersion: r[headerMap['RuleVersion']],
+            previousStatus: headerMap['PreviousStatus'] === undefined ? '' : r[headerMap['PreviousStatus']],
+            newStatus: headerMap['NewStatus'] === undefined ? '' : r[headerMap['NewStatus']]
+          });
+        });
+      });
+    }
+  }
 
-  var headerMap = headerIndexMap_(sh);
-  var values = sh.getRange(2, 1, lastRow - 1, sh.getLastColumn()).getValues();
-
-  return values
-    .filter(function (r) { return String(r[headerMap['ProjectID']] || '') === String(projectId); })
-    .map(function (r) {
-      return {
-        timestamp: r[headerMap['Timestamp']],
-        projectId: r[headerMap['ProjectID']],
-        recordId: r[headerMap['RecordID']],
-        user: r[headerMap['User']],
-        field: r[headerMap['Field']],
-        oldValue: r[headerMap['OldValue']],
-        newValue: r[headerMap['NewValue']],
-        delta: r[headerMap['Delta']],
-        action: r[headerMap['Action']],
-        reason: r[headerMap['Reason']],
-        formulaVersion: r[headerMap['FormulaVersion']],
-        ruleVersion: r[headerMap['RuleVersion']],
-        previousStatus: headerMap['PreviousStatus'] === undefined ? '' : r[headerMap['PreviousStatus']],
-        newStatus: headerMap['NewStatus'] === undefined ? '' : r[headerMap['NewStatus']]
-      };
-    });
+  // New V64 saves keep new audit entries with the Drive snapshot so Save does
+  // not need to grow the already-full spreadsheet workbook.
+  try {
+    var driveAudit = readProjectLiteAuditV64_(projectId);
+    if (driveAudit && driveAudit.length) out = out.concat(driveAudit);
+  } catch (auditErr) {
+    Logger.log('V64 audit read: ' + auditErr.message);
+  }
+  return out;
 }
 
 
@@ -2179,19 +2222,60 @@ function auditEntryToRow_(entry, context) {
     entry.formulaVersion || context.formulaVersion,
     entry.ruleVersion || context.ruleVersion,
     entry.previousStatus || '',
-    entry.newStatus || ''
+    entry.newStatus || '',
+    entry.requestId || ''
   ];
 }
 
 function writeAuditRow_(ss, entry) {
   var sh = ensureAuditSchema_(ss);
-  var row = auditEntryToRow_(entry, {
+  var values = auditEntryToRow_(entry, {
     timestamp: nowIso_(), projectId: entry.projectId || '',
     user: entry.user || 'Dashboard User',
     delta: entry.delta === undefined || entry.delta === null ? '' : entry.delta,
     formulaVersion: FORMULA_VERSION, ruleVersion: RULE_VERSION
   });
-  sh.getRange(sh.getLastRow() + 1, 1, 1, AUDIT_HEADERS.length).setValues([row]);
+  var headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  var row = headers.map(function(header) {
+    var index = AUDIT_HEADERS.indexOf(String(header || '').trim());
+    return index < 0 ? '' : values[index];
+  });
+  sh.getRange(sh.getLastRow() + 1, 1, 1, row.length).setValues([row]);
+}
+
+function findProjectByCreateRequestV79_(ss, requestId) {
+  var sh = ss.getSheetByName(SHEET_PROJECTS);
+  if (!sh || sh.getLastRow() < 2) return null;
+  var headerMap = headerIndexMap_(sh);
+  var requestColumn = headerMap.CreateRequestId;
+  if (requestColumn === undefined) return null;
+  var finder = sh.getRange(2, requestColumn + 1, sh.getLastRow() - 1, 1)
+    .createTextFinder(String(requestId))
+    .matchEntireCell(true)
+    .findNext();
+  if (!finder) return null;
+  var rowNum = finder.getRow();
+  var values = sh.getRange(rowNum, 1, 1, sh.getLastColumn()).getValues()[0];
+  var data = projectRowToObject_(headerMap, values);
+  return {sheet:sh, rowNum:rowNum, headerMap:headerMap, data:data};
+}
+
+function ensureProjectCreatedAuditV79_(ss, project, user, requestId) {
+  var sh = ensureAuditSchema_(ss);
+  var headerMap = headerIndexMap_(sh);
+  var requestColumn = headerMap.RequestId;
+  if (requestId && requestColumn !== undefined && sh.getLastRow() > 1) {
+    var existing = sh.getRange(2, requestColumn + 1, sh.getLastRow() - 1, 1)
+      .createTextFinder(String(requestId))
+      .matchEntireCell(true)
+      .findNext();
+    if (existing) return;
+  }
+  writeAuditRow_(ss, {
+    projectId:project.projectId, recordId:'', user:user, field:'PROJECT',
+    oldValue:'', newValue:'DRAFT', delta:'', action:'PROJECT_CREATED',
+    reason:'Project dibuat: ' + project.promoName, requestId:requestId || ''
+  });
 }
 
 function writeAuditLog(entry) {
@@ -2473,6 +2557,75 @@ function getProjectTargetOgmSummaryV24(projectId) {
     var found = findProjectRow_(ss, projectId);
     if (!found) return { success: false, message: 'Project tidak ditemukan.' };
 
+    // Simple V70 keeps Target OGM/C2 in the same project sheet.
+    var simpleSheetV70_ = simpleV70ProjectSheet_(ss, projectId);
+    if (simpleSheetV70_ && isProjectSimpleV70_(simpleSheetV70_)) {
+      var simpleManifestV70_ = simpleV70Manifest_(simpleSheetV70_);
+      var simpleMetaV70_ = readProjectSimpleTargetMetaV70_(
+        simpleSheetV70_,
+        simpleManifestV70_
+      );
+      var simpleByPluV70_ = simpleMetaV70_.byPlu;
+      function hasTargetV70_(item) {
+        var value = item && item.targetOgm;
+        return value !== null && value !== undefined && value !== '' &&
+          Number.isFinite(Number(value));
+      }
+      function needsTargetRecoveryV70_() {
+        return !Object.keys(simpleByPluV70_).length ||
+          Object.keys(simpleByPluV70_).some(function(plu) {
+            return !hasTargetV70_(simpleByPluV70_[plu]);
+          });
+      }
+      function mergeMissingTargetsV70_(sourceByPlu) {
+        Object.keys(sourceByPlu || {}).forEach(function(plu) {
+          var sourceItem = sourceByPlu[plu] || {};
+          var targetItem = simpleByPluV70_[plu];
+          if (!targetItem) {
+            simpleByPluV70_[plu] = sourceItem;
+            return;
+          }
+          var targetValue = targetItem.targetOgm;
+          if (targetValue === null || targetValue === undefined ||
+              targetValue === '' || !Number.isFinite(Number(targetValue))) {
+            targetItem.targetOgm = sourceItem.targetOgm;
+          }
+          targetItem.targetOgmByBranch = targetItem.targetOgmByBranch || {};
+          Object.keys(sourceItem.targetOgmByBranch || {}).forEach(function(branch) {
+            var current = targetItem.targetOgmByBranch[branch];
+            if (current === null || current === undefined || current === '' ||
+                !Number.isFinite(Number(current))) {
+              targetItem.targetOgmByBranch[branch] =
+                sourceItem.targetOgmByBranch[branch];
+            }
+          });
+          if (!targetItem.product && sourceItem.product) {
+            targetItem.product = sourceItem.product;
+          }
+        });
+      }
+
+      // A legacy Simple snapshot can contain C2 while its Target OGM column is
+      // blank. Recover missing values from the archived TARGET before returning
+      // the summary, then fall back to target values on persisted records.
+      if (needsTargetRecoveryV70_()) {
+        try {
+          var simpleSourceV70_ = loadCalculationSourceSnapshotV17_(ss, projectId);
+          mergeMissingTargetsV70_(
+            targetOgmSummaryFromTargetRowsV24_(simpleSourceV70_.targetRows2D || [])
+          );
+        } catch (simpleSourceErrV70_) {
+          Logger.log('Simple V70 archived TARGET fallback: ' + simpleSourceErrV70_.message);
+        }
+      }
+      return jsonSafeForClient_({
+        success:true,
+        source:'SIMPLE_V70_PROJECT_SHEET',
+        sourceLabel:'Project sheet (Target OGM + C2)',
+        byPlu:simpleByPluV70_
+      });
+    }
+
     // Primary source: normalized TARGET saved in Calculation Source Snapshot.
     try {
       var source = loadCalculationSourceSnapshotV17_(ss, projectId);
@@ -2512,13 +2665,13 @@ function getProjectTargetOgmSummaryV24(projectId) {
       return jsonSafeForClient_({
         success: true,
         source: hasAny ? (Object.keys(compactMeta.byPlu || {}).length ? 'CALC_META_V50' : 'PERSISTED_RECORDS_FALLBACK') : 'UNAVAILABLE',
-        sourceLabel: hasAny ? (Object.keys(compactMeta.byPlu || {}).length ? 'Saved calculation metadata' : 'Historical record fallback') : 'Target OGM belum tersedia',
+        sourceLabel: hasAny ? (Object.keys(compactMeta.byPlu || {}).length ? 'Data kalkulasi tersimpan' : 'Data project tersimpan') : 'Target OGM belum tersedia',
         byPlu: fallback,
         warning: hasAny
           ? (Object.keys(compactMeta.byPlu || {}).length
-            ? 'Calculation Source Snapshot belum tersedia; Target OGM dibaca dari saved calculation metadata.'
-            : 'Calculation Source Snapshot belum tersedia; Target OGM dibaca dari historical record.')
-          : 'Target OGM tidak ditemukan pada snapshot maupun historical record.'
+            ? 'Data sumber kalkulasi tidak tersedia; Target OGM dibaca dari data project tersimpan.'
+            : 'Data sumber kalkulasi tidak tersedia; Target OGM dibaca dari data project tersimpan.')
+          : 'Target OGM tidak ditemukan pada data project tersimpan.'
       });
     }
   } catch (err) {
@@ -2613,8 +2766,28 @@ function assertWorkflowV2_(ss, projectId, action) {
   var found=findProjectRow_(ss,projectId);
   if(!found) return {ok:false,message:'Project tidak ditemukan.'};
   var row=found.data||{};
-  var summary=recomputeProjectSummary_(ss,projectId);
   var actionUpper=String(action||'').toUpperCase();
+
+  // V97 safety net for historical compact projects created before the
+  // workflow-sync fix. If Product Review was already fully accepted but the
+  // PROJECTS checkpoint is stale, reconcile from the compact snapshot before
+  // evaluating the SND gate. This lets SND arrive days/weeks after calculation
+  // without forcing a recalculation or a manual project repair.
+  if (actionUpper==='SND_PROCESS' &&
+      (Number(row.needReview)||Number(row.unresolvedAnomalyCount)||0) > 0) {
+    try {
+      var simpleV97 = simpleV70ProjectSheet_(ss, projectId);
+      if (simpleV97 && isProjectSimpleV70_(simpleV97)) {
+        beginProjectHistoricalLazyV88(projectId);
+        found=findProjectRow_(ss,projectId) || found;
+        row=found.data||row;
+      }
+    } catch (syncErrV97) {
+      Logger.log('SND workflow sync V97 :: '+syncErrV97.message);
+    }
+  }
+
+  var summary=recomputeProjectSummary_(ss,projectId);
   if(row.finalStatus==='LOCKED'||String(row.status)==='FINALIZED'||String(row.projectStage)==='FINALIZED'||String(row.projectStage)==='EXPORTED') return {ok:false,message:'Project sudah FINALIZED/EXPORTED dan tidak dapat menjalankan workflow ini.'};
   if(actionUpper==='CONSOLIDATE' && (!summary.calculationComplete || !summary.totalRecords)) return {ok:false,message:'Calculation belum selesai.'};
   if((actionUpper==='SND_PROCESS' || actionUpper==='SND_NOT_REQUIRED') && row.consolidationStatus!=='COMPLETED') return {ok:false,message:'Consolidation/Classification belum selesai.'};
@@ -3192,7 +3365,7 @@ function setProjectPromoType(projectId, promoType, userName) {
         writeAuditRow_(ss, {
           projectId: projectId, recordId: '', user: user, field: 'PromoType',
           oldValue: oldPromo, newValue: requested, delta: '', action: 'PROJECT_PROMO_TYPE_SET',
-          reason: oldPromo ? 'Jenis Promo project diperbarui.' : 'Jenis Promo project historical dilengkapi agar dapat dihitung ulang.'
+          reason: oldPromo ? 'Jenis Promo project diperbarui.' : 'Jenis Promo project dilengkapi agar dapat dihitung ulang.'
         });
       }
 
@@ -3229,7 +3402,7 @@ function resolveProjectPromoTypeForRecalculation(projectId, targetRows2D) {
         return {
           success: true,
           resolved: false,
-          message: 'Project historical ini dibuat sebelum field Jenis Promo disimpan. Pilih Jenis Promo satu kali untuk project ini; project tidak perlu dibuat ulang.',
+          message: 'Jenis Promo belum tersimpan pada project ini. Pilih Jenis Promo satu kali agar project dapat dihitung ulang; project tidak perlu dibuat ulang.',
           promoTypes: options,
           project: jsonSafeForClient_(found.data)
         };
@@ -3240,7 +3413,7 @@ function resolveProjectPromoTypeForRecalculation(projectId, targetRows2D) {
       writeAuditRow_(ss, {
         projectId: projectId, recordId: '', user: user, field: 'PromoType',
         oldValue: current, newValue: inferred, delta: '', action: 'PROJECT_PROMO_TYPE_BACKFILLED',
-        reason: 'Jenis Promo project historical dipulihkan otomatis dari ' + source + ' agar project dapat dihitung ulang.'
+        reason: 'Jenis Promo project ditemukan otomatis dari ' + source + ' agar project dapat dihitung ulang.'
       });
 
       return { success: true, resolved: true, source: source, promoType: inferred, project: jsonSafeForClient_(updated), promoTypes: options };
@@ -3773,7 +3946,7 @@ function runProjectCalculationCompressedV51(projectId, compressedBase64) {
     if (!projectId) return { success:false, message:'Project ID wajib diisi.' };
     compressedBase64 = String(compressedBase64 || '');
     if (!compressedBase64 || compressedBase64.length > calculationTransferChunkCharsV48_()) {
-      return { success:false, message:'Payload Calculate terkompresi tidak valid.' };
+      return { success:false, message:'Data kalkulasi tidak dapat dibaca.' };
     }
     var payload = JSON.parse(decodeCalculationSourceTextV51_(compressedBase64, 'GZIP_BASE64_V51'));
     payload.projectId = String(projectId);
@@ -3983,9 +4156,9 @@ function runProjectCalculation(payload) {
   var performanceV50_ = {};
   resetCalculationResultTransferV48_(progressProjectId);
   try {
-    setCalculationProgress_(progressProjectId, { status:'RUNNING', stage:'INITIALIZING', stageIndex:3, percent:16, message:'Memulai proses server-side dan memvalidasi payload...' });
-    if (!payload || !payload.targetRows2D) throw new Error('Payload Target tidak tersedia.');
-    if (!payload.rawFilesPayload || !payload.rawFilesPayload.length) throw new Error('Payload RAW tidak tersedia.');
+    setCalculationProgress_(progressProjectId, { status:'RUNNING', stage:'INITIALIZING', stageIndex:3, percent:16, message:'Menyiapkan data kalkulasi...' });
+    if (!payload || !payload.targetRows2D) throw new Error('Data TARGET belum tersedia.');
+    if (!payload.rawFilesPayload || !payload.rawFilesPayload.length) throw new Error('Data RAW belum tersedia.');
 
     var ss = getDb_(true);
     var targetParsed = parseTargetV2_(payload.targetRows2D);
@@ -4003,7 +4176,7 @@ function runProjectCalculation(payload) {
       if (promoResolution && promoResolution.resolved) promo = normV2_(promoResolution.promoType || '');
     }
     if (!promo || (promoOptions.length > 0 && promoOptions.indexOf(promo) === -1)) {
-      throw new Error('Jenis Promo project historical belum valid. Pilih Jenis Promo dari master PERIODE N+ pada Data Preparation, simpan, lalu Calculate ulang. Project tidak perlu dibuat baru.');
+      throw new Error('Jenis Promo project belum valid. Pilih Jenis Promo pada Data Preparation, simpan, lalu jalankan Calculation kembali. Project tidak perlu dibuat ulang.');
     }
     var projectStart = parsePromoStartV2_(payload.promoStartDate || payload.periodStart);
     var projectEnd = parsePromoStartV2_(payload.promoEndDate || payload.periodEnd);
@@ -4074,6 +4247,21 @@ function rowObjByRecordHeaderV2_(sh) {
 }
 
 function getProjectRecordsV2_(ss, projectId) {
+  var simpleSheetV70_ = simpleV70ProjectSheet_(ss, projectId);
+  if (simpleSheetV70_ && isProjectSimpleV70_(simpleSheetV70_)) {
+    var simpleDataV70_ = readProjectSimpleV70_(simpleSheetV70_, projectId);
+    try { recalcClassificationV2_(ss, projectId, simpleDataV70_.rows || []); } catch (simpleClassErrV70_) {
+      Logger.log('Simple V70 classification recovery: ' + simpleClassErrV70_.message);
+    }
+    return simpleDataV70_;
+  }
+  if (hasProjectLiteV64_(projectId)) {
+    return readProjectLiteSnapshotV64_(projectId);
+  }
+  var liteSheetV60_ = ss.getSheetByName(String(projectId || ''));
+  if (liteSheetV60_ && isProjectLiteV60_(liteSheetV60_)) {
+    return readProjectLiteSnapshotV60_(liteSheetV60_, projectId);
+  }
   var sh = ensureRecordSchema_(ss, projectId);
   var info = rowObjByRecordHeaderV2_(sh), out = [];
   info.rows.forEach(function (x) { if (x.id) out.push(recordRowToObject_(info.map, x.values)); });
@@ -4113,6 +4301,17 @@ function recalcClassificationV2_(ss, projectId, records) {
 
 function recomputeProjectSummary_(ss, projectId, operationContext) {
   try {
+    var simpleSheet = simpleV70ProjectSheet_(ss, projectId);
+    if (simpleSheet && isProjectSimpleV70_(simpleSheet)) {
+      return projectSummaryFromStoredRowV64_(ss, projectId, operationContext);
+    }
+    if (hasProjectLiteV64_(projectId)) {
+      return projectSummaryFromStoredRowV64_(ss, projectId, operationContext);
+    }
+    var liteSheetV60_ = ss.getSheetByName(String(projectId || ''));
+    if (liteSheetV60_ && isProjectLiteV60_(liteSheetV60_)) {
+      return recomputeProjectSummaryLiteV60_(ss, projectId, liteSheetV60_, operationContext);
+    }
     var found = operationContext && operationContext.found !== undefined ? operationContext.found : findProjectRow_(ss, projectId);
     var sh = operationContext && operationContext.recordSheet ? operationContext.recordSheet : ensureRecordSchema_(ss, projectId);
     var info = operationContext && operationContext.recordInfo ? operationContext.recordInfo : rowObjByRecordHeaderV2_(sh), rows = info.rows;
@@ -4181,8 +4380,9 @@ function deriveProjectStageV2_(projectRow, summary) {
   return 'INPUT_READY';
 }
 
-function updateProjectRowV2_(ss, projectId, patch, user) {
-  var found = findProjectRow_(ss, projectId);
+function updateProjectRowV2_(ss, projectId, patch, user, knownProject) {
+  // Reuse only a lookup from the caller's current lock, never a cross-request cache.
+  var found = knownProject === undefined ? findProjectRow_(ss, projectId) : knownProject;
   if (!found) return null;
   var merged = Object.assign({}, found.data, patch || {});
   merged.projectStage = merged.projectStage || merged.status || 'DRAFT';
@@ -4364,7 +4564,7 @@ function consolidateProject(projectId, userName) {
     });
 
     if (!committed || !committed.success) {
-      return committed || { success:false, message:'Metadata Consolidation gagal disimpan.' };
+      return committed || { success:false, message:'Status Consolidation gagal disimpan.' };
     }
 
     return {
@@ -4514,8 +4714,8 @@ function computeFinalizationChecklistV2_(ss, projectId, operationContext) {
       actionKey:'validation', actionLabel:'Lihat Data Quality'
     },
     {
-      key:'raw', label:'RAW lengkap', met:d.totalRecords > 0 && d.rawIssueCount === 0,
-      detail:d.rawIssueCount === 0 && d.totalRecords > 0 ? 'Identity store, Target Qty, dan ASQ source lolos pengecekan.' : ('Identity missing ' + d.rawIdentityMissing + ' • Target Qty invalid ' + d.targetQtyInvalid + ' • ASQ invalid ' + d.asqInvalid + '.'),
+      key:'raw', label:'Data RAW siap', met:d.totalRecords > 0 && d.rawIssueCount === 0,
+      detail:d.rawIssueCount === 0 && d.totalRecords > 0 ? 'Identitas store, Target Qty, dan ASQ sudah lengkap.' : ('Identitas belum lengkap ' + d.rawIdentityMissing + ' • Target Qty tidak valid ' + d.targetQtyInvalid + ' • ASQ tidak valid ' + d.asqInvalid + '.'),
       actionKey:'validation', actionLabel:'Lihat RAW Issue'
     },
     {
@@ -4524,43 +4724,43 @@ function computeFinalizationChecklistV2_(ss, projectId, operationContext) {
       actionKey:'calculation', actionLabel:'Buka Calculation'
     },
     {
-      key:'all', label:'ALL berhasil', met:d.consolidationStatus === 'COMPLETED',
-      detail:d.consolidationStatus === 'COMPLETED' ? 'Consolidation ALL sudah berhasil dibuat.' : 'Run Consolidation belum selesai atau belum dijalankan.',
+      key:'all', label:'Consolidation selesai', met:d.consolidationStatus === 'COMPLETED',
+      detail:d.consolidationStatus === 'COMPLETED' ? 'Consolidation sudah selesai.' : 'Consolidation belum selesai atau belum dijalankan.',
       actionKey:'consolidation', actionLabel:'Buka Consolidation'
     },
     {
-      key:'classification', label:'Classification Nasional/Titip lengkap', met:d.unclassifiedRecords === 0 && d.totalRecords > 0,
-      detail:d.unclassifiedRecords === 0 && d.totalRecords > 0 ? 'Semua store sudah terklasifikasi sebagai Nasional atau Titip.' : (d.unclassifiedRecords + ' record dari ' + d.unclassifiedStoreCount + ' store masih UNCLASSIFIED.'),
+      key:'classification', label:'Klasifikasi Nasional/Titip lengkap', met:d.unclassifiedRecords === 0 && d.totalRecords > 0,
+      detail:d.unclassifiedRecords === 0 && d.totalRecords > 0 ? 'Semua store sudah masuk ke Nasional atau Titip.' : (d.unclassifiedRecords + ' record dari ' + d.unclassifiedStoreCount + ' store masih UNCLASSIFIED.'),
       actionKey:'unclassified', actionLabel:'Lihat Unclassified'
     },
     {
-      key:'anomaly', label:'Anomaly sudah direview', met:d.unresolvedAnomalyCount === 0,
-      detail:d.unresolvedAnomalyCount === 0 ? 'Tidak ada anomaly yang masih menunggu keputusan review.' : (d.unresolvedAnomalyCount + ' anomaly masih menunggu keputusan analyst.'),
+      key:'anomaly', label:'Review anomaly selesai', met:d.unresolvedAnomalyCount === 0,
+      detail:d.unresolvedAnomalyCount === 0 ? 'Tidak ada anomaly yang masih menunggu keputusan.' : (d.unresolvedAnomalyCount + ' anomaly masih menunggu keputusan.'),
       actionKey:'review_anomaly', actionLabel:'Buka Review'
     },
     {
-      key:'adjustment', label:'Adjustment selesai / tidak ada adjustment pending', met:d.adjustmentPendingCount === 0,
+      key:'adjustment', label:'Adjustment lengkap', met:d.adjustmentPendingCount === 0,
       detail:d.adjustmentPendingCount > 0 ? (d.adjustmentPendingCount + ' record berstatus ADJUSTED belum memiliki nilai After Adjust atau alasan adjustment.') : (d.adjustedDecisionCount > 0 ? (d.adjustedDecisionCount + ' adjustment sudah lengkap dengan nilai dan alasan.') : 'Tidak ada adjustment yang pending. Anomaly yang valid boleh diselesaikan tanpa mengubah N+.'),
       actionKey:'review_adjustment', actionLabel:'Lihat Adjustment'
     },
     {
-      key:'snd', label:'SND feedback sudah diproses bila diperlukan', met:sndDone,
-      detail:sndDone ? ('SND status: ' + d.sndStatus + '.') : 'Belum diproses. Upload feedback SND atau tandai Tidak Perlu SND bila memang tidak dibutuhkan.',
+      key:'snd', label:'Feedback SND selesai', met:sndDone,
+      detail:sndDone ? ('Status SND: ' + d.sndStatus + '.') : 'Belum diproses. Upload feedback SND atau pilih Tidak Perlu SND jika memang tidak dibutuhkan.',
       actionKey:'snd', actionLabel:'Buka SND Feedback'
     },
     {
-      key:'snd_conflict', label:'SND tidak memiliki unresolved match issue', met:sndDone && d.sndIssueCount === 0,
-      detail:sndDone && d.sndIssueCount === 0 ? 'Tidak ada unmatched, duplicate, atau conflict pada SND.' : ('Unmatched ' + Number(d.snd.unmatched || 0) + ' • Duplicate ' + Number(d.snd.duplicate || 0) + ' • Conflict ' + Number(d.snd.conflict || 0) + '.'),
+      key:'snd_conflict', label:'Matching SND bersih', met:sndDone && d.sndIssueCount === 0,
+      detail:sndDone && d.sndIssueCount === 0 ? 'Tidak ada data unmatched, duplikat, atau konflik pada SND.' : ('Unmatched ' + Number(d.snd.unmatched || 0) + ' • Duplicate ' + Number(d.snd.duplicate || 0) + ' • Conflict ' + Number(d.snd.conflict || 0) + '.'),
       actionKey:'snd', actionLabel:'Periksa Matching'
     },
     {
-      key:'resume', label:'Resume Branch berhasil', met:d.resumeStatus === 'READY',
-      detail:d.resumeStatus === 'READY' ? 'Resume Branch final sudah dibuat dan dikonfirmasi.' : (sndDone ? 'Resume Branch belum di-generate / dikonfirmasi.' : 'Menunggu SND selesai sebelum Resume Branch dapat dibuat.'),
+      key:'resume', label:'Resume Branch siap', met:d.resumeStatus === 'READY',
+      detail:d.resumeStatus === 'READY' ? 'Resume Branch final sudah dibuat dan dikonfirmasi.' : (sndDone ? 'Resume Branch belum dibuat atau belum dikonfirmasi.' : 'Menunggu SND selesai sebelum Resume Branch dapat dibuat.'),
       actionKey:'resume', actionLabel:'Buka Resume Branch'
     },
     {
-      key:'blocking', label:'Tidak ada blocking issue tambahan', met:d.additionalBlockingIssueCount === 0,
-      detail:d.additionalBlockingIssueCount === 0 ? 'Tidak ada blocker tambahan dari C2, rule, product master, periode, atau nilai N+.' : ('N+ negatif ' + d.negativeNPlus + ' • C2 missing ' + d.c2Missing + ' • Rule unknown ' + d.ruleUnknown + ' • Rule conflict ' + d.ruleConflict + ' • Product master missing ' + d.productMasterMissing + ' • Periode missing ' + d.periodMissing + ' • Flag invalid ' + d.staticFlagsInvalid + '.'),
+      key:'blocking', label:'Tidak ada masalah penghambat', met:d.additionalBlockingIssueCount === 0,
+      detail:d.additionalBlockingIssueCount === 0 ? 'Tidak ada masalah tambahan dari C2, rule, master produk, periode, atau nilai N+.' : ('N+ negatif ' + d.negativeNPlus + ' • C2 missing ' + d.c2Missing + ' • Rule unknown ' + d.ruleUnknown + ' • Rule conflict ' + d.ruleConflict + ' • Product master missing ' + d.productMasterMissing + ' • Periode missing ' + d.periodMissing + ' • Flag invalid ' + d.staticFlagsInvalid + '.'),
       actionKey:'validation', actionLabel:'Buka Validation'
     }
   ];
@@ -4895,6 +5095,160 @@ function getProjectExportData(projectId){
 }
 
 // =====================================================================
+// SEND EMAIL — draft Gmail berisi file N+ Final (Nasional HIGH/MIDDLE/LOW + Titip)
+// Web App berjalan sebagai user yang mengakses agar draft dibuat di mailbox user.
+// =====================================================================
+
+var EMAIL_TEMPLATE_VARIABLES_ = ['promoName', 'promoType', 'periodStart', 'periodEnd', 'settingPeriodNas', 'settingPeriodTitip', 'totalPlu', 'totalToko', 'fileCount', 'fileList'];
+var EMAIL_DRAFT_MAX_ATTACHMENTS_ = 4;
+var EMAIL_DRAFT_MAX_BYTES_ = 20 * 1024 * 1024;
+var EMAIL_DRAFT_MIME_TYPE_ = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+function emailTemplateDefaults_() {
+  return {
+    subject: 'N+ Final {{promoName}} | Periode {{periodStart}} - {{periodEnd}}',
+    body: [
+      'Yth. Bapak/Ibu,',
+      '',
+      'Berikut kami lampirkan file hasil periode setting N+ Final dengan informasi promo sebagai berikut:',
+      '',
+      'Promo: {{promoName}}',
+      'Jenis promo: {{promoType}}',
+      'Periode promo: {{periodStart}} s/d {{periodEnd}}',
+      'Periode setting Nasional: {{settingPeriodNas}}',
+      'Periode setting Titip: {{settingPeriodTitip}}',
+      'Jumlah PLU: {{totalPlu}}',
+      'Jumlah toko: {{totalToko}}',
+      '',
+      'Daftar lampiran ({{fileCount}} file):',
+      '{{fileList}}',
+      '',
+      'Mohon dicek dan ditindaklanjuti. Terima kasih.'
+    ].join('\n')
+  };
+}
+
+function validateEmailTemplate_(subject, body) {
+  if (typeof subject !== 'string' || typeof body !== 'string') return 'Subject dan isi email wajib berupa teks.';
+  subject = subject.trim();
+  body = body.trim();
+  if (!subject || subject.length > 250) return 'Subject wajib diisi dan maksimal 250 karakter.';
+  if (!body || body.length > 20000) return 'Isi email wajib diisi dan maksimal 20.000 karakter.';
+  var tokens = (subject + '\n' + body).match(/\{\{[^{}]*\}\}/g) || [];
+  var unknown = [];
+  tokens.forEach(function (token) {
+    var key = token.slice(2, -2).trim();
+    if (EMAIL_TEMPLATE_VARIABLES_.indexOf(key) < 0 && unknown.indexOf(token) < 0) unknown.push(token);
+  });
+  if (unknown.length) return 'Variabel template tidak dikenal: ' + unknown.join(', ');
+  return '';
+}
+
+function readSavedEmailTemplate_(ss) {
+  var sh = ss.getSheetByName(SHEET_EMAIL_TEMPLATE);
+  if (!sh || sh.getLastRow() < 2) return null;
+  var values = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues();
+  var saved = {};
+  values.forEach(function (row) { saved[String(row[0] || '').toUpperCase()] = String(row[1] == null ? '' : row[1]); });
+  if (!saved.SUBJECT || !saved.BODY) return null;
+  return { subject: saved.SUBJECT, body: saved.BODY };
+}
+
+function getEmailTemplate() {
+  try {
+    var ss = getDb_();
+    var defaults = emailTemplateDefaults_();
+    var saved = readSavedEmailTemplate_(ss);
+    return {
+      success: true,
+      subject: saved ? saved.subject : defaults.subject,
+      body: saved ? saved.body : defaults.body,
+      isCustom: !!saved,
+      defaults: defaults,
+      variables: EMAIL_TEMPLATE_VARIABLES_
+    };
+  } catch (err) {
+    return friendlyError_('getEmailTemplate', err);
+  }
+}
+
+function saveEmailTemplate(subject, body) {
+  try {
+    var problem = validateEmailTemplate_(subject, body);
+    if (problem) return { success: false, message: problem };
+    subject = subject.trim();
+    body = body.trim();
+    var user = getCurrentUser_('Dashboard User');
+    withLock_(function () {
+      var ss = getDb_();
+      var sh = ensureSheetWithHeaders_(ss, SHEET_EMAIL_TEMPLATE, ['Key', 'Value', 'UpdatedAt', 'UpdatedBy']);
+      var stamp = nowIso_();
+      // Format teks agar isi yang diawali "=", "+" atau "-" tidak dibaca sebagai formula.
+      sh.getRange(2, 2, 2, 1).setNumberFormat('@');
+      sh.getRange(2, 1, 2, 4).setValues([
+        ['SUBJECT', subject, stamp, user],
+        ['BODY', body, stamp, user]
+      ]);
+    });
+    return { success: true, message: 'Template email disimpan dan berlaku untuk semua user.' };
+  } catch (err) {
+    return friendlyError_('saveEmailTemplate', err);
+  }
+}
+
+function createFinalEmailDraft(projectId, subject, body, files) {
+  try {
+    projectId = String(projectId || '').trim();
+    if (!projectId || projectId.length > 200) return { success: false, message: 'Project tidak valid.' };
+    var templateProblem = validateEmailTemplate_(subject, body);
+    if (templateProblem) return { success: false, message: templateProblem };
+    if (!Array.isArray(files) || files.length !== EMAIL_DRAFT_MAX_ATTACHMENTS_) {
+      return { success: false, message: 'Draft harus memiliki empat file Excel: Nasional High, Middle, Low, dan Titip.' };
+    }
+
+    var ss = getDb_();
+    var found = findProjectRow_(ss, projectId);
+    if (!found) return { success: false, message: 'Project tidak ditemukan.' };
+
+    var attachments = [], totalBytes = 0, allowedNames = {};
+    files.forEach(function (file) {
+      if (!file || typeof file.name !== 'string' || typeof file.base64 !== 'string') {
+        throw new Error('Data lampiran tidak valid.');
+      }
+      var name = file.name.trim();
+      if (!/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,179}\.xlsx$/i.test(name) || name.indexOf('..') >= 0) {
+        throw new Error('Nama file lampiran tidak valid.');
+      }
+      if (allowedNames[name.toLowerCase()]) throw new Error('Nama file lampiran harus unik.');
+      allowedNames[name.toLowerCase()] = true;
+      if (!file.base64 || file.base64.length > Math.ceil(EMAIL_DRAFT_MAX_BYTES_ * 4 / 3) + 8 ||
+          !/^[A-Za-z0-9+/]+={0,2}$/.test(file.base64)) {
+        throw new Error('Isi file lampiran tidak valid atau terlalu besar.');
+      }
+      var bytes = Utilities.base64Decode(file.base64);
+      totalBytes += bytes.length;
+      if (totalBytes > EMAIL_DRAFT_MAX_BYTES_) throw new Error('Total lampiran melebihi batas aman 20 MB.');
+      attachments.push(Utilities.newBlob(bytes, EMAIL_DRAFT_MIME_TYPE_, name));
+    });
+
+    var draft = GmailApp.createDraft('', subject.trim(), body.trim(), { attachments: attachments });
+    var mailbox = Session.getActiveUser().getEmail() || '';
+    var messageId = draft.getMessageId();
+    var draftUrl = 'https://mail.google.com/mail/' +
+      (mailbox ? '?authuser=' + encodeURIComponent(mailbox) : '') +
+      '#drafts' + (messageId ? '?compose=' + encodeURIComponent(messageId) : '');
+    return {
+      success: true,
+      mailbox: mailbox,
+      attachmentCount: attachments.length,
+      draftUrl: draftUrl
+    };
+  } catch (err) {
+    return friendlyError_('createFinalEmailDraft', err);
+  }
+}
+
+// =====================================================================
 // END WORKBOOK FLOW V4 OUTPUT BUILDERS
 // =====================================================================
 
@@ -4953,6 +5307,10 @@ function writeCalculationMetaV50_(ss, projectId, compactRows) {
 }
 
 function readCalculationMetaV50_(ss, projectId) {
+  var liteSheetV60_ = ss.getSheetByName(String(projectId || ''));
+  if (liteSheetV60_ && isProjectLiteV60_(liteSheetV60_)) {
+    return readProjectLiteMetaV60_(liteSheetV60_, projectId);
+  }
   var sh = findSheetV2_(ss, calculationMetaSheetNameV50_(projectId));
   var byBranchPlu = {}, byPlu = {};
   if (!sh || sh.getLastRow() <= 1) return { rows:[], byBranchPlu:byBranchPlu, byPlu:byPlu };
@@ -5094,6 +5452,7 @@ function beginProjectSnapshotSaveV7(projectId, totalRecords, userName) {
 
       cleanupSaveV7Sessions_(ss, projectId);
 
+      setLiteSaveProgressV65_(projectId,{stage:'BEGIN_CREATE_STAGING',stageLabel:liteSaveStageLabelV65_('BEGIN_CREATE_STAGING'),percent:4,message:'Menyiapkan folder staging Drive...'});
       var token = Utilities.getUuid();
       var projectFolder = calculationProjectFolderV48_(projectId);
       var stagingFolder = projectFolder.createFolder(saveV54FolderName_(token));
@@ -5117,8 +5476,11 @@ function beginProjectSnapshotSaveV7(projectId, totalRecords, userName) {
       };
       writeSaveV7Session_(token, session);
 
+      setLiteSaveProgressV65_(projectId,{stage:'BEGIN_READY',stageLabel:liteSaveStageLabelV65_('BEGIN_READY'),percent:6,message:'Staging Drive siap. Mulai upload baseline.',processed:0,total:totalRecords});
+
       return {
         success:true,
+        implementationVersion:LITE_SAVE_IMPL_V65_,
         saveToken:token,
         chunkSize:SAVE_V7_CHUNK_SIZE_,
         totalRecords:totalRecords
@@ -5239,10 +5601,10 @@ function appendProjectSnapshotChunkV7(projectId, saveToken, offset, fieldKeys, c
 
 function stageProjectCalculationMetaV50(projectId, saveToken, compactRows) {
   try {
-    if (!Array.isArray(compactRows)) return {success:false,message:'Metadata Calculation tidak valid.'};
+    if (!Array.isArray(compactRows)) return {success:false,message:'Data kalkulasi tidak valid.'};
     return withLock_(function() {
       var ss=getDb_(true),session=readSaveV7Session_(saveToken);
-      if(!session||String(session.projectId)!==String(projectId))return{success:false,message:'Sesi Save tidak ditemukan atau sudah kedaluwarsa.'};
+      if(!session||String(session.projectId)!==String(projectId))return{success:false,message:'Proses Save sudah kedaluwarsa. Coba Save kembali.'};
       var driveStaging=session.storageKind==='DRIVE_V54';
       var folder=driveStaging?findSaveV54Folder_(projectId,saveToken):null;
       var sh=driveStaging?null:findSheetV2_(ss,session.sheetName);
@@ -5342,7 +5704,7 @@ function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEn
       if (driveStaging && !stagingFolder) return { success:false, message:'Folder staging Save tidak ditemukan.' };
       if (!driveStaging && !staging) return { success:false, message:'Staging Save tidak ditemukan.' };
       if (Number(session.writtenUntil || 0) < totalRecords) {
-        return { success:false, message:'Snapshot belum lengkap: ' + Number(session.writtenUntil || 0) + ' / ' + totalRecords + ' record.' };
+        return { success:false, message:'Data Save belum lengkap: ' + Number(session.writtenUntil || 0) + ' / ' + totalRecords + ' data.' };
       }
 
       var stagedFieldKeys = Array.isArray(session.fieldKeys) ? session.fieldKeys : [];
@@ -5421,7 +5783,7 @@ function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEn
         }
         writeCalculationMetaV50_(ss, projectId, stagedCalculationMetaV50_);
       } catch (metaErr) {
-        warnings.push('Snapshot tersimpan, tetapi metadata Target Qty/Target OGM belum tersimpan: ' + metaErr.message);
+        warnings.push('Project tersimpan, tetapi informasi Target Qty/Target OGM belum lengkap: ' + metaErr.message);
       }
       var user = getCurrentUser_(userName || session.user);
       var now = nowIso_();
@@ -5448,7 +5810,7 @@ function finishProjectSnapshotSaveV7(projectId, saveToken, totalRecords, auditEn
         updated = refetch ? refetch.data : null;
       }
 
-      try { deleteSaveV54Storage_(ss, session); } catch (deleteErr) { warnings.push('Staging Save belum terhapus otomatis.'); }
+      try { deleteSaveV54Storage_(ss, session); } catch (deleteErr) { warnings.push('Pembersihan file sementara belum selesai.'); }
       deleteSaveV7Session_(saveToken);
 
       return {
@@ -5828,6 +6190,258 @@ function uploadSndFeedback(projectId, feedbackRows, feedbackArea, sourceFileName
   }
 }
 
+
+// =====================================================================
+// V96 — HISTORICAL SND FOR COMPACT PROJECT SNAPSHOTS
+// =====================================================================
+// Compact V78/V82 project snapshots intentionally do not expose the legacy
+// RECORD_HEADERS sheet. SND therefore reads the compact BASE rows directly.
+// Post-SND record state is stored in a small sidecar sheet so shared V82
+// ContextJSON references are never mutated/corrupted by row-specific SND data.
+// =====================================================================
+var SIMPLE_SND_STATE_HEADERS_V96_ = [
+  'RecordID','PreSndNPlusFinal','NPlusAfterSND','SndAction','SndMatchStatus',
+  'IsWhAllocation','UpdatedAt','UpdatedBy'
+];
+
+function simpleSndStateSheetNameV96_(projectId) {
+  var safe = String(projectId || '').replace(/[\\\/\?\*\[\]:]/g, '_');
+  return ('SND_STATE_' + safe).substring(0, 100);
+}
+
+function simpleSndStateSheetV96_(projectSheet, projectId, create) {
+  if (!projectSheet) return null;
+  var book = projectSheet.getParent();
+  var name = simpleSndStateSheetNameV96_(projectId);
+  var sh = book.getSheetByName(name);
+  if (!sh && create) {
+    sh = book.insertSheet(name);
+    sh.getRange(1, 1, 1, SIMPLE_SND_STATE_HEADERS_V96_.length)
+      .setValues([SIMPLE_SND_STATE_HEADERS_V96_]);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, SIMPLE_SND_STATE_HEADERS_V96_.length).setFontWeight('bold');
+  }
+  if (sh && create) {
+    if (sh.getMaxColumns() < SIMPLE_SND_STATE_HEADERS_V96_.length) {
+      sh.insertColumnsAfter(sh.getMaxColumns(), SIMPLE_SND_STATE_HEADERS_V96_.length - sh.getMaxColumns());
+    }
+    var headers = sh.getRange(1, 1, 1, SIMPLE_SND_STATE_HEADERS_V96_.length).getValues()[0];
+    var mismatch = SIMPLE_SND_STATE_HEADERS_V96_.some(function(h, i){ return String(headers[i] || '') !== h; });
+    if (mismatch) sh.getRange(1, 1, 1, SIMPLE_SND_STATE_HEADERS_V96_.length).setValues([SIMPLE_SND_STATE_HEADERS_V96_]);
+  }
+  return sh;
+}
+
+function simpleSndStateMapV96_(projectSheet, projectId) {
+  var sh = simpleSndStateSheetV96_(projectSheet, projectId, false);
+  var out = Object.create(null);
+  if (!sh || sh.getLastRow() <= 1) return out;
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, SIMPLE_SND_STATE_HEADERS_V96_.length).getValues();
+  vals.forEach(function(r) {
+    var id = String(r[0] || '').trim();
+    if (!id) return;
+    out[id] = {
+      preSndNPlusFinal:r[1], nPlusAfterSND:r[2], sndAction:String(r[3] || ''),
+      sndMatchStatus:String(r[4] || ''), isWhAllocation:!!r[5],
+      updatedAt:r[6] || '', updatedBy:String(r[7] || '')
+    };
+  });
+  return out;
+}
+
+function simpleSndUpsertStateV96_(projectSheet, projectId, entries) {
+  entries = Array.isArray(entries) ? entries : [];
+  if (!entries.length) return 0;
+  var map = simpleSndStateMapV96_(projectSheet, projectId);
+  entries.forEach(function(e) {
+    var id = String(e && e.recordId || '').trim();
+    if (!id) return;
+    map[id] = {
+      preSndNPlusFinal:e.preSndNPlusFinal,
+      nPlusAfterSND:e.nPlusAfterSND,
+      sndAction:String(e.sndAction || ''),
+      sndMatchStatus:String(e.sndMatchStatus || ''),
+      isWhAllocation:!!e.isWhAllocation,
+      updatedAt:e.updatedAt || nowIso_(),
+      updatedBy:String(e.updatedBy || '')
+    };
+  });
+  var ids = Object.keys(map).sort();
+  var rows = ids.map(function(id) {
+    var x = map[id] || {};
+    return [id, x.preSndNPlusFinal, x.nPlusAfterSND, x.sndAction, x.sndMatchStatus,
+      !!x.isWhAllocation, x.updatedAt || '', x.updatedBy || ''];
+  });
+  var sh = simpleSndStateSheetV96_(projectSheet, projectId, true);
+  var needRows = rows.length + 1;
+  if (sh.getMaxRows() < needRows) sh.insertRowsAfter(sh.getMaxRows(), needRows - sh.getMaxRows());
+  if (rows.length) sh.getRange(2, 1, rows.length, SIMPLE_SND_STATE_HEADERS_V96_.length).setValues(rows);
+  var old = Math.max(0, sh.getLastRow() - 1);
+  if (old > rows.length) sh.getRange(rows.length + 2, 1, old - rows.length, SIMPLE_SND_STATE_HEADERS_V96_.length).clearContent();
+  return entries.length;
+}
+
+function simpleSndApplyStateToRecordV96_(record, stateRow) {
+  if (!record || !stateRow) return record;
+  record.preSndNPlusFinal = stateRow.preSndNPlusFinal;
+  record.nPlusAfterSND = stateRow.nPlusAfterSND;
+  if (stateRow.nPlusAfterSND !== '' && stateRow.nPlusAfterSND !== null && stateRow.nPlusAfterSND !== undefined && Number.isFinite(Number(stateRow.nPlusAfterSND))) {
+    record.nPlusFinal = Number(stateRow.nPlusAfterSND);
+  }
+  record.sndAction = String(stateRow.sndAction || '');
+  record.sndMatchStatus = String(stateRow.sndMatchStatus || '');
+  record.isWhAllocation = stateRow.isWhAllocation ? 'YES' : 'NO';
+  return record;
+}
+
+function simpleSndSnapshotIndexV96_(ss, projectId, area, includeValues) {
+  var bundle = historicalV88GetProjectSheet_(projectId);
+  var sh = bundle.sh, manifest = bundle.manifest;
+  if (['NPLUS_SIMPLE_V78','NPLUS_SIMPLE_V82'].indexOf(String(manifest.version)) < 0) {
+    throw new Error('Format project belum mendukung SND dari Historical Calculation.');
+  }
+  var total = Number(manifest.totalRecords) || 0;
+  var identity = total ? sh.getRange(3, 2, total, 4).getValues() : []; // B:E
+  var values = includeValues && total ? sh.getRange(3, 6, total, 4).getValues() : []; // F:I
+  var contextValues = total ? sh.getRange(3, 12, total, 1).getValues() : [];
+  var targetMeta = readProjectSimpleTargetMetaV70_(sh, manifest);
+  var branchMap = getEffectiveSndBranchMapV37_(ss);
+  var indexes = {branchIndex:{},storeIndex:{},aliasRawBranches:{},sndBranchSet:{}};
+  var projectBranchSet = {}, projectPluSet = {}, recordMap = Object.create(null);
+  var contextCache = [];
+  var finalValues = includeValues ? values.map(function(r){ return [r[3]]; }) : [];
+  var calcTotal = includeValues ? values.reduce(function(sum, r){
+    var n = Number(r && r[0]);
+    return sum + (Number.isFinite(n) ? n : 0);
+  }, 0) : 0;
+
+  identity.forEach(function(r, index) {
+    var id = String(r[0] || '').trim();
+    var branch = String(r[1] || '').trim();
+    var store = String(r[2] || '').trim();
+    var plu = normalizeSndPluV35_(r[3]);
+    if (!id || !branch || !plu) return;
+    var reviewSnd = historicalV88ResolveGroup_(contextValues, index, 3, contextCache, {});
+    var recordArea = normalizeSndAreaV17_(reviewSnd.distributionType);
+    if (!recordArea || (area && recordArea !== area)) return;
+    var meta = targetMeta.byBranchPlu[normV2_(branch) + '||' + plu] || null;
+    var targetBranch = meta ? String(meta.targetBranch || '') : '';
+    projectBranchSet[normV2_(branch)] = branch;
+    projectPluSet[plu] = plu;
+    sndIndexRecordAliasesV36_(indexes, recordArea, branch, targetBranch, store, plu, id, branchMap);
+    if (includeValues) {
+      var v = values[index] || [];
+      var calc = Number(v[0]); if (!Number.isFinite(calc)) calc = 0;
+      var adjusted = Number(v[2]); if (!Number.isFinite(adjusted)) adjusted = calc;
+      var finalValue = Number(v[3]); if (!Number.isFinite(finalValue)) finalValue = adjusted;
+      recordMap[id] = {recordId:id,index:index,sheetRow:index+3,branch:branch,store:store,plu:plu,
+        area:recordArea,calc:calc,adjusted:adjusted,finalValue:finalValue};
+    }
+  });
+
+  return {
+    bundle:bundle, sh:sh, manifest:manifest, total:total, indexes:indexes,
+    projectBranchSet:projectBranchSet, projectPluSet:projectPluSet,
+    recordMap:recordMap, finalValues:finalValues, calcTotal:calcTotal
+  };
+}
+
+function matchSndFeedbackSimpleV96_(ss, projectId, area, user) {
+  var snap = simpleSndSnapshotIndexV96_(ss, projectId, area, false);
+  var feedbackSh = ensureSndFeedbackSchema_(ss);
+  var latest = latestSndBatchByAreaV35_(ss, projectId);
+  var latestBatch = area ? latest[area] : '';
+  if (area && !latestBatch) return {success:false,message:'Belum ada batch feedback '+area+' yang aktif.'};
+  if (feedbackSh.getLastRow() <= 1) return {success:false,message:'Belum ada feedback SND yang diupload.'};
+
+  var fbMap = headerIndexMap_(feedbackSh);
+  var vals = feedbackSh.getRange(2,1,feedbackSh.getLastRow()-1,feedbackSh.getLastColumn()).getValues();
+  var activeRows=[], feedbackBranchSet={}, feedbackPluSet={};
+  vals.forEach(function(r,i){
+    if(String(r[fbMap['ProjectID']]||'')!==String(projectId))return;
+    var rowArea=normalizeSndAreaV17_(r[fbMap['FeedbackArea']]); if(area&&rowArea!==area)return;
+    var batch=String(r[fbMap['UploadBatchID']]||''); if(area&&batch!==latestBatch)return;
+    if(String(r[fbMap['MatchStatus']]||'')===SND_MATCH_PROCESSED)return;
+    var branch=String(r[fbMap['Branch']]||'').trim(),plu=normalizeSndPluV35_(r[fbMap['PLU']]);
+    if(branch)feedbackBranchSet[normV2_(branch)]=branch;if(plu)feedbackPluSet[plu]=plu;
+    activeRows.push({row:r,originalRowNum:i+2,feedbackId:String(r[fbMap['FeedbackID']]||'')});
+  });
+  if(!activeRows.length)return{success:false,message:'Tidak ada feedback pending pada batch terbaru '+(area||'')+'.'};
+
+  var duplicateCounter={};
+  activeRows.forEach(function(x){var r=x.row,rowArea=normalizeSndAreaV17_(r[fbMap['FeedbackArea']]),branch=String(r[fbMap['Branch']]||'').trim(),store=String(r[fbMap['Store']]||'').trim(),plu=normalizeSndPluV35_(r[fbMap['PLU']]),batch=String(r[fbMap['UploadBatchID']]||''),scope=String(r[fbMap['MatchLevel']]||'').trim()||(store?'STORE_PLU':'BRANCH_PLU');var key=batch+'|'+scope+'|'+(scope==='STORE_PLU'?sndStorePluKeyV32_(rowArea,branch,store,plu):sndBranchPluKeyV32_(rowArea,branch,plu));duplicateCounter[key]=(duplicateCounter[key]||0)+1;});
+
+  var matched=0,unmatched=0,duplicate=0,conflict=0,matchedStores=0,resultByFeedbackId={};
+  activeRows.forEach(function(x){
+    var r=x.row,rowArea=normalizeSndAreaV17_(r[fbMap['FeedbackArea']]),branch=String(r[fbMap['Branch']]||'').trim(),store=String(r[fbMap['Store']]||'').trim(),plu=normalizeSndPluV35_(r[fbMap['PLU']]),batch=String(r[fbMap['UploadBatchID']]||''),scope=String(r[fbMap['MatchLevel']]||'').trim()||(store?'STORE_PLU':'BRANCH_PLU'),action=normalizeSndActionV32_(r[fbMap['SndAction']]);
+    var key=scope==='STORE_PLU'?sndStorePluKeyV32_(rowArea,branch,store,plu):sndBranchPluKeyV32_(rowArea,branch,plu);
+    var countKey=batch+'|'+scope+'|'+key;
+    var matches=scope==='STORE_PLU'?(snap.indexes.storeIndex[key]||[]):(snap.indexes.branchIndex[key]||[]);
+    var aliasKey=rowArea+'|'+normV2_(branch), rawCandidates=Object.keys(snap.indexes.aliasRawBranches[aliasKey]||{}), ambiguous=rawCandidates.length>1;
+    var status,note;
+    if(!branch||!plu||!rowArea){status=SND_MATCH_CONFLICT;note='KEY_KOSONG';conflict++;}
+    else if(duplicateCounter[countKey]>1){status=SND_MATCH_DUPLICATE;note='DUPLICATE_DI_BATCH_TERBARU';duplicate++;}
+    else if(!action){status=SND_MATCH_CONFLICT;note='ACTION_TIDAK_VALID';conflict++;}
+    else if(ambiguous){status=SND_MATCH_CONFLICT;note='BRANCH_ALIAS_AMBIGUOUS_'+rawCandidates.join('_');conflict++;}
+    else if(!matches.length){status=SND_MATCH_UNMATCHED;var be=!!snap.indexes.sndBranchSet[normV2_(branch)],pe=!!snap.projectPluSet[plu];note=!be&&!pe?'BRANCH_DAN_PLU_TIDAK_ADA_DI_PROJECT':(!be?'BRANCH_TIDAK_ADA_DI_PROJECT':(!pe?'PLU_TIDAK_ADA_DI_PROJECT':'KOMBINASI_BRANCH_PLU_TIDAK_ADA_DI_AREA_'+rowArea));unmatched++;}
+    else{status=SND_MATCH_MATCHED;var rawMatched=matches[0].rawBranch||'',aliasMatched=matches[0].matchedAlias||normV2_(branch);note='MATCHED_'+matches.length+'_STORE'+(rawMatched&&aliasMatched!==rawMatched?'_VIA_'+aliasMatched+'_TO_'+rawMatched:'');matched++;matchedStores+=matches.length;}
+    resultByFeedbackId[x.feedbackId||('ROW_'+x.originalRowNum)]={status:status,recordId:scope==='STORE_PLU'&&matches.length?matches[0].recordId:'',matchedStoreCount:matches.length,scope:scope,note:note};
+  });
+
+  var lock=LockService.getScriptLock(),acquired=false;for(var a=0;a<3&&!acquired;a++){acquired=lock.tryLock(5000);if(!acquired&&a<2)Utilities.sleep(500+a*500);}if(!acquired)return{success:false,busy:true,retryable:true,message:'Database sedang dipakai proses lain. Pemeriksaan belum disimpan; coba lagi setelah proses lain selesai.'};
+  try{
+    var current=feedbackSh.getRange(2,1,feedbackSh.getLastRow()-1,feedbackSh.getLastColumn()).getValues(),writeCount=0;
+    current.forEach(function(r,idx){if(String(r[fbMap['ProjectID']]||'')!==String(projectId))return;var ar=normalizeSndAreaV17_(r[fbMap['FeedbackArea']]);if(area&&ar!==area)return;var batch=String(r[fbMap['UploadBatchID']]||'');if(area&&batch!==latestBatch)return;if(String(r[fbMap['MatchStatus']]||'')===SND_MATCH_PROCESSED)return;var stable=String(r[fbMap['FeedbackID']]||'')||('ROW_'+(idx+2)),res=resultByFeedbackId[stable];if(!res)return;r[fbMap['MatchStatus']]=res.status;r[fbMap['RecordID']]=res.recordId;if(fbMap['MatchLevel']!==undefined)r[fbMap['MatchLevel']]=res.scope;if(fbMap['MatchedStoreCount']!==undefined)r[fbMap['MatchedStoreCount']]=res.matchedStoreCount;if(fbMap['MatchNote']!==undefined)r[fbMap['MatchNote']]=res.note;writeCount++;});
+    feedbackSh.getRange(2,1,current.length,feedbackSh.getLastColumn()).setValues(current);
+    writeAuditRow_(ss,{projectId:projectId,recordId:'',user:user,field:'SND_FEEDBACK',oldValue:'',newValue:'batch='+latestBatch+' matched='+matched+' stores='+matchedStores+' unmatched='+unmatched+' duplicate='+duplicate+' conflict='+conflict,action:'SND_MATCH_'+(area||'ALL'),reason:'Pemeriksaan feedback SND pada project historical.'});
+    SpreadsheetApp.flush();
+    var missingBranches=Object.keys(feedbackBranchSet).filter(function(k){return !snap.indexes.sndBranchSet[k];}).map(function(k){return feedbackBranchSet[k];}).sort();
+    var missingPlus=Object.keys(feedbackPluSet).filter(function(p){return !snap.projectPluSet[p];}).sort();
+    return{success:true,feedbackArea:area||'ALL',currentBatchId:latestBatch,currentBatchRows:activeRows.length,matched:matched,matchedStores:matchedStores,unmatched:unmatched,duplicate:duplicate,conflict:conflict,writtenRows:writeCount,diagnostics:{feedbackBranches:Object.keys(feedbackBranchSet).map(function(k){return feedbackBranchSet[k];}).sort(),projectBranches:Object.keys(snap.projectBranchSet).map(function(k){return snap.projectBranchSet[k];}).sort(),projectSndBranches:Object.keys(snap.indexes.sndBranchSet).map(function(k){return snap.indexes.sndBranchSet[k];}).sort(),missingBranches:missingBranches,feedbackPlus:Object.keys(feedbackPluSet).sort(),projectPlus:Object.keys(snap.projectPluSet).sort(),missingPlus:missingPlus},project:null,implementationVersion:'HIST_SND_MATCH_V96'};
+  }finally{lock.releaseLock();}
+}
+
+function applySndFeedbackActionsSimpleV96_(ss, projectId, area, user) {
+  var lock=LockService.getScriptLock(),acquired=false;for(var a=0;a<3&&!acquired;a++){acquired=lock.tryLock(5000);if(!acquired&&a<2)Utilities.sleep(500+a*500);}if(!acquired)return{success:false,busy:true,retryable:true,message:'Database sedang dipakai proses lain. Belum ada perubahan SND yang ditulis; coba lagi setelah proses lain selesai.'};
+  var result=null, snap=null;
+  try{
+    snap=simpleSndSnapshotIndexV96_(ss,projectId,area,true);
+    var fbSh=ensureSndFeedbackSchema_(ss),fbMap=headerIndexMap_(fbSh),latestMap=latestSndBatchByAreaV35_(ss,projectId),latestBatch=area?latestMap[area]:'';
+    if(area&&!latestBatch)return{success:false,message:'Belum ada batch feedback '+area+' yang aktif.'};
+    if(fbSh.getLastRow()<=1)return{success:false,message:'Belum ada feedback SND untuk diproses.'};
+    var fbVals=fbSh.getRange(2,1,fbSh.getLastRow()-1,fbSh.getLastColumn()).getValues();
+    var now=nowIso_(),processedFeedback=0,processedRecords=0,whZeroed=0,settingKept=0,changedFinalRecords=0,alreadyProcessedFeedback=0,touched={},decisionForRecord={},auditEntries=[],sndStateEntries=[];
+    fbVals.forEach(function(row){
+      if(String(row[fbMap['ProjectID']]||'')!==String(projectId))return;var rowArea=normalizeSndAreaV17_(row[fbMap['FeedbackArea']]);if(area&&rowArea!==area)return;var rowBatch=String(row[fbMap['UploadBatchID']]||'');if(area&&rowBatch!==latestBatch)return;var ms=String(row[fbMap['MatchStatus']]||'');if(ms===SND_MATCH_PROCESSED){alreadyProcessedFeedback++;return;}if(ms!==SND_MATCH_MATCHED)return;
+      var branch=String(row[fbMap['Branch']]||'').trim(),store=String(row[fbMap['Store']]||'').trim(),plu=normalizeSndPluV35_(row[fbMap['PLU']]),scope=String(row[fbMap['MatchLevel']]||'').trim()||(store?'STORE_PLU':'BRANCH_PLU'),action=normalizeSndActionV32_(row[fbMap['SndAction']]);if(!action)return;
+      var key=scope==='STORE_PLU'?sndStorePluKeyV32_(rowArea,branch,store,plu):sndBranchPluKeyV32_(rowArea,branch,plu);var entries=scope==='STORE_PLU'?(snap.indexes.storeIndex[key]||[]):(snap.indexes.branchIndex[key]||[]);if(!entries.length)return;
+      var oldTotal=0,newTotal=0,decisionChanged=0;
+      entries.forEach(function(entry){var rec=snap.recordMap[entry.recordId];if(!rec)return;var recordKey=rec.recordId,prior=decisionForRecord[recordKey];if(prior&&prior!==action+'|'+branch+'|'+plu)throw new Error('Conflict SND: record '+recordKey+' terkena lebih dari satu keputusan pada batch yang sama.');decisionForRecord[recordKey]=action+'|'+branch+'|'+plu;if(touched[recordKey])return;touched[recordKey]=true;var oldFinal=Number(rec.finalValue);if(!Number.isFinite(oldFinal))oldFinal=0;var adjusted=Number(rec.adjusted);if(!Number.isFinite(adjusted))adjusted=Number(rec.calc)||0;var preSnd=roundNPlusV2_(adjusted),isWh=action===SND_ACTION_ALOKASI_WH,post=isWh?0:preSnd;oldTotal+=oldFinal;newTotal+=post;if(oldFinal!==post){decisionChanged++;changedFinalRecords++;}rec.finalValue=post;snap.finalValues[rec.index][0]=post;sndStateEntries.push({recordId:recordKey,preSndNPlusFinal:preSnd,nPlusAfterSND:post,sndAction:action,sndMatchStatus:SND_MATCH_PROCESSED,isWhAllocation:isWh,updatedAt:now,updatedBy:user});processedRecords++;if(isWh)whZeroed++;else settingKept++;});
+      row[fbMap['MatchStatus']]=SND_MATCH_PROCESSED;row[fbMap['ProcessedAt']]=now;row[fbMap['ProcessedBy']]=user;if(fbMap['MatchedStoreCount']!==undefined)row[fbMap['MatchedStoreCount']]=entries.length;if(fbMap['MatchNote']!==undefined)row[fbMap['MatchNote']]='PROCESSED_'+entries.length+'_STORE'+(action===SND_ACTION_ALOKASI_WH?'_ALOKASI_WH_TO_ZERO':'_SETTING_N_PLUS');auditEntries.push({timestamp:now,recordId:'',field:'NPlusFinal',oldValue:oldTotal,newValue:newTotal,delta:newTotal-oldTotal,action:'SND_ADJUSTMENT_'+(rowArea||'AREA'),reason:action+' • Branch '+branch+' • PLU '+plu+' • '+entries.length+' store diproses • '+decisionChanged+' nilai N+ Final berubah • Batch '+rowBatch+'.',formulaVersion:FORMULA_VERSION_V2,ruleVersion:RULE_VERSION_V2,previousStatus:'MATCHED',newStatus:'PROCESSED'});processedFeedback++;
+    });
+    if(!processedFeedback){if(alreadyProcessedFeedback>0){result={success:true,alreadyProcessed:true,feedbackArea:area||'ALL',processedFeedback:0,processedRecords:0,whZeroed:0,settingKept:0,changedFinalRecords:0,latestBatch:latestBatch,message:'Batch terbaru sudah pernah diproses.'};}else return{success:false,message:'Tidak ada feedback MATCHED '+(area||'')+' pada batch terbaru. Jalankan Periksa terlebih dahulu.'};}
+    else{
+      snap.sh.getRange(3,9,snap.total,1).setValues(snap.finalValues);
+      simpleSndUpsertStateV96_(snap.sh,projectId,sndStateEntries);
+      fbSh.getRange(2,1,fbVals.length,fbSh.getLastColumn()).setValues(fbVals);
+      appendAuditEntriesBulkV7_(ss,projectId,auditEntries,user,now);SpreadsheetApp.flush();
+      result={success:true,alreadyProcessed:false,feedbackArea:area||'ALL',processedFeedback:processedFeedback,processedRecords:processedRecords,whZeroed:whZeroed,settingKept:settingKept,changedFinalRecords:changedFinalRecords,auditEntries:auditEntries.length,latestBatch:latestBatch};
+    }
+  } finally { lock.releaseLock(); }
+
+  var warnings=[];try{writeConsolidationOutputsV2_(ss,projectId);}catch(outputErr){warnings.push('Output belum direfresh: '+(outputErr&&outputErr.message?outputErr.message:outputErr));}
+  var overall='',updated=null;
+  try{
+    overall=computeSndOverallStatusV17_(ss,projectId);
+    var summary=recomputeProjectSummary_(ss,projectId), finalTotal=0;
+    (snap&&snap.finalValues||[]).forEach(function(r){var n=Number(r[0]);if(Number.isFinite(n))finalTotal+=n;});
+    summary.nPlusFinal=finalTotal;summary.nPlusCalculated=snap?snap.calcTotal:(Number(summary.nPlusCalculated)||0);summary.nPlusChange=summary.nPlusFinal-summary.nPlusCalculated;
+    var patch=Object.assign({},summary,{sndStatus:overall});if(overall==='PROCESSED'){patch.projectStage='SND_PROCESSED';patch.status='SND_PROCESSED';}else{patch.projectStage='WAITING_SND';patch.status='WAITING SND';}
+    var metaLock=LockService.getScriptLock();if(metaLock.tryLock(5000)){try{updated=updateProjectRowV2_(ss,projectId,patch,user);}finally{metaLock.releaseLock();}}else warnings.push('Data SND sudah tersimpan, tetapi status project belum sempat diperbarui karena database sedang sibuk.');
+  }catch(metaErr){warnings.push('Data SND sudah tersimpan, tetapi ringkasan project gagal diperbarui: '+(metaErr&&metaErr.message?metaErr.message:metaErr));try{overall=computeSndOverallStatusV17_(ss,projectId);}catch(ignore){}}
+  result.sndStatus=overall||'';result.rollup=computeSndRollup_(ss,projectId);result.project=updated?jsonSafeForClient_(updated):null;result.warnings=warnings;result.implementationVersion='HIST_SND_APPLY_V96';return result;
+}
+
 function matchSndFeedback(projectId, feedbackArea, userName) {
   try {
     if (!projectId) return { success: false, message: 'Project ID wajib diisi.' };
@@ -5840,6 +6454,10 @@ function matchSndFeedback(projectId, feedbackArea, userName) {
 
     var ss = getDb_();
     var user = getCurrentUser_(userName);
+    var compactProjectV96_ = simpleV70ProjectSheet_(ss, projectId);
+    if (compactProjectV96_ && isProjectSimpleV70_(compactProjectV96_)) {
+      return matchSndFeedbackSimpleV96_(ss, projectId, area, user);
+    }
     var recordSh = ensureRecordSchema_(ss, projectId);
     var feedbackSh = ensureSndFeedbackSchema_(ss);
 
@@ -6184,7 +6802,25 @@ function computeSndRollup_(ss, projectId, snapshot) {
 }
 
 function sndAreaRequiredV17_(ss, projectId) {
-  var sh=(ss||getDb_()).getSheetByName(projectId), out={NASIONAL:false,TITIP:false};
+  ss=ss||getDb_();
+  var out={NASIONAL:false,TITIP:false};
+  var compact=simpleV70ProjectSheet_(ss,projectId);
+  if(compact&&isProjectSimpleV70_(compact)){
+    var found=findProjectRow_(ss,projectId),meta=found&&found.data?found.data:{};
+    out.NASIONAL=Number(meta.nationalRecords||0)>0;
+    out.TITIP=Number(meta.titipRecords||0)>0;
+    if(out.NASIONAL||out.TITIP)return out;
+    var manifest=simpleV70Manifest_(compact),total=manifest?Number(manifest.totalRecords)||0:0;
+    if(!total)return out;
+    var contexts=compact.getRange(3,12,total,1).getValues(),cache=[];
+    for(var i=0;i<contexts.length;i++){
+      var ctx=historicalV88ResolveGroup_(contexts,i,3,cache,{}),d=normalizeSndAreaV17_(ctx.distributionType);
+      if(d)out[d]=true;
+      if(out.NASIONAL&&out.TITIP)break;
+    }
+    return out;
+  }
+  var sh=ss.getSheetByName(projectId);
   if(!sh||sh.getLastRow()<=1)return out;
   var hm=headerIndexMap_(sh), vals=sh.getRange(2,1,sh.getLastRow()-1,sh.getLastColumn()).getValues();
   vals.some(function(r){var d=normalizeSndAreaV17_(r[hm['DistributionType']]);if(d)out[d]=true;return out.NASIONAL&&out.TITIP;});
@@ -6227,6 +6863,11 @@ function applySndFeedbackActions(projectId, feedbackArea, userName) {
     // Validate workflow BEFORE taking the global write lock.
     var guard = assertWorkflowV2_(ss, projectId, 'SND_PROCESS');
     if (!guard.ok) return { success:false, message:guard.message };
+
+    var compactProjectV96_ = simpleV70ProjectSheet_(ss, projectId);
+    if (compactProjectV96_ && isProjectSimpleV70_(compactProjectV96_)) {
+      return applySndFeedbackActionsSimpleV96_(ss, projectId, area, user);
+    }
 
     // V39: acquire lock only for the atomic database commit.
     // Do not wait 30s only to throw a lock-timeout exception.
@@ -6564,7 +7205,7 @@ function applySndFeedbackActions(projectId, feedbackArea, userName) {
           metaLock.releaseLock();
         }
       } else {
-        warnings.push('Data SND sudah tersimpan, tetapi metadata project belum sempat direfresh karena database sibuk.');
+        warnings.push('Data SND sudah tersimpan, tetapi status project belum sempat diperbarui karena database sedang sibuk.');
       }
     } catch (metaErr) {
       warnings.push('Data SND sudah tersimpan, tetapi summary project gagal direfresh: ' +
@@ -6671,3 +7312,3380 @@ function getSndFeedbackSummary(projectId) {
 // V42: Resume Branch title formats promo period as dd/MM/yyyy without time/timezone text.
 
 // V43: backend unchanged from V42; SND Alokasi WH preview is rendered client-side from active batch summary.
+
+
+// =====================================================================
+// LIGHTWEIGHT PROJECT SAVE V60
+// =====================================================================
+// Goal: make explicit Save proportional to the data that must be durable,
+// not to the full browser calculation object. New projects persist:
+//   1) record identity + N+ Calculated baseline (dense, 5 columns),
+//   2) Target OGM + C2 metadata once per Branch x PLU (small block),
+//   3) sparse review/SND overrides only when a record diverges from baseline,
+//   4) normal append-only audit entries.
+// Full ASQ / formula intermediates / rule-detail rows intentionally stay in the
+// active browser session. Legacy V7 snapshots remain readable and untouched.
+// =====================================================================
+
+var LITE_V60_VERSION_ = 'NPLUS_LITE_V60'; // readable legacy V60/V61 marker
+var LITE_V63_VERSION_ = 'NPLUS_LITE_V63';
+var LITE_V60_PROP_PREFIX_ = 'NPLUS_LITE_V60_';
+var LITE_V60_CHUNK_SIZE_ = 10000;
+var LITE_V60_MAX_AGE_MS_ = 2 * 60 * 60 * 1000;
+var LITE_V60_BASE_HEADERS_ = ['RecordID','Branch','KdStore','PLU','NPlusCalculated'];
+// V63 keeps only the minimum review context needed after reopening a project.
+// No ASQ/formula intermediates are persisted. The extra 3 columns let
+// historical Review + Matrix recover Area, Range Sales and system warning state.
+var LITE_V63_BASE_HEADERS_ = ['RecordID','Branch','KdStore','PLU','NPlusCalculated','DistributionType','RangeSales','SystemStatus'];
+var LITE_V60_META_HEADERS_ = ['MetaBranch','TargetBranch','MetaPLU','Product','TargetOGM','C2'];
+var LITE_V60_OVERRIDE_HEADERS_ = [
+  'OverrideRecordID','NPlusFinal','NPlusAdjusted','NPlusAfterReview','NPlusAfterSND',
+  'ReviewStatus','Status','AdjustmentReason','SndAction','SndMatchStatus','IsWhAllocation'
+];
+
+function liteV60SessionKey_(token) {
+  return LITE_V60_PROP_PREFIX_ + String(token || '');
+}
+
+function liteV60TempSheetName_(token) {
+  return '_L60_' + String(token || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20);
+}
+
+function readLiteV60Session_(token) {
+  var raw = PropertiesService.getScriptProperties().getProperty(liteV60SessionKey_(token));
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+
+function writeLiteV60Session_(token, session) {
+  PropertiesService.getScriptProperties().setProperty(liteV60SessionKey_(token), JSON.stringify(session || {}));
+}
+
+function deleteLiteV60Session_(token) {
+  PropertiesService.getScriptProperties().deleteProperty(liteV60SessionKey_(token));
+}
+
+function liteV60DriveFolderName_(token) {
+  return '_LITE_SAVE_V61_' + String(token || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+}
+
+function findLiteV60DriveFolder_(projectId, token) {
+  var projectFolder = calculationProjectFolderV48_(projectId);
+  var folders = projectFolder.getFoldersByName(liteV60DriveFolderName_(token));
+  return folders.hasNext() ? folders.next() : null;
+}
+
+function deleteLiteV60Storage_(ss, session) {
+  if (!session) return;
+  if (session.storageKind === 'DRIVE_V61') {
+    try {
+      var folder = findLiteV60DriveFolder_(session.projectId, session.token);
+      if (folder) folder.setTrashed(true);
+    } catch (ignoreDrive) {}
+    return;
+  }
+  if (session.sheetName) {
+    try {
+      var temp = ss.getSheetByName(session.sheetName);
+      if (temp) ss.deleteSheet(temp);
+    } catch (ignoreSheet) {}
+  }
+}
+
+function cleanupLiteV60Sessions_(ss, projectId) {
+  var props = PropertiesService.getScriptProperties();
+  var all = props.getProperties();
+  var now = Date.now();
+
+  Object.keys(all).forEach(function(key) {
+    if (key.indexOf(LITE_V60_PROP_PREFIX_) !== 0) return;
+    var session = null;
+    try { session = JSON.parse(all[key]); } catch (e) { session = null; }
+    var stale = !session || !session.createdAtMs || now - Number(session.createdAtMs) > LITE_V60_MAX_AGE_MS_;
+    var sameProject = session && String(session.projectId || '') === String(projectId || '');
+    if (!stale && !sameProject) return;
+    try { deleteLiteV60Storage_(ss, session); } catch (ignoreStorage) {}
+    try { props.deleteProperty(key); } catch (ignoreProp) {}
+  });
+
+  // Clean abandoned sheet-based V60 staging created by an older build.
+  var activeLiteSheetsV60_ = {};
+  var remainingLitePropsV60_ = props.getProperties();
+  Object.keys(remainingLitePropsV60_).forEach(function(key) {
+    if (key.indexOf(LITE_V60_PROP_PREFIX_) !== 0) return;
+    try {
+      var live = JSON.parse(remainingLitePropsV60_[key]);
+      if (live && live.sheetName) activeLiteSheetsV60_[String(live.sheetName)] = true;
+    } catch (e) {}
+  });
+  ss.getSheets().slice().forEach(function(sh) {
+    var name = String(sh.getName() || '');
+    if (name.indexOf('_L60_') !== 0 || activeLiteSheetsV60_[name]) return;
+    try { ss.deleteSheet(sh); } catch (e) {}
+  });
+
+  // Old SAVE V7 orphan sheets can consume millions of workbook cells.
+  // The lightweight path supersedes them, so clean stale/same-project V7
+  // staging before attempting any new Save.
+  try { cleanupSaveV7Sessions_(ss, projectId); } catch (ignoreV7) {}
+
+  // Clean orphan Drive folders from failed lightweight saves for this project.
+  try {
+    var projectFolder = calculationProjectFolderV48_(projectId);
+    var folders = projectFolder.getFolders();
+    while (folders.hasNext()) {
+      var folder = folders.next();
+      var name = String(folder.getName() || '');
+      if (name.indexOf('_LITE_SAVE_V61_') !== 0) continue;
+      var keep = false;
+      var propsNow = props.getProperties();
+      Object.keys(propsNow).some(function(key) {
+        if (key.indexOf(LITE_V60_PROP_PREFIX_) !== 0) return false;
+        try {
+          var live = JSON.parse(propsNow[key]);
+          if (live && live.storageKind === 'DRIVE_V61' &&
+              String(live.projectId || '') === String(projectId || '') &&
+              liteV60DriveFolderName_(live.token) === name) {
+            keep = true;
+            return true;
+          }
+        } catch (e) {}
+        return false;
+      });
+      if (!keep) {
+        try { folder.setTrashed(true); } catch (ignoreFolder) {}
+      }
+    }
+  } catch (ignoreFolderCleanup) {}
+}
+
+function isProjectLiteV63_(sh) {
+  if (!sh || sh.getLastColumn() < 9) return false;
+  try {
+    var head = sh.getRange(1, 1, 1, LITE_V63_BASE_HEADERS_.length).getDisplayValues()[0];
+    for (var i = 0; i < LITE_V63_BASE_HEADERS_.length; i++) {
+      if (String(head[i] || '').trim() !== LITE_V63_BASE_HEADERS_[i]) return false;
+    }
+    return String(sh.getRange('I1').getDisplayValue() || '').trim() === LITE_V63_VERSION_;
+  } catch (e) {
+    return false;
+  }
+}
+
+function isProjectLiteV60_(sh) {
+  if (isProjectLiteV63_(sh)) return true;
+  if (!sh || sh.getLastColumn() < LITE_V60_BASE_HEADERS_.length) return false;
+  try {
+    var head = sh.getRange(1, 1, 1, LITE_V60_BASE_HEADERS_.length).getDisplayValues()[0];
+    for (var i = 0; i < LITE_V60_BASE_HEADERS_.length; i++) {
+      if (String(head[i] || '').trim() !== LITE_V60_BASE_HEADERS_[i]) return false;
+    }
+    var verticalMarker = sh.getLastColumn() >= 6 ? String(sh.getRange('F1').getDisplayValue() || '').trim() : '';
+    if (verticalMarker === LITE_V60_VERSION_) return true;
+    var legacyMarker = sh.getLastColumn() >= 26 ? String(sh.getRange('Z1').getDisplayValue() || '').trim() : '';
+    return legacyMarker === LITE_V60_VERSION_;
+  } catch (e) {
+    return false;
+  }
+}
+
+function isProjectLiteVerticalV60_(sh) {
+  if (!sh || sh.getLastColumn() < 6) return false;
+  try {
+    return String(sh.getRange('F1').getDisplayValue() || '').trim() === LITE_V60_VERSION_;
+  } catch (e) {
+    return false;
+  }
+}
+
+function readProjectLiteMetaV60_(sh, projectId) {
+  var rows = [], byBranchPlu = {}, byPlu = {};
+  if (!sh || !isProjectLiteV60_(sh)) return { rows:rows, byBranchPlu:byBranchPlu, byPlu:byPlu };
+
+  var count = 0, values = [];
+  if (isProjectLiteV63_(sh)) {
+    count = Number(sh.getRange('I4').getValue()) || 0;
+    var startRowV63 = Number(sh.getRange('I6').getValue()) || 0;
+    if (count > 0 && startRowV63 > 0) {
+      values = sh.getRange(startRowV63, 1, count, LITE_V60_META_HEADERS_.length).getValues();
+    }
+  } else if (isProjectLiteVerticalV60_(sh)) {
+    count = Number(sh.getRange('F4').getValue()) || 0;
+    var startRow = Number(sh.getRange('F6').getValue()) || 0;
+    if (count > 0 && startRow > 0) {
+      values = sh.getRange(startRow, 1, count, LITE_V60_META_HEADERS_.length).getValues();
+    }
+  } else {
+    count = Number(sh.getRange('Z4').getValue()) || 0;
+    if (count > 0) values = sh.getRange(2, 7, count, LITE_V60_META_HEADERS_.length).getValues();
+  }
+
+  values.forEach(function(row) {
+    var item = {
+      branch:String(row[0] || ''), targetBranch:String(row[1] || ''),
+      plu:String(row[2] || ''), product:row[3] || '', targetQty:null,
+      targetOgm:row[4] === '' || row[4] === null ? null : Number(row[4]),
+      c2:row[5] === '' || row[5] === null ? null : Number(row[5])
+    };
+    if (!item.branch || !item.plu) return;
+    rows.push(item);
+    byBranchPlu[normV2_(item.branch) + '||' + item.plu] = item;
+    if (!byPlu[item.plu]) {
+      byPlu[item.plu] = { plu:item.plu, product:item.product, targetOgm:null, targetOgmByBranch:{}, c2:item.c2 };
+    }
+    var p = byPlu[item.plu];
+    if (!p.product && item.product) p.product = item.product;
+    if ((p.c2 === null || p.c2 === undefined) && item.c2 !== null) p.c2 = item.c2;
+    if (item.targetOgm !== null && Number.isFinite(item.targetOgm)) {
+      if (p.targetOgm === null) p.targetOgm = 0;
+      p.targetOgm += item.targetOgm;
+      p.targetOgmByBranch[normV2_(item.targetBranch || item.branch)] = item.targetOgm;
+    }
+  });
+  return { rows:rows, byBranchPlu:byBranchPlu, byPlu:byPlu };
+}
+
+function readProjectLiteOverridesV60_(sh) {
+  var out = {};
+  if (!sh || !isProjectLiteV60_(sh)) return out;
+
+  if (isProjectLiteV63_(sh)) {
+    var countV63 = Number(sh.getRange('I5').getValue()) || 0;
+    var startRowV63 = Number(sh.getRange('I7').getValue()) || 0;
+    if (!countV63 || !startRowV63) return out;
+    var valuesV63 = sh.getRange(startRowV63, 1, countV63, 2).getValues();
+    valuesV63.forEach(function(row) {
+      var id = String(row[0] || '').trim();
+      if (!id) return;
+      var payload = {};
+      try { payload = row[1] ? JSON.parse(String(row[1])) : {}; } catch (e) { payload = {}; }
+      out[id] = {
+        nPlusFinal:payload.nPlusFinal,
+        nPlusAdjusted:payload.nPlusAdjusted,
+        nPlusAfterReview:payload.nPlusAfterReview,
+        nPlusAfterSND:payload.nPlusAfterSND,
+        reviewStatus:payload.reviewStatus || '',
+        status:payload.status || '',
+        adjustmentReason:payload.adjustmentReason || '',
+        sndAction:payload.sndAction || '',
+        sndMatchStatus:payload.sndMatchStatus || '',
+        isWhAllocation:payload.isWhAllocation || ''
+      };
+    });
+    return out;
+  }
+
+  if (isProjectLiteVerticalV60_(sh)) {
+    var count = Number(sh.getRange('F5').getValue()) || 0;
+    var startRow = Number(sh.getRange('F7').getValue()) || 0;
+    if (!count || !startRow) return out;
+    var verticalValues = sh.getRange(startRow, 1, count, 2).getValues();
+    verticalValues.forEach(function(row) {
+      var id = String(row[0] || '').trim();
+      if (!id) return;
+      var payload = {};
+      try { payload = row[1] ? JSON.parse(String(row[1])) : {}; } catch (e) { payload = {}; }
+      out[id] = {
+        nPlusFinal:payload.nPlusFinal,
+        nPlusAdjusted:payload.nPlusAdjusted,
+        nPlusAfterReview:payload.nPlusAfterReview,
+        nPlusAfterSND:payload.nPlusAfterSND,
+        reviewStatus:payload.reviewStatus || '',
+        status:payload.status || '',
+        adjustmentReason:payload.adjustmentReason || '',
+        sndAction:payload.sndAction || '',
+        sndMatchStatus:payload.sndMatchStatus || '',
+        isWhAllocation:payload.isWhAllocation || ''
+      };
+    });
+    return out;
+  }
+
+  var legacyCount = Number(sh.getRange('Z5').getValue()) || 0;
+  if (!legacyCount) return out;
+  var values = sh.getRange(2, 14, legacyCount, LITE_V60_OVERRIDE_HEADERS_.length).getValues();
+  values.forEach(function(row) {
+    var id = String(row[0] || '').trim();
+    if (!id) return;
+    out[id] = {
+      nPlusFinal:row[1], nPlusAdjusted:row[2], nPlusAfterReview:row[3], nPlusAfterSND:row[4],
+      reviewStatus:row[5] || '', status:row[6] || '', adjustmentReason:row[7] || '',
+      sndAction:row[8] || '', sndMatchStatus:row[9] || '', isWhAllocation:row[10] || ''
+    };
+  });
+  return out;
+}
+
+function readProjectLiteSnapshotV60_(sh, projectId) {
+  var v63 = isProjectLiteV63_(sh);
+  var count = v63
+    ? (Number(sh.getRange('I3').getValue()) || Math.max(0, sh.getLastRow() - 1))
+    : (isProjectLiteVerticalV60_(sh)
+      ? (Number(sh.getRange('F3').getValue()) || Math.max(0, sh.getLastRow() - 1))
+      : (Number(sh.getRange('Z3').getValue()) || Math.max(0, sh.getLastRow() - 1)));
+  var meta = readProjectLiteMetaV60_(sh, projectId);
+  var overrides = readProjectLiteOverridesV60_(sh);
+  var rows = [];
+  if (count > 0) {
+    var width = v63 ? LITE_V63_BASE_HEADERS_.length : LITE_V60_BASE_HEADERS_.length;
+    var values = sh.getRange(2, 1, count, width).getValues();
+    values.forEach(function(row) {
+      var id = String(row[0] || '').trim();
+      if (!id) return;
+      var branch = String(row[1] || '').trim();
+      var store = String(row[2] || '').trim();
+      var plu = String(row[3] || '').trim();
+      var calc = Number(row[4]);
+      if (!Number.isFinite(calc)) calc = 0;
+      var distribution = v63 ? String(row[5] || '').trim() : '';
+      var rangeSales = v63 ? String(row[6] || '').trim() : '';
+      var systemStatus = v63 ? String(row[7] || '').trim() : '';
+      var m = meta.byBranchPlu[normV2_(branch) + '||' + plu] || null;
+      var ov = overrides[id] || null;
+      var finalValue = ov && ov.nPlusFinal !== '' && ov.nPlusFinal !== null && ov.nPlusFinal !== undefined
+        ? Number(ov.nPlusFinal) : calc;
+      if (!Number.isFinite(finalValue)) finalValue = calc;
+      var effectiveStatus = ov && ov.status ? ov.status : (systemStatus || 'NORMAL');
+      var normalizedSystemStatus = normV2_(systemStatus || effectiveStatus).replace(/_/g, ' ');
+      var historicalAnomaly = ['NEED REVIEW','WARNING','EXCEPTION','CONFIRMATION REQUIRED'].indexOf(normalizedSystemStatus) >= 0;
+      rows.push({
+        recordId:id, branch:branch, kdStore:store, namaStore:'', plu:plu,
+        product:m ? m.product : (meta.byPlu[plu] ? meta.byPlu[plu].product : ''),
+        rangeSales:rangeSales, jenis:'', type:'', spd:'', hk:'', tanggalBuka:'',
+        asq:'', contAsqPct:'', targetQtyCabang:'', targetQtyToko:'',
+        nPlusContrib:'', matrixNPlus:'', deviasiPct:'', gap:'',
+        c2:m ? m.c2 : (meta.byPlu[plu] ? meta.byPlu[plu].c2 : ''),
+        targetOgm:m ? m.targetOgm : null,
+        targetBranch:m ? m.targetBranch : branch,
+        nPlusCalculated:calc,
+        nPlusFinal:finalValue,
+        originalNPlusFinal:calc,
+        nPlusAdjusted:ov && ov.nPlusAdjusted !== '' && ov.nPlusAdjusted !== undefined ? ov.nPlusAdjusted : finalValue,
+        nPlusAfterReview:ov && ov.nPlusAfterReview !== '' && ov.nPlusAfterReview !== undefined ? ov.nPlusAfterReview : finalValue,
+        nPlusAfterSND:ov && ov.nPlusAfterSND !== '' && ov.nPlusAfterSND !== undefined ? ov.nPlusAfterSND : '',
+        preSndNPlusFinal:'',
+        adjustment:finalValue - calc,
+        status:effectiveStatus,
+        anomaly:historicalAnomaly ? ('Historical ' + (systemStatus || effectiveStatus)) : '',
+        isWhAllocation:ov && String(ov.isWhAllocation).toUpperCase() === 'YES' ? 'YES' : 'NO',
+        adjustmentReason:ov ? ov.adjustmentReason : '',
+        distributionType:distribution,
+        reviewStatus:ov ? ov.reviewStatus : '',
+        sndAction:ov ? ov.sndAction : '',
+        sndMatchStatus:ov ? ov.sndMatchStatus : '',
+        ruleBoundsJson:'', staticFlagsJson:'', ruleMatched:historicalAnomaly ? (systemStatus || effectiveStatus) : '',
+        ruleExplanation:historicalAnomaly
+          ? 'Historical lightweight snapshot menyimpan status anomaly, tetapi tidak menyimpan detail formula/rule explanation.'
+          : 'Detail calculation tidak disimpan pada lightweight snapshot.',
+        formulaVersion:FORMULA_VERSION_V2, ruleVersion:RULE_VERSION_V2,
+        lightweightSnapshot:'YES', lightweightSnapshotVersion:v63 ? LITE_V63_VERSION_ : LITE_V60_VERSION_
+      });
+    });
+  }
+  return {
+    sheet:sh, map:{}, rows:rows, lightweightSnapshot:true, meta:meta,
+    reviewContextAvailable:v63,
+    snapshotVersion:v63 ? LITE_V63_VERSION_ : LITE_V60_VERSION_
+  };
+}
+
+function recomputeProjectSummaryLiteV60_(ss, projectId, sh, operationContext) {
+  var found = operationContext && operationContext.found !== undefined
+    ? operationContext.found : findProjectRow_(ss, projectId);
+  var existing = found && found.data ? found.data : {};
+  var data = readProjectLiteSnapshotV60_(sh, projectId);
+  var stores = {}, plus = {}, branches = {};
+  var nCalc = 0, nFinal = 0, adjustments = 0;
+  (data.rows || []).forEach(function(r) {
+    if (r.branch) branches[r.branch] = true;
+    if (r.branch || r.kdStore) stores[normV2_(r.branch) + '|' + normV2_(r.kdStore)] = true;
+    if (r.plu) plus[r.plu] = true;
+    nCalc += Number(r.nPlusCalculated) || 0;
+    nFinal += Number(r.nPlusFinal) || 0;
+    if ((Number(r.nPlusFinal) || 0) !== (Number(r.nPlusCalculated) || 0)) adjustments++;
+  });
+  var total = (data.rows || []).length;
+  var needReview = Number(existing.needReview) || 0;
+  return {
+    totalRecords:total,
+    totalStore:Object.keys(stores).length,
+    totalPLU:Object.keys(plus).length,
+    totalBranch:Object.keys(branches).length,
+    normal:Number(existing.normal) || Math.max(0, total - needReview),
+    needReview:needReview,
+    adjusted:Number(existing.adjusted) || adjustments,
+    finalized:Number(existing.finalized) || 0,
+    reviewProgress:total ? Math.round(((total - needReview) / total) * 1000) / 10 : 0,
+    nPlusCalculated:nCalc,
+    nPlusFinal:nFinal,
+    nPlusChange:nFinal - nCalc,
+    nationalRecords:Number(existing.nationalRecords) || 0,
+    titipRecords:Number(existing.titipRecords) || 0,
+    unclassifiedRecords:Number(existing.unclassifiedRecords) || 0,
+    finalizationProgress:Number(existing.finalizationProgress) || 0,
+    targetOgmReady:existing.targetOgmReady !== false,
+    targetOgmInvalidCount:Number(existing.targetOgmInvalidCount) || 0,
+    rawComplete:existing.rawComplete !== false,
+    calculationComplete:total > 0,
+    allReady:!!existing.allReady,
+    classificationComplete:existing.classificationComplete !== false,
+    validationBlockingCount:Number(existing.validationBlockingCount) || 0,
+    unresolvedAnomalyCount:Number(existing.unresolvedAnomalyCount) || needReview,
+    adjustmentCount:adjustments,
+    resumeGeneratedAt:existing.resumeGeneratedAt || '',
+    exportGeneratedAt:existing.exportGeneratedAt || '',
+    derivedStatus:existing.projectStage || existing.status || (total ? 'CALCULATED' : 'DRAFT')
+  };
+}
+
+function liteV60ChunkFileName_(offset) {
+  return 'BASE_' + ('000000000' + Number(offset || 0)).slice(-9) + '.json';
+}
+
+function readLiteV60DriveChunk_(folder, offset) {
+  var name = liteV60ChunkFileName_(offset);
+  var files = folder.getFilesByName(name);
+  if (!files.hasNext()) throw new Error('Chunk baseline tidak ditemukan pada offset ' + offset + '.');
+  var payload = JSON.parse(files.next().getBlob().getDataAsString('UTF-8'));
+  if (!payload || Number(payload.offset) !== Number(offset) || !Array.isArray(payload.rows)) {
+    throw new Error('Chunk baseline rusak pada offset ' + offset + '.');
+  }
+  if (Number(payload.count) !== payload.rows.length) {
+    throw new Error('Jumlah record chunk tidak sesuai pada offset ' + offset + '.');
+  }
+  return payload.rows;
+}
+
+function workbookCellCountV60_(ss) {
+  return ss.getSheets().reduce(function(sum, sh) {
+    return sum + (Number(sh.getMaxRows()) || 0) * (Number(sh.getMaxColumns()) || 0);
+  }, 0);
+}
+
+function normalizeLiteMetaRowsV60_(metaRows) {
+  return (Array.isArray(metaRows) ? metaRows : []).map(function(row) {
+    row = row || [];
+    return [
+      String(row[0] || ''),
+      String(row[1] || ''),
+      String(row[2] || ''),
+      row[3] || '',
+      row[4] === '' || row[4] === null || row[4] === undefined ? '' : Number(row[4]),
+      row[5] === '' || row[5] === null || row[5] === undefined ? '' : Number(row[5])
+    ];
+  });
+}
+
+function normalizeLiteOverrideRowsV60_(overrideRows) {
+  return (Array.isArray(overrideRows) ? overrideRows : []).map(function(row) {
+    row = row || [];
+    var id = String(row[0] || '').trim();
+    var payload = {
+      nPlusFinal:row[1],
+      nPlusAdjusted:row[2],
+      nPlusAfterReview:row[3],
+      nPlusAfterSND:row[4],
+      reviewStatus:row[5] || '',
+      status:row[6] || '',
+      adjustmentReason:row[7] || '',
+      sndAction:row[8] || '',
+      sndMatchStatus:row[9] || '',
+      isWhAllocation:row[10] || ''
+    };
+    return [id, JSON.stringify(payload)];
+  }).filter(function(row) { return !!row[0]; });
+}
+
+function prepareProjectLiteTargetV60_(ss, projectId, totalRecords, metaCount, overrideCount) {
+  var sh = ss.getSheetByName(String(projectId || ''));
+  if (!sh) {
+    // Normally the project sheet already exists. If it does not, create the
+    // smallest possible sheet first, then immediately shrink it before growth.
+    sh = ss.insertSheet(String(projectId));
+  }
+
+  // The old normalized snapshot can be 70+ columns wide. Shrinking to six
+  // columns FIRST frees millions of workbook cells before we add any rows.
+  if (sh.getMaxColumns() > 9) {
+    sh.deleteColumns(10, sh.getMaxColumns() - 9);
+  } else if (sh.getMaxColumns() < 9) {
+    sh.insertColumnsAfter(sh.getMaxColumns(), 9 - sh.getMaxColumns());
+  }
+
+  var metaMarkerRow = totalRecords + 3;
+  var metaHeaderRow = metaMarkerRow + 1;
+  var metaDataStart = metaHeaderRow + 1;
+  var overrideMarkerRow = metaDataStart + metaCount + 1;
+  var overrideHeaderRow = overrideMarkerRow + 1;
+  var overrideDataStart = overrideHeaderRow + 1;
+  var requiredRows = Math.max(totalRecords + 1, overrideDataStart + Math.max(0, overrideCount) - 1);
+
+  if (sh.getMaxRows() < requiredRows) {
+    sh.insertRowsAfter(sh.getMaxRows(), requiredRows - sh.getMaxRows());
+  }
+
+  // Clear only the compact nine-column storage area. The sheet dimensions are
+  // already reduced, so this is ~9/76 of the old wide clear cost.
+  sh.getRange(1, 1, sh.getMaxRows(), 9).clearContent();
+
+  return {
+    sheet:sh,
+    metaMarkerRow:metaMarkerRow,
+    metaHeaderRow:metaHeaderRow,
+    metaDataStart:metaDataStart,
+    overrideMarkerRow:overrideMarkerRow,
+    overrideHeaderRow:overrideHeaderRow,
+    overrideDataStart:overrideDataStart,
+    requiredRows:requiredRows
+  };
+}
+
+
+// =====================================================================
+// SIMPLE SAVE V70 — ONE SHEET PER PROJECT
+// =====================================================================
+// Business requirement: one project-specific sheet, minimum durable data.
+// No JSON/Drive staging, no CALC_META/output generation, no wide record snapshot.
+// Physical sheet width is fixed at 6 columns. Sections are stacked vertically:
+//   row 1            : manifest
+//   row 2..          : BASE rows (RecordID / Branch / Store / PLU / N+ Calculated)
+//   after BASE       : TARGET rows (Branch / PLU / Product / Target OGM / C2)
+//   after TARGET     : sparse OVERRIDE rows only for analyst/SND changes
+// Everything else is recomputed in the browser or recovered from master data.
+// V71 writes a temporary six-column sheet, then swaps names at commit. Only
+// the active project sheet remains after deferred backup cleanup completes.
+// New saves prefer the database. When its cell limit blocks staging, a
+// dedicated per-project spreadsheet is used and linked from the PROJECTS row.
+// =====================================================================
+var SIMPLE_V70_VERSION_ = 'NPLUS_SIMPLE_V82';
+var SIMPLE_V70_PREVIOUS_VERSION_ = 'NPLUS_SIMPLE_V73';
+var SIMPLE_V70_LEGACY_VERSION_ = 'NPLUS_SIMPLE_V70';
+var SIMPLE_V70_COLUMNS_ = 12;
+var SIMPLE_V70_LEGACY_COLUMNS_ = 6;
+var SIMPLE_V70_CHUNK_SIZE_ = 10000; // Bounded transport; V82 shares repeated context values.
+var SIMPLE_V70_SESSION_IDLE_TIMEOUT_MS_ = 10 * 60 * 1000;
+var SIMPLE_V70_SESSION_PREFIX_ = 'NPLUS_SIMPLE_SAVE_V70_';
+var SIMPLE_V70_ACTIVE_PREFIX_ = 'NPLUS_SIMPLE_ACTIVE_V70_';
+
+function simpleV70SessionKey_(token) {
+  return SIMPLE_V70_SESSION_PREFIX_ + String(token || '');
+}
+function simpleV70ActiveKey_(projectId) {
+  return SIMPLE_V70_ACTIVE_PREFIX_ + String(projectId || '');
+}
+function simpleV70ExternalRefKey_(projectId) {
+  return 'NPLUS_SIMPLE_FILE_V72_' + String(projectId || '');
+}
+function simpleV70ReadExternalRef_(projectId, ss, found) {
+  ss = ss || getDb_(true);
+  if (found === undefined) found = findProjectRow_(ss, projectId);
+  var projectIdFromRegistry = found && String(found.data.projectSpreadsheetId || '');
+  if (projectIdFromRegistry) {
+    var rawSheetId = found.data.projectSpreadsheetSheetId;
+    var sheetIdFromRegistry = rawSheetId === '' || rawSheetId === null || rawSheetId === undefined ? NaN : Number(rawSheetId);
+    if (!Number.isInteger(sheetIdFromRegistry) || sheetIdFromRegistry < 0) {
+      throw new Error('ID tab pada referensi file project tidak valid. Snapshot lama tidak diubah.');
+    }
+    return {
+      projectId:String(projectId),
+      spreadsheetId:projectIdFromRegistry,
+      sheetId:sheetIdFromRegistry,
+      url:String(found.data.projectSpreadsheetUrl || '')
+    };
+  }
+  var raw = PropertiesService.getScriptProperties().getProperty(simpleV70ExternalRefKey_(projectId));
+  if (!raw) return null;
+  var ref = JSON.parse(raw);
+  if (!ref || !ref.spreadsheetId || !Number.isInteger(ref.sheetId) || ref.sheetId < 0 || String(ref.projectId) !== String(projectId)) {
+    throw new Error('Referensi file project tidak valid. Snapshot lama tidak diubah.');
+  }
+  return ref;
+}
+function simpleV70ProjectSheet_(ss, projectId, ref) {
+  if (ref === undefined) ref = simpleV70ReadExternalRef_(projectId, ss);
+  if (!ref) return ss.getSheetByName(String(projectId || ''));
+  var sh = SpreadsheetApp.openById(ref.spreadsheetId).getSheetByName(String(projectId));
+  if (!sh || sh.getSheetId() !== ref.sheetId) throw new Error('Snapshot file project tidak ditemukan.');
+  var manifest = simpleV70Manifest_(sh);
+  if (!manifest || manifest.projectId !== String(projectId) || manifest.savedAt === 'SAVING') {
+    throw new Error('Snapshot file project belum lengkap atau tidak sesuai.');
+  }
+  return sh;
+}
+function simpleV70SessionBook_(ss, session) {
+  return session.externalSpreadsheetId ? SpreadsheetApp.openById(session.externalSpreadsheetId) : ss;
+}
+function simpleV70ContextFieldsV82_() {
+  return [["namaStore","rangeSales","jenis","type","hk","tanggalBuka"],["staticFlagsJson","ruleBoundsJson","ruleMatched","ruleExplanation"],["calculationWindowStart","calculationWindowEnd","rangeSalesMethod"],["status","distributionType","sndAction","sndMatchStatus","isWhAllocation"],["spd","nPlusAfterSND","preSndNPlusFinal","rangeSalesRank","nPlusContrib","matrixNPlus","asq","contAsqPct","deviasiPct","gap"]];
+}
+function simpleV70ValidateContextV82_(context, recordIndex) {
+  var fields = simpleV70ContextFieldsV82_();
+  if (!context || context.v !== 82 || !Array.isArray(context.g) || context.g.length !== fields.length) {
+    throw new Error('Format shared context tidak valid.');
+  }
+  context.g.forEach(function(part, groupIndex) {
+    if (Number.isInteger(part) && part >= 0 && part < recordIndex) return;
+    if (!Array.isArray(part)) throw new Error('Referensi shared context tidak valid.');
+    var mask = part[0], count = 0;
+    if (!Number.isInteger(mask) || mask < 0 || mask >= Math.pow(2,fields[groupIndex].length)) throw new Error('Mask shared context tidak valid.');
+    for (var bits = mask; bits; bits >>= 1) count += bits & 1;
+    if (part.length !== count + 1) throw new Error('Nilai shared context tidak lengkap.');
+  });
+}
+function simpleV70DecodeSharedContextV82_(context, index, baseValues, cache) {
+  if (!context || context.v !== 82) return simpleV70DecodeContextV80_(context);
+  simpleV70ValidateContextV82_(context,index);
+  var fields = simpleV70ContextFieldsV82_(), decoded = {};
+  context.g.forEach(function(part, groupIndex) {
+    if (typeof part === 'number') {
+      var key = groupIndex + ':' + part;
+      if (cache.has(key)) { Object.assign(decoded,cache.get(key)); return; }
+      var original = JSON.parse(String(baseValues[part][11] || '{}'));
+      simpleV70ValidateContextV82_(original,part);
+      var inline = original.g[groupIndex];
+      if (!Array.isArray(inline)) throw new Error('Referensi context harus menunjuk nilai asli.');
+      var resolved = {}, cursor = 1;
+      fields[groupIndex].forEach(function(field, bit) {
+        if (inline[0] & (1 << bit)) {
+          var value = inline[cursor++];
+          resolved[field] = field === 'staticFlagsJson' || field === 'ruleBoundsJson' ? JSON.stringify(value) : value;
+        }
+      });
+      if (cache.size < 20000) cache.set(key,resolved);
+      Object.assign(decoded,resolved);
+    } else {
+      var cursor = 1;
+      fields[groupIndex].forEach(function(field, bit) {
+        if (part[0] & (1 << bit)) {
+          var value = part[cursor++];
+          decoded[field] = field === 'staticFlagsJson' || field === 'ruleBoundsJson' ? JSON.stringify(value) : value;
+        }
+      });
+    }
+  });
+  return decoded;
+}
+function simpleV70DecodeWorkflowV82_(workflow) {
+  if (!workflow || !workflow.snd || !workflow.snd.byArea) return workflow;
+  Object.keys(workflow.snd.byArea).forEach(function(area) {
+    var table = workflow.snd.byArea[area];
+    if (!table || table.encoding !== 'SND_TABLE_V82') return;
+    if (!Array.isArray(table.fields) || !Array.isArray(table.values) || !Array.isArray(table.rows) ||
+        table.fields.some(function(field){return typeof field !== 'string';}) ||
+        new Set(table.fields).size !== table.fields.length) throw new Error('Schema SND ringkas tidak valid.');
+    workflow.snd.byArea[area] = table.rows.map(function(row) {
+      if (!Array.isArray(row) || row.length % 2) throw new Error('Record SND ringkas tidak lengkap.');
+      var record = {}, seen = new Set();
+      for (var i = 0; i < row.length; i += 2) {
+        var fieldIndex = row[i], valueIndex = row[i+1];
+        if (!Number.isInteger(fieldIndex) || fieldIndex < 0 || fieldIndex >= table.fields.length ||
+            !Number.isInteger(valueIndex) || valueIndex < 0 || valueIndex >= table.values.length || seen.has(fieldIndex)) {
+          throw new Error('Referensi SND ringkas tidak valid.');
+        }
+        seen.add(fieldIndex);
+        Object.defineProperty(record,table.fields[fieldIndex],{value:table.values[valueIndex] && typeof table.values[valueIndex] === 'object' ? JSON.parse(JSON.stringify(table.values[valueIndex])) : table.values[valueIndex],enumerable:true,writable:true,configurable:true});
+      }
+      return record;
+    });
+  });
+  return workflow;
+}
+function simpleV70DecodeContextV80_(context) {
+  if (!context || context.__simpleContextV80 !== 1) return context || {};
+  var keys = {
+    a:'status', b:'distributionType', c:'staticFlagsJson',
+    d:'ruleBoundsJson', e:'sndAction', f:'sndMatchStatus',
+    g:'isWhAllocation', h:'nPlusAfterSND', i:'preSndNPlusFinal',
+    j:'namaStore', k:'rangeSales', l:'jenis', m:'type', n:'spd',
+    o:'hk', p:'tanggalBuka', q:'ruleMatched', r:'ruleExplanation',
+    s:'calculationWindowStart', t:'calculationWindowEnd',
+    u:'rangeSalesRank', v:'rangeSalesMethod', w:'nPlusContrib',
+    x:'matrixNPlus', y:'asq', z:'contAsqPct', A:'deviasiPct', B:'gap'
+  };
+  var decoded = {};
+  Object.keys(keys).forEach(function(alias) {
+    if (!Object.prototype.hasOwnProperty.call(context, alias)) return;
+    var value = context[alias];
+    if (alias === 'c' || alias === 'd') value = JSON.stringify(value);
+    decoded[keys[alias]] = value;
+  });
+  return decoded;
+}
+function simpleV70DeleteProjectFiles_(ss, projectId) {
+  // Called only by the explicit Delete Project operation while holding its lock.
+  var props = PropertiesService.getScriptProperties();
+  var active = props.getProperty(simpleV70ActiveKey_(projectId));
+  if (active && readSimpleV70Session_(active)) throw new Error('Save project masih berjalan. Selesaikan atau batalkan Save sebelum menghapus project.');
+  var queueKey = 'NPLUS_SIMPLE_PENDING_V71_' + String(projectId);
+  var queue = JSON.parse(props.getProperty(queueKey) || '[]');
+  queue.forEach(function(token) {
+    var result = cleanupSimpleSaveJobV71_(projectId, token);
+    if (!result.success || result.skipped) throw new Error(result.message || 'Backup project belum dapat dibersihkan.');
+  });
+  var ref = simpleV70ReadExternalRef_(projectId);
+  if (ref) {
+    if (ref.spreadsheetId === ss.getId()) throw new Error('Referensi file project tidak boleh menunjuk database utama.');
+    DriveApp.getFileById(ref.spreadsheetId).setTrashed(true);
+    props.deleteProperty(simpleV70ExternalRefKey_(projectId));
+  }
+  props.deleteProperty(queueKey);
+}
+function simpleV70CellLimitError_(err) {
+  return /number of cells.*(?:above|limit)|cell limit|batas.*sel/i.test(String(err && err.message || err));
+}
+function simpleV70DatabaseCapacityError_(ss, requiredExtraCells, cause) {
+  var detail = '';
+  try {
+    var usage = ss.getSheets().map(function(sh) {
+      return {name:sh.getName(), cells:sh.getMaxRows() * sh.getMaxColumns()};
+    }).sort(function(a,b) { return b.cells - a.cells; });
+    var allocated = usage.reduce(function(sum,item) { return sum + item.cells; },0);
+    var limitMatch = String(cause && cause.message || '').match(/limit of ([\d,]+)/i);
+    var limit = limitMatch ? Number(limitMatch[1].replace(/,/g,'')) : null;
+    function qty(value) { return String(value).replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
+    detail = ' Teralokasi ' + qty(allocated) + ' cell.';
+    if(limit) detail += ' Sisa menurut batas server ' + qty(Math.max(0,limit-allocated)) + ' cell.';
+    if(requiredExtraCells) detail += ' Tahap ini memerlukan tambahan sekitar ' + qty(requiredExtraCells) + ' cell (metadata dapat menambah kebutuhan).';
+    detail += ' Sheet terbesar: ' + usage.slice(0,3).map(function(item) {
+      return item.name + ' (' + qty(item.cells) + ')';
+    }).join(', ') + '.';
+  } catch (ignoreDiagnostics) {}
+  return new Error('Kapasitas sel spreadsheet database tidak cukup untuk Save.' + detail +
+    ' Jalankan debugWorkbookCellUsageV61() untuk inventarisasi spreadsheet ' +
+    DATABASE_SPREADSHEET_ID + '. Snapshot sebelumnya dan state dashboard tetap tersedia; jangan reload tab sebelum data berhasil disimpan atau dicadangkan.');
+}
+
+function simpleV70ReclaimEmptyGrid_(ss, projectId, saveToken) {
+  // Only committed application snapshots qualify. Never delete records, footer
+  // metadata, other sheets, or header-bearing columns left by legacy migration.
+  // The lock prevents another application Save from starting during inspection.
+  return withLock_(function() {
+    var props = PropertiesService.getScriptProperties();
+    var reclaimed = 0;
+    ss.getSheets().forEach(function(sh) {
+      try {
+        var manifest = simpleV70Manifest_(sh);
+        if(!manifest || manifest.savedAt === 'SAVING' || !manifest.savedAt ||
+          !manifest.projectId || sh.getName() !== manifest.projectId ||
+          simpleV70ReadExternalRef_(manifest.projectId)) return;
+        var active = props.getProperty(simpleV70ActiveKey_(manifest.projectId));
+        if(active && !(manifest.projectId === String(projectId) && active === String(saveToken))) return;
+        var header = sh.getRange(2,1,1,2).getValues()[0];
+        if(header[0] !== 'TYPE' || header[1] !== 'RecordID') return;
+        var schemaColumns = ['NPLUS_SIMPLE_V78','NPLUS_SIMPLE_V82'].indexOf(manifest.version) >= 0 ? 12 :
+          manifest.version === 'NPLUS_SIMPLE_V74' ? 9 :
+          manifest.version === 'NPLUS_SIMPLE_V73' ? 8 : 6;
+        var keepColumns = Math.max(schemaColumns,sh.getLastColumn(),
+          typeof sh.getFrozenColumns === 'function' ? sh.getFrozenColumns() : 0);
+        var keepRows = Math.max(2,sh.getLastRow(),
+          manifest.totalRecords + manifest.targetCount + manifest.overrideCount + manifest.workflowChunks + 4,
+          typeof sh.getFrozenRows === 'function' ? sh.getFrozenRows() : 0);
+        var before = sh.getMaxRows() * sh.getMaxColumns();
+        if(sh.getMaxColumns() > keepColumns) sh.deleteColumns(keepColumns+1,sh.getMaxColumns()-keepColumns);
+        if(sh.getMaxRows() > keepRows) sh.deleteRows(keepRows+1,sh.getMaxRows()-keepRows);
+        reclaimed += before - sh.getMaxRows() * sh.getMaxColumns();
+      } catch (skipProtectedOrInvalidSheet) {
+        // A protected/invalid snapshot must not prevent trying other safe candidates.
+      }
+    });
+    if(reclaimed) SpreadsheetApp.flush();
+    return reclaimed;
+  });
+}
+function simpleV70InitSheet_(sh, projectId, totalRecords) {
+  if (sh.getMaxColumns() < SIMPLE_V70_COLUMNS_) {
+    sh.insertColumnsAfter(sh.getMaxColumns(), SIMPLE_V70_COLUMNS_ - sh.getMaxColumns());
+  }
+  sh.getRange(1, 1, 2, SIMPLE_V70_COLUMNS_).setValues([
+    [SIMPLE_V70_VERSION_, String(projectId || ''), Number(totalRecords) || 0, 0, 0, 'SAVING', 0, '', '', '', '', ''],
+    ['TYPE', 'RecordID', 'Branch', 'Store', 'PLU', 'NPlusCalculated', 'TargetQtyToko', 'NPlusAdjusted', 'NPlusFinal', 'ReviewStatus', 'Reason', 'ContextJSON']
+  ]);
+  sh.setFrozenRows(2);
+  return sh;
+}
+function readSimpleV70Session_(token) {
+  var raw = PropertiesService.getScriptProperties().getProperty(simpleV70SessionKey_(token));
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+function writeSimpleV70Session_(token, session) {
+  PropertiesService.getScriptProperties().setProperty(simpleV70SessionKey_(token), JSON.stringify(session || {}));
+}
+function deleteSimpleV70Session_(projectId, token) {
+  var props = PropertiesService.getScriptProperties();
+  try { props.deleteProperty(simpleV70SessionKey_(token)); } catch (e) {}
+  try {
+    var active = props.getProperty(simpleV70ActiveKey_(projectId));
+    if (!active || String(active) === String(token)) props.deleteProperty(simpleV70ActiveKey_(projectId));
+  } catch (e2) {}
+}
+
+function isProjectSimpleV70_(sh) {
+  if (!sh || sh.getLastColumn() < SIMPLE_V70_LEGACY_COLUMNS_) return false;
+  try {
+    var version = String(sh.getRange(1, 1).getDisplayValue() || '').trim();
+    return version === SIMPLE_V70_VERSION_ || version === 'NPLUS_SIMPLE_V78' || version === 'NPLUS_SIMPLE_V74' || version === SIMPLE_V70_PREVIOUS_VERSION_ ||
+      version === SIMPLE_V70_LEGACY_VERSION_;
+  }
+  catch (e) { return false; }
+}
+
+function simpleV70Manifest_(sh) {
+  if (!isProjectSimpleV70_(sh)) return null;
+  var row = sh.getRange(1, 1, 1, Math.min(sh.getLastColumn(), SIMPLE_V70_COLUMNS_)).getValues()[0];
+  return {
+    version:String(row[0] || ''), projectId:String(row[1] || ''),
+    totalRecords:Number(row[2]) || 0, targetCount:Number(row[3]) || 0,
+    overrideCount:Number(row[4]) || 0, savedAt:row[5] || '',
+    workflowChunks:['NPLUS_SIMPLE_V78','NPLUS_SIMPLE_V82'].indexOf(row[0]) >= 0 ? Number(row[6]) || 0 : 0
+  };
+}
+
+function readProjectSimpleTargetMetaV70_(sh, manifest) {
+  manifest = manifest || simpleV70Manifest_(sh);
+  if (!manifest || manifest.savedAt === 'SAVING') {
+    throw new Error('Snapshot Save belum selesai.');
+  }
+  var targetCount = Number(manifest.targetCount) || 0;
+  var targetDataStart = Number(manifest.totalRecords) + 4;
+  var storedColumns = Math.min(sh.getLastColumn(), SIMPLE_V70_COLUMNS_);
+  var metaRows = targetCount > 0
+    ? sh.getRange(targetDataStart, 1, targetCount, storedColumns).getValues()
+    : [];
+  var byBranchPlu = {}, byPlu = {};
+  metaRows.forEach(function(row) {
+    if (String(row[0] || '') !== 'TARGET') return;
+    var legacy = manifest.version === SIMPLE_V70_LEGACY_VERSION_;
+    var branch = String(row[1] || '');
+    var targetBranch = legacy ? branch : String(row[2] || branch);
+    var plu = String(row[legacy ? 2 : 3] || '');
+    if (!plu) return;
+    var targetOgm = row[legacy ? 4 : 5] === '' || row[legacy ? 4 : 5] === null
+      ? null
+      : Number(row[legacy ? 4 : 5]);
+    var item = {
+      branch:branch,
+      targetBranch:targetBranch,
+      plu:plu,
+      product:row[legacy ? 3 : 4] || '',
+      targetOgm:targetOgm,
+      c2:row[legacy ? 5 : 6] === '' || row[legacy ? 5 : 6] === null
+        ? null
+        : Number(row[legacy ? 5 : 6]),
+      targetQtyCabang:legacy || row[7] === undefined || row[7] === '' ||
+        row[7] === null ? null : Number(row[7])
+    };
+    byBranchPlu[normV2_(branch) + '||' + plu] = item;
+    if (!byPlu[plu]) {
+      byPlu[plu] = {
+        plu:plu,
+        product:item.product,
+        targetOgm:null,
+        targetOgmByBranch:{},
+        c2:item.c2
+      };
+    }
+    var product = byPlu[plu];
+    if (!product.product && item.product) product.product = item.product;
+    if ((product.c2 === null || product.c2 === undefined) &&
+        item.c2 !== null) product.c2 = item.c2;
+    if (item.targetOgm !== null && Number.isFinite(item.targetOgm)) {
+      if (product.targetOgm === null) product.targetOgm = 0;
+      product.targetOgm += item.targetOgm;
+      product.targetOgmByBranch[normV2_(targetBranch)] = item.targetOgm;
+    }
+  });
+  return {rows:metaRows,byBranchPlu:byBranchPlu,byPlu:byPlu};
+}
+
+function simpleV70DeleteLegacyOutputs_(ss, projectId) {
+  var safeProject = String(projectId || '').replace(/[\\\/\?\*\[\]:]/g, '_');
+  var suffix = '_' + safeProject;
+  var prefixes = ['ALL_', 'NAS_', 'TITIP_', 'ALL_SUM_', 'RESUME_', 'CALC_', 'SND_STATE_'];
+  var removed = [];
+  ss.getSheets().slice().forEach(function(sh) {
+    var name = String(sh.getName() || '');
+    if (name === String(projectId || '')) return;
+    var owned = prefixes.some(function(prefix) {
+      return name.indexOf(prefix) === 0 && name.slice(-suffix.length) === suffix;
+    });
+    if (!owned) return;
+    try { ss.deleteSheet(sh); removed.push(name); } catch (e) {}
+  });
+  return removed;
+}
+
+function simpleV70PrepareSheet_(ss, projectId, totalRecords, sheetName) {
+  // Build in a fresh sheet: no full-sheet clear, legacy cleanup, or capacity scan.
+  // A growth failure leaves the last committed project sheet untouched.
+  var sh = ss.insertSheet(sheetName);
+  return simpleV70SizeAndInitSheet_(sh, projectId, totalRecords);
+}
+function simpleV70SizeAndInitSheet_(sh, projectId, totalRecords) {
+  if (sh.getMaxColumns() > SIMPLE_V70_COLUMNS_) sh.deleteColumns(SIMPLE_V70_COLUMNS_ + 1, sh.getMaxColumns() - SIMPLE_V70_COLUMNS_);
+  if (sh.getMaxColumns() < SIMPLE_V70_COLUMNS_) sh.insertColumnsAfter(sh.getMaxColumns(), SIMPLE_V70_COLUMNS_ - sh.getMaxColumns());
+  var required = Number(totalRecords) + 4;
+  if (sh.getMaxRows() < required) sh.insertRowsAfter(sh.getMaxRows(), required - sh.getMaxRows());
+  else if (sh.getMaxRows() > required) sh.deleteRows(required + 1, sh.getMaxRows() - required);
+  return simpleV70InitSheet_(sh, projectId, totalRecords);
+}
+function simpleV70CreateProjectFile_(projectId, totalRecords, session) {
+  var book = SpreadsheetApp.create('N Plus Project - ' + String(projectId), 4, SIMPLE_V70_COLUMNS_);
+  var sheets = book.getSheets();
+  if (!sheets || !sheets.length) {
+    var missingSheetError = new Error('Spreadsheet khusus project berhasil dibuat tanpa tab awal.');
+    try { DriveApp.getFileById(book.getId()).setTrashed(true); }
+    catch (cleanupErr) {
+      throw new Error(missingSheetError.message + ' Gagal menghapus file ' +
+        book.getId() + ': ' + String(cleanupErr && cleanupErr.message || cleanupErr));
+    }
+    throw missingSheetError;
+  }
+  session.externalSpreadsheetId = book.getId();
+  session.createdExternalFile = true;
+  try {
+    writeSimpleV70Session_(session.token, session);
+    var sh = sheets[0];
+    sh.setName(session.sheetName);
+    simpleV70SizeAndInitSheet_(sh, projectId, totalRecords);
+    session.sheetId = sh.getSheetId();
+    session.updatedAt = nowIso_();
+    writeSimpleV70Session_(session.token, session);
+    return sh;
+  } catch (err) {
+    var cleanupErrors = [];
+    try { DriveApp.getFileById(book.getId()).setTrashed(true); }
+    catch (cleanupErr) { cleanupErrors.push(cleanupErr); }
+    session.externalSpreadsheetId = '';
+    session.createdExternalFile = false;
+    session.sheetId = null;
+    try { writeSimpleV70Session_(session.token, session); }
+    catch (restoreErr) { cleanupErrors.push(restoreErr); }
+    if (cleanupErrors.length) {
+      throw new Error(String(err && err.message || err) +
+        '. Gagal membersihkan file staging ' + book.getId() + ': ' +
+        cleanupErrors.map(function(item) {
+          return String(item && item.message || item);
+        }).join('; '));
+    }
+    throw err;
+  }
+}
+
+function beginProjectSimpleSaveV70(projectId, totalRecords, userName) {
+  var token = '', ss = null, session = null, staleToken = '';
+  try {
+    if (!projectId) return {success:false, message:'Project ID wajib diisi.'};
+    totalRecords = Number(totalRecords) || 0;
+    if (totalRecords <= 0 || totalRecords % 1) return {success:false, message:'Jumlah record tidak valid.'};
+    ss = getDb_(true);
+    ensureProjectsSchema_(ss);
+    session = withLock_(function() {
+      var found = findProjectRow_(ss, projectId);
+      if (!found) return {success:false, message:'Project tidak ditemukan.'};
+      if (String(found.data.finalStatus || '') === 'LOCKED' ||
+          String(found.data.projectStage || '') === 'FINALIZED' ||
+          String(found.data.projectStage || '') === 'EXPORTED') {
+        return {success:false, message:'Project sudah FINALIZED/EXPORTED dan dikunci.'};
+      }
+
+      var props = PropertiesService.getScriptProperties();
+      var previous = props.getProperty(simpleV70ActiveKey_(projectId));
+      var previousSession = previous ? readSimpleV70Session_(previous) : null;
+      if (previousSession) {
+        var previousActivity = new Date(
+          previousSession.updatedAt || previousSession.createdAt
+        ).getTime();
+        var idleFor = Date.now() - previousActivity;
+        if (Number.isFinite(previousActivity) && idleFor < SIMPLE_V70_SESSION_IDLE_TIMEOUT_MS_) {
+          var lastProgress = Number(previousSession.writtenUntil || 0);
+          var previousTotal = Number(previousSession.totalRecords || 0);
+          var progressMessage = previousTotal > 0
+            ? ' Progress terakhir ' + lastProgress + ' / ' + previousTotal + ' record.'
+            : '';
+          throw new Error(
+            'Save project ini masih aktif atau baru terputus di sesi lain.' +
+            progressMessage +
+            ' Tunggu 10 menit tanpa aktivitas Save lalu coba lagi; sesi yang tertinggal akan dibersihkan otomatis.'
+          );
+        }
+        staleToken = previous;
+      }
+      token = Utilities.getUuid();
+      var now = nowIso_();
+      var externalRef = simpleV70ReadExternalRef_(projectId, ss, found);
+      var current = simpleV70ProjectSheet_(ss, projectId, externalRef);
+      var oldRef = readProjectLiteV64Ref_(projectId);
+      var reserved = {
+        token:token, projectId:String(projectId), totalRecords:totalRecords,
+        sheetName:'_NPS71_' + token.replace(/-/g, ''),
+        externalSpreadsheetId:externalRef ? externalRef.spreadsheetId : '',
+        createdExternalFile:false,
+        expectedExternalId:externalRef ? externalRef.spreadsheetId : '',
+        expectedSheetId:current ? current.getSheetId() : null,
+        expectedDriveId:oldRef ? String(oldRef.folderId || '') : '',
+        writtenUntil:0, createdAt:now, updatedAt:now, user:getCurrentUser_(userName)
+      };
+      writeSimpleV70Session_(token, reserved);
+      props.setProperty(simpleV70ActiveKey_(projectId), token);
+      return reserved;
+    });
+    if (!session || !session.token) return session;
+    // Only an expired session of this project is reclaimed. No workbook scan.
+    if (staleToken) abortProjectSimpleSaveV70(projectId, staleToken);
+    // Retry previously committed cleanup before allocating another snapshot.
+    if (PropertiesService.getScriptProperties().getProperty('NPLUS_SIMPLE_PENDING_V71_' + String(projectId))) {
+      cleanupProjectSimpleSaveV71(projectId, '');
+    }
+    var stagingBook = simpleV70SessionBook_(ss, session), sh;
+    try {
+      sh = simpleV70PrepareSheet_(stagingBook, projectId, totalRecords, session.sheetName);
+    } catch (capacityErr) {
+      if (!simpleV70CellLimitError_(capacityErr)) throw capacityErr;
+      var partial = stagingBook.getSheetByName(session.sheetName);
+      if (partial) stagingBook.deleteSheet(partial);
+      if (!session.externalSpreadsheetId) {
+        var reclaimed = simpleV70ReclaimEmptyGrid_(stagingBook,projectId,token);
+        if (reclaimed > 0) {
+          try { sh = simpleV70PrepareSheet_(stagingBook,projectId,totalRecords,session.sheetName); }
+          catch (retryErr) {
+            if (!simpleV70CellLimitError_(retryErr)) throw retryErr;
+            partial = stagingBook.getSheetByName(session.sheetName);
+            if (partial) stagingBook.deleteSheet(partial);
+          }
+        }
+      }
+      if (!sh) sh = simpleV70CreateProjectFile_(projectId,totalRecords,session);
+    }
+    session.sheetId = sh.getSheetId();
+    writeSimpleV70Session_(token, session);
+    var projectSpreadsheetUrl = session.externalSpreadsheetId
+      ? SpreadsheetApp.openById(session.externalSpreadsheetId).getUrl() : '';
+    return {success:true, saveToken:token, chunkSize:SIMPLE_V70_CHUNK_SIZE_,
+      baselineEncoding:'JSON_ROWS_V80', maxChunkChars:4000000,
+      gzipTransport:true, contextEncoding:'SHARED_CONTEXT_V82',
+      totalRecords:totalRecords, implementationVersion:SIMPLE_V70_VERSION_, sheetName:String(projectId),
+      projectSpreadsheetUrl:projectSpreadsheetUrl,
+      storagePolicy:'PROJECT_FILE_FALLBACK_V79',
+      storageKind:session.externalSpreadsheetId ? 'PROJECT_FILE' : 'DATABASE_SHEET'};
+  } catch (err) {
+    if (token) {
+      abortProjectSimpleSaveV70(projectId, token);
+    }
+    return friendlyError_('beginProjectSimpleSaveV70', err);
+  }
+}
+
+function appendProjectSimpleSaveV70(projectId, saveToken, offset, baselineRows) {
+  var started = Date.now(), timings = {};
+  try {
+    // New clients may gzip the bounded JSON payload before crossing the RPC bridge.
+    if (typeof baselineRows === 'string') {
+      if (baselineRows.length > 4000000) throw new Error('Payload batch Save terlalu besar.');
+      if (baselineRows.indexOf('GZIP_JSON_ROWS_V81:') === 0) {
+        var compressed = Utilities.base64Decode(
+          baselineRows.substring('GZIP_JSON_ROWS_V81:'.length)
+        );
+        baselineRows = Utilities.ungzip(
+          Utilities.newBlob(compressed, 'application/gzip')
+        ).getDataAsString('UTF-8');
+        if (baselineRows.length > 4000000) {
+          throw new Error('Payload hasil dekompresi melewati batas Save.');
+        }
+      }
+      baselineRows = JSON.parse(baselineRows);
+    }
+    timings.decodeMs = Date.now() - started;
+    offset = Number(offset) || 0;
+    if (!Array.isArray(baselineRows) || !baselineRows.length) return {success:false, message:'Chunk baseline kosong.'};
+    var props = PropertiesService.getScriptProperties();
+    if (String(props.getProperty(simpleV70ActiveKey_(projectId)) || '') !== String(saveToken || '')) {
+      return {success:false, message:'Sesi Save sudah digantikan oleh proses Save lain.'};
+    }
+    var session = readSimpleV70Session_(saveToken);
+    if (!session || String(session.projectId) !== String(projectId)) return {success:false, message:'Sesi Save tidak ditemukan.'};
+    if (offset !== Number(session.writtenUntil || 0)) return {success:false, message:'Urutan chunk Save tidak sesuai.'};
+    if (offset + baselineRows.length > Number(session.totalRecords || 0)) return {success:false, message:'Chunk melebihi jumlah baseline.'};
+
+    var openedAt = Date.now();
+    var ss = session.externalSpreadsheetId ? null : getDb_(true);
+    if (!session.sheetName) return {success:false, message:'Sesi Save lama. Muat ulang aplikasi sebelum Save.'};
+    var sh = simpleV70SessionBook_(ss, session).getSheetByName(session.sheetName);
+    if (!sh || sh.getSheetId() !== session.sheetId) return {success:false, message:'Sheet project Simple V70 tidak ditemukan.'};
+    // Validate only the fixed staging header, never query the used grid extent
+    // for every upload. A committed/wrong-project sheet cannot accept chunks.
+    var header = sh.getRange(1, 1, 1, 6).getValues()[0];
+    if (header[0] !== SIMPLE_V70_VERSION_ || String(header[1]) !== String(projectId) ||
+        Number(header[2]) !== Number(session.totalRecords) || header[5] !== 'SAVING') {
+      throw new Error('Header staging Save tidak sesuai sesi.');
+    }
+
+    timings.openMs = Date.now() - openedAt;
+    var mappedAt = Date.now();
+    var out = baselineRows.map(function(row, index) {
+      row = row || [];
+      if (row[10]) {
+        var context = JSON.parse(String(row[10]));
+        if (context && context.v === 82) simpleV70ValidateContextV82_(context, offset + index);
+      }
+      var calc = Number(row[4]);
+      if (!Number.isFinite(calc)) calc = 0;
+      var targetQty = row[5] === '' || row[5] === null || row[5] === undefined ? '' : Number(row[5]);
+      if (targetQty !== '' && !Number.isFinite(targetQty)) targetQty = '';
+      var adjusted = row[6] === '' || row[6] === null || row[6] === undefined ? calc : Number(row[6]);
+      if (!Number.isFinite(adjusted)) adjusted = calc;
+      var finalValue = row[7] === '' || row[7] === null || row[7] === undefined ? adjusted : Number(row[7]);
+      if (!Number.isFinite(finalValue)) finalValue = adjusted;
+      return ['BASE', String(row[0] || ''), String(row[1] || ''), String(row[2] || ''), String(row[3] || ''), calc, targetQty, adjusted, finalValue,
+        String(row[8] || ''), String(row[9] || ''), String(row[10] || '')];
+    });
+    timings.mapMs = Date.now() - mappedAt;
+    var writtenAt = Date.now();
+    sh.getRange(offset + 3, 1, out.length, SIMPLE_V70_COLUMNS_).setValues(out);
+    timings.writeMs = Date.now() - writtenAt;
+
+    session.writtenUntil = offset + out.length;
+    session.updatedAt = nowIso_();
+    writeSimpleV70Session_(saveToken, session);
+    timings.totalMs = Date.now() - started;
+    return {success:true, saved:out.length, writtenUntil:session.writtenUntil, totalRecords:session.totalRecords,
+      timings:timings, implementationVersion:SIMPLE_V70_VERSION_};
+  } catch (err) {
+    return friendlyError_('appendProjectSimpleSaveV70', err);
+  }
+}
+
+function normalizeSimpleTargetRowsV70_(rows) {
+  return (Array.isArray(rows) ? rows : []).map(function(row) {
+    row = row || [];
+    return [
+      'TARGET', String(row[0] || ''), String(row[1] || ''), String(row[2] || ''), String(row[3] || ''),
+      row[4] === '' || row[4] === null || row[4] === undefined ? '' : Number(row[4]),
+      row[5] === '' || row[5] === null || row[5] === undefined ? '' : Number(row[5]),
+      row[6] === '' || row[6] === null || row[6] === undefined ? '' : Number(row[6]),
+      ''
+    ];
+  }).filter(function(row) { return !!row[2]; });
+}
+
+function normalizeSimpleOverrideRowsV70_(rows) {
+  return (Array.isArray(rows) ? rows : []).map(function(row) {
+    row = row || [];
+    return [
+      'OVERRIDE', String(row[0] || ''),
+      row[1] === '' || row[1] === null || row[1] === undefined ? '' : Number(row[1]),
+      String(row[2] || ''), String(row[3] || ''), String(row[4] || ''), '', '', ''
+    ];
+  }).filter(function(row) { return !!row[1]; });
+}
+
+function simpleV70MoveStagingToProjectFile_(ss, projectId, session, sourceSheet) {
+  var sourceBook = simpleV70SessionBook_(ss, session);
+  var previousExternalId = String(session.externalSpreadsheetId || '');
+  var previousCreatedFile = !!session.createdExternalFile;
+  var projectBook = SpreadsheetApp.create(
+    'N Plus Project - ' + String(projectId), 4, SIMPLE_V70_COLUMNS_
+  );
+  try {
+    var sourceId = sourceSheet.getSheetId();
+    var copied = sourceSheet.copyTo(projectBook);
+    copied.setName(session.sheetName);
+    var manifest = simpleV70Manifest_(copied);
+    if (!manifest || manifest.projectId !== String(projectId) ||
+        manifest.totalRecords !== Number(session.totalRecords) ||
+        manifest.savedAt !== 'SAVING') {
+      throw new Error('Salinan snapshot project tidak lolos verifikasi.');
+    }
+    projectBook.getSheets().forEach(function(sheet) {
+      if (sheet.getSheetId() !== copied.getSheetId()) projectBook.deleteSheet(sheet);
+    });
+    session.externalSpreadsheetId = projectBook.getId();
+    session.createdExternalFile = true;
+    session.sheetId = copied.getSheetId();
+    session.updatedAt = nowIso_();
+    writeSimpleV70Session_(session.token, session);
+    sourceBook.deleteSheet(sourceSheet);
+    if (previousCreatedFile && previousExternalId &&
+        previousExternalId !== projectBook.getId()) {
+      DriveApp.getFileById(previousExternalId).setTrashed(true);
+    }
+    return copied;
+  } catch (err) {
+    session.externalSpreadsheetId = previousExternalId;
+    session.createdExternalFile = previousCreatedFile;
+    session.sheetId = sourceSheet.getSheetId();
+    var rollbackErrors = [];
+    try { writeSimpleV70Session_(session.token, session); }
+    catch (restoreErr) { rollbackErrors.push(restoreErr); }
+    try { DriveApp.getFileById(projectBook.getId()).setTrashed(true); }
+    catch (cleanupErr) { rollbackErrors.push(cleanupErr); }
+    if (rollbackErrors.length) {
+      throw new Error(String(err && err.message || err) +
+        '. Gagal membersihkan file staging ' + projectBook.getId() + ': ' +
+        rollbackErrors.map(function(item) {
+          return String(item && item.message || item);
+        }).join('; '));
+    }
+    throw err;
+  }
+}
+
+function finishProjectSimpleSaveV70(projectId, saveToken, targetRows, overrideRows, clientSummary, userName) {
+  var committed = false;
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var session = readSimpleV70Session_(saveToken);
+    if (!session || String(session.projectId) !== String(projectId) || !session.sheetName) throw new Error('Sesi Save tidak ditemukan atau memakai versi lama.');
+    if (String(props.getProperty(simpleV70ActiveKey_(projectId)) || '') !== String(saveToken)) throw new Error('Sesi Save sudah tidak aktif.');
+    if (Number(session.writtenUntil) !== Number(session.totalRecords)) throw new Error('Baseline belum lengkap.');
+    var ss = getDb_(true), sh = simpleV70SessionBook_(ss, session).getSheetByName(session.sheetName);
+    if (!sh || sh.getSheetId() !== session.sheetId) throw new Error('Sheet sementara tidak ditemukan.');
+    var targets = normalizeSimpleTargetRowsV70_(targetRows), overrides = normalizeSimpleOverrideRowsV70_(overrideRows);
+    var footer = [['TARGET','Branch','TargetBranch','PLU','Product','TargetOGM','C2','TargetQtyCabang','']].concat(targets,
+      [['OVERRIDE','RecordID','NPlusFinal','ReviewStatus','Reason','ContextJSON','','','']], overrides);
+    // Old clients may still send sparse overrides. Current clients put decisions
+    // directly in BASE. Keep the legacy footer readable during rolling upgrades.
+    var workflowJson = clientSummary && clientSummary.workflow
+      ? JSON.stringify(clientSummary.workflow) : '';
+    // Validate the compact feedback table before writing/committing a snapshot.
+    if (workflowJson) simpleV70DecodeWorkflowV82_(JSON.parse(workflowJson));
+    var workflowChunks = 0;
+    for (var chunkOffset = 0; chunkOffset < workflowJson.length; chunkOffset += 30000) {
+      footer.push(['WORKFLOW', workflowChunks++, workflowJson.slice(chunkOffset, chunkOffset + 30000)]);
+    }
+    footer = footer.map(function(row) {
+      while (row.length < SIMPLE_V70_COLUMNS_) row.push('');
+      return row;
+    });
+    var footerStart = Number(session.totalRecords) + 3;
+    var requiredRows = footerStart + footer.length - 1;
+    if (sh.getMaxRows() < requiredRows) {
+      try { sh.insertRowsAfter(sh.getMaxRows(), requiredRows - sh.getMaxRows()); }
+      catch (capacityErr) {
+        if (!simpleV70CellLimitError_(capacityErr)) throw capacityErr;
+        if (!session.externalSpreadsheetId) {
+          var reclaimed = simpleV70ReclaimEmptyGrid_(ss,projectId,saveToken);
+          if (reclaimed > 0) {
+            try { sh.insertRowsAfter(sh.getMaxRows(),requiredRows-sh.getMaxRows()); }
+            catch (retryErr) {
+              if (!simpleV70CellLimitError_(retryErr)) throw retryErr;
+            }
+          }
+        }
+        if (sh.getMaxRows() < requiredRows) {
+          sh = simpleV70MoveStagingToProjectFile_(ss,projectId,session,sh);
+          try { sh.insertRowsAfter(sh.getMaxRows(),requiredRows-sh.getMaxRows()); }
+          catch (externalCapacityErr) {
+            if (!simpleV70CellLimitError_(externalCapacityErr)) throw externalCapacityErr;
+            throw new Error('Snapshot project melebihi kapasitas satu spreadsheet khusus. Kurangi jumlah record atau pecah project sebelum Save.');
+          }
+        }
+      }
+    }
+    // One batch for both sections; all large writes occur outside the global lock.
+    sh.getRange(footerStart, 1, footer.length, SIMPLE_V70_COLUMNS_).setValues(footer);
+    var now = nowIso_();
+    sh.getRange(1, 1, 1, SIMPLE_V70_COLUMNS_).setValues([[
+      SIMPLE_V70_VERSION_, String(projectId), Number(session.totalRecords), targets.length, overrides.length, now, workflowChunks, '', '', '', '', ''
+    ]]);
+    SpreadsheetApp.flush();
+    var result = withLock_(function() {
+      if (String(props.getProperty(simpleV70ActiveKey_(projectId)) || '') !== String(saveToken)) throw new Error('Sesi Save digantikan sebelum commit.');
+      var found = findProjectRow_(ss, projectId);
+      if (!found) throw new Error('Project tidak ditemukan.');
+      if (String(found.data.finalStatus || '') === 'LOCKED' || ['FINALIZED','EXPORTED'].indexOf(String(found.data.projectStage || '')) >= 0) throw new Error('Project sudah dikunci.');
+      var oldExternalRef = simpleV70ReadExternalRef_(projectId, ss, found);
+      var old = simpleV70ProjectSheet_(ss, projectId, oldExternalRef);
+      var oldRef = readProjectLiteV64Ref_(projectId);
+      var oldProjectData = Object.assign({projectSpreadsheetId:'',projectSpreadsheetUrl:'',projectSpreadsheetSheetId:''}, found.data);
+      var oldExternalProperty = props.getProperty(simpleV70ExternalRefKey_(projectId));
+      if (String(oldExternalRef && oldExternalRef.spreadsheetId || '') !== String(session.expectedExternalId || '') ||
+          (old ? old.getSheetId() : null) !== session.expectedSheetId || String(oldRef && oldRef.folderId || '') !== session.expectedDriveId) throw new Error('Snapshot project berubah selama Save. Muat ulang sebelum mencoba kembali.');
+      var backupName = '_NPB71_' + String(saveToken).replace(/-/g, '');
+      var patch = Object.assign({}, clientSummary || {}, {totalRecords:Number(session.totalRecords), formulaVersion:FORMULA_VERSION_V2, ruleVersion:RULE_VERSION_V2});
+      var projectSpreadsheetUrl = session.externalSpreadsheetId
+        ? SpreadsheetApp.openById(session.externalSpreadsheetId).getUrl() : '';
+      patch.projectSpreadsheetId = String(session.externalSpreadsheetId || '');
+      patch.projectSpreadsheetUrl = projectSpreadsheetUrl;
+      patch.projectSpreadsheetSheetId = session.externalSpreadsheetId ? sh.getSheetId() : '';
+      delete patch.workflow;
+      var renamedOld = false, renamedNew = false, updated, registryUpdated = false;
+      try {
+        if (old) { old.setName(backupName); renamedOld = true; }
+        sh.setName(String(projectId)); renamedNew = true;
+        registryUpdated = true; // A registry write can partially succeed before throwing.
+        updated = updateProjectRowV2_(ss, projectId, patch, getCurrentUser_(userName), found);
+        if (!updated) throw new Error('Registry project gagal diperbarui.');
+        registryUpdated = true;
+        if (session.externalSpreadsheetId) {
+          props.setProperty(simpleV70ExternalRefKey_(projectId), JSON.stringify({
+            projectId:String(projectId), spreadsheetId:String(session.externalSpreadsheetId),
+            sheetId:sh.getSheetId(), url:projectSpreadsheetUrl
+          }));
+        } else {
+          props.deleteProperty(simpleV70ExternalRefKey_(projectId));
+        }
+        SpreadsheetApp.flush();
+      } catch (err) {
+        // Restore the last committed sheet if rename/registry update fails.
+        var rollbackErrors = [];
+        try { if (renamedNew) sh.setName(session.sheetName); } catch (rollbackErr) { rollbackErrors.push(rollbackErr); }
+        try { if (renamedOld) old.setName(String(projectId)); } catch (rollbackErr) { rollbackErrors.push(rollbackErr); }
+        try {
+          if (registryUpdated) {
+            updateProjectRowV2_(ss, projectId, oldProjectData, getCurrentUser_(userName), found);
+          }
+        } catch (rollbackErr) { rollbackErrors.push(rollbackErr); }
+        try {
+          if (oldExternalProperty === null) props.deleteProperty(simpleV70ExternalRefKey_(projectId));
+          else props.setProperty(simpleV70ExternalRefKey_(projectId), oldExternalProperty);
+        } catch (rollbackErr) { rollbackErrors.push(rollbackErr); }
+        if (rollbackErrors.length) {
+          throw new Error('Commit gagal: ' + String(err && err.message || err) +
+            '. Pemulihan otomatis juga gagal: ' + rollbackErrors.map(function(item) {
+              return String(item && item.message || item);
+            }).join('; '));
+        }
+        throw err;
+      }
+      committed = true;
+      var cleanup = {projectId:String(projectId), committedSheetId:sh.getSheetId(),
+        backupSpreadsheetId:oldExternalRef ? oldExternalRef.spreadsheetId : '',
+        backupName:renamedOld ? backupName : '', backupId:old ? old.getSheetId() : null,
+        driveIds:oldRef ? [oldRef.folderId, oldRef.baselineFolderId].concat(oldRef.retiredFolderIds || []).filter(Boolean) : []};
+      // Cleanup failure must not turn a committed Save into a reported failure.
+      var warnings = [], cleanupToken = '';
+      try {
+        props.setProperty('NPLUS_SIMPLE_CLEANUP_V71_' + saveToken, JSON.stringify(cleanup)); cleanupToken = saveToken;
+        var queueKey = 'NPLUS_SIMPLE_PENDING_V71_' + String(projectId);
+        var queue = JSON.parse(props.getProperty(queueKey) || '[]');
+        if (queue.indexOf(saveToken) < 0) queue.push(saveToken);
+        props.setProperty(queueKey, JSON.stringify(queue));
+      }
+      catch (err) { warnings.push('Data tersimpan; backup lama belum dijadwalkan untuk cleanup.'); }
+      try { if (oldRef) deleteProjectLiteV64Ref_(projectId); }
+      catch (err) { warnings.push('Pointer Drive lama belum terhapus.'); }
+      deleteSimpleV70Session_(projectId, saveToken);
+      return {updated:updated, cleanupToken:cleanupToken, warnings:warnings};
+    });
+    return {success:true, count:Number(session.totalRecords), targetCount:targets.length, overrideCount:overrides.length,
+      sheetName:String(projectId), lastUpdated:now, project:jsonSafeForClient_(result.updated),
+      implementationVersion:SIMPLE_V70_VERSION_, cleanupToken:result.cleanupToken, warnings:result.warnings,
+      projectSpreadsheetUrl:result.updated.projectSpreadsheetUrl || '',
+      storagePolicy:'PROJECT_FILE_FALLBACK_V79',
+      storageKind:session.externalSpreadsheetId ? 'PROJECT_FILE' : 'DATABASE_SHEET'};
+  } catch (err) {
+    var failure = friendlyError_('finishProjectSimpleSaveV70', err);
+    failure.committed = committed;
+    return failure;
+  }
+}
+
+function cleanupSimpleSaveJobV71_(projectId, cleanupToken) {
+  try {
+    var props = PropertiesService.getScriptProperties(), key = 'NPLUS_SIMPLE_CLEANUP_V71_' + String(cleanupToken);
+    var raw = props.getProperty(key);
+    if (!raw) return {success:true};
+    var job = JSON.parse(raw);
+    if (String(job.projectId) !== String(projectId)) throw new Error('Cleanup project tidak sesuai.');
+    var ss = getDb_(true), current = simpleV70ProjectSheet_(ss, projectId);
+    if (!current || !isProjectSimpleV70_(current)) return {success:true, skipped:true};
+    // Delete only server-recorded backup IDs, never client-supplied sheet names.
+    if (job.backupName && job.backupName.indexOf('_NPB71_') === 0) {
+      var backupBook = job.backupSpreadsheetId ? SpreadsheetApp.openById(job.backupSpreadsheetId) : ss;
+      var old = backupBook.getSheetByName(job.backupName);
+      var liveExternal = simpleV70ReadExternalRef_(projectId);
+      var sameBook = String(job.backupSpreadsheetId || '') === String(liveExternal && liveExternal.spreadsheetId || '');
+      if (old && old.getSheetId() === job.backupId && (!sameBook || old.getSheetId() !== current.getSheetId())) {
+        if (job.backupSpreadsheetId && !sameBook && backupBook.getSheets().length === 1) {
+          DriveApp.getFileById(job.backupSpreadsheetId).setTrashed(true);
+        } else backupBook.deleteSheet(old);
+      }
+    }
+    var liveRef = readProjectLiteV64Ref_(projectId);
+    (job.driveIds || []).forEach(function(id, i, all) {
+      if (all.indexOf(id) !== i || (liveRef && (id === liveRef.folderId || id === liveRef.baselineFolderId))) return;
+      DriveApp.getFolderById(id).setTrashed(true);
+    });
+    props.deleteProperty(key);
+    return {success:true};
+  } catch (err) { return friendlyError_('cleanupSimpleSaveJobV71_', err); }
+}
+
+function cleanupProjectSimpleSaveV71(projectId, cleanupToken) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var queueKey = 'NPLUS_SIMPLE_PENDING_V71_' + String(projectId);
+    var queue = JSON.parse(props.getProperty(queueKey) || '[]');
+    if (cleanupToken && queue.indexOf(cleanupToken) < 0) queue.push(cleanupToken);
+    var completed = [], warnings = [];
+    queue.forEach(function(token) {
+      var result = cleanupSimpleSaveJobV71_(projectId, token);
+      if (result.success && !result.skipped) completed.push(token);
+      else warnings.push(result.message || 'Cleanup menunggu snapshot project aktif.');
+    });
+    withLock_(function() {
+      // A newer Save may have appended a job while cleanup was running.
+      var latest = JSON.parse(props.getProperty(queueKey) || '[]');
+      var pending = latest.filter(function(token) { return completed.indexOf(token) < 0; });
+      if (pending.length) props.setProperty(queueKey, JSON.stringify(pending));
+      else props.deleteProperty(queueKey);
+    });
+    return {success:!warnings.length, warnings:warnings};
+  } catch (err) { return friendlyError_('cleanupProjectSimpleSaveV71', err); }
+}
+
+function abortProjectSimpleSaveV70(projectId, saveToken) {
+  try {
+    return withLock_(function() {
+      var session = readSimpleV70Session_(saveToken);
+      if (!session || String(session.projectId) !== String(projectId)) return {success:true};
+      if (session.sheetName && session.sheetName.indexOf('_NPS71_') === 0) {
+        var ss = getDb_(true), book = simpleV70SessionBook_(ss, session);
+        var sh = book.getSheetByName(session.sheetName);
+        if (session.createdExternalFile) {
+          var live = simpleV70ReadExternalRef_(projectId);
+          if (!live || live.spreadsheetId !== session.externalSpreadsheetId) {
+            DriveApp.getFileById(session.externalSpreadsheetId).setTrashed(true);
+          }
+        } else if (sh && (session.sheetId === undefined || session.sheetId === null || sh.getSheetId() === session.sheetId)) book.deleteSheet(sh);
+      }
+      deleteSimpleV70Session_(projectId, saveToken);
+      return {success:true};
+    });
+  } catch (err) { return friendlyError_('abortProjectSimpleSaveV70', err); }
+}
+
+function readProjectSimpleV70_(sh, projectId) {
+  var manifest = simpleV70Manifest_(sh);
+  if (!manifest) throw new Error('Format Simple V70 tidak valid.');
+  if (manifest.savedAt === 'SAVING') throw new Error('Snapshot Save belum selesai.');
+  var total = manifest.totalRecords, targetCount = manifest.targetCount, overrideCount = manifest.overrideCount;
+  var targetHeaderRow = total + 3;
+  var targetDataStart = targetHeaderRow + 1;
+  var overrideHeaderRow = targetDataStart + targetCount;
+  var overrideDataStart = overrideHeaderRow + 1;
+
+  var storedColumns = Math.min(sh.getLastColumn(), SIMPLE_V70_COLUMNS_);
+  var targetMetaV70 = readProjectSimpleTargetMetaV70_(sh, manifest);
+  var metaRows = targetMetaV70.rows;
+  var byBranchPlu = targetMetaV70.byBranchPlu;
+  var byPlu = targetMetaV70.byPlu;
+
+  var overrideMap = {};
+  var overrideRows = overrideCount > 0 ? sh.getRange(overrideDataStart, 1, overrideCount, storedColumns).getValues() : [];
+  overrideRows.forEach(function(row) {
+    if (String(row[0] || '') !== 'OVERRIDE') return;
+    var id = String(row[1] || '').trim();
+    if (!id) return;
+    var ctx = {};
+    try { ctx = row[5] ? simpleV70DecodeContextV80_(JSON.parse(String(row[5]))) : {}; } catch (e) { ctx = {}; }
+    overrideMap[id] = {
+      nPlusFinal:row[2], reviewStatus:String(row[3] || ''), adjustmentReason:String(row[4] || ''), context:ctx || {}
+    };
+  });
+
+  var sndStateMapV96_ = simpleSndStateMapV96_(sh, projectId);
+  var rows = [];
+  if (total > 0) {
+    var baseValues = sh.getRange(3, 1, total, storedColumns).getValues();
+    var sharedContextCache = new Map();
+    baseValues.forEach(function(row, recordIndex) {
+      if (String(row[0] || '') !== 'BASE') return;
+      var id = String(row[1] || '').trim();
+      if (!id) return;
+      var branch = String(row[2] || ''), store = String(row[3] || ''), plu = String(row[4] || '');
+      var calc = Number(row[5]); if (!Number.isFinite(calc)) calc = 0;
+      var meta = byBranchPlu[normV2_(branch) + '||' + plu] || null;
+      var productMeta = byPlu[plu] || null;
+      var ov = overrideMap[id] || null;
+      if (['NPLUS_SIMPLE_V78','NPLUS_SIMPLE_V82'].indexOf(manifest.version) >= 0 && (row[9] || row[10] || row[11])) {
+        var baseContext = {};
+        if (row[11]) baseContext = simpleV70DecodeSharedContextV82_(JSON.parse(String(row[11])),recordIndex,baseValues,sharedContextCache);
+        ov = {nPlusFinal:row[8], reviewStatus:String(row[9] || ''),
+          adjustmentReason:String(row[10] || ''), context:baseContext};
+      }
+      var storedAdjusted = row[7] === '' || row[7] === null || row[7] === undefined ? null : Number(row[7]);
+      if (!Number.isFinite(storedAdjusted)) storedAdjusted = null;
+      var storedFinal = row[8] === '' || row[8] === null || row[8] === undefined ? null : Number(row[8]);
+      if (!Number.isFinite(storedFinal)) storedFinal = null;
+      var overrideFinal = ov && ov.nPlusFinal !== '' && ov.nPlusFinal !== null && ov.nPlusFinal !== undefined ? Number(ov.nPlusFinal) : null;
+      if (!Number.isFinite(overrideFinal)) overrideFinal = null;
+      var adjustedValue = storedAdjusted === null ? (overrideFinal === null ? calc : overrideFinal) : storedAdjusted;
+      var finalValue = storedFinal === null ? (overrideFinal === null ? calc : overrideFinal) : storedFinal;
+      var ctx = ov ? (ov.context || {}) : {};
+      var record = {
+        recordId:id, branch:branch, kdStore:store, namaStore:'', plu:plu,
+        product:meta ? meta.product : (productMeta ? productMeta.product : ''),
+        rangeSales:'', jenis:'', type:'', spd:'', hk:'', tanggalBuka:'', asq:'', contAsqPct:'',
+        targetQtyCabang:meta && meta.targetQtyCabang !== null ? meta.targetQtyCabang : '',
+        targetQtyToko:row[6] === undefined ? '' : row[6],
+        nPlusContrib:'', matrixNPlus:'', deviasiPct:'', gap:'',
+        c2:meta ? meta.c2 : (productMeta ? productMeta.c2 : ''),
+        targetOgm:meta ? meta.targetOgm : null, targetBranch:meta ? meta.targetBranch : branch,
+        nPlusCalculated:calc, nPlusFinal:finalValue, originalNPlusFinal:calc,
+        nPlusAdjusted:adjustedValue, nPlusAfterReview:adjustedValue,
+        nPlusAfterSND:ctx.nPlusAfterSND === undefined ? '' : ctx.nPlusAfterSND,
+        preSndNPlusFinal:'', adjustment:finalValue - calc,
+        status:String(ctx.status || (ov && ['RESOLVED','CONFIRMED'].indexOf(ov.reviewStatus) >= 0 ? 'ADJUSTED' : 'NORMAL')),
+        anomaly:'', isWhAllocation:ctx.isWhAllocation ? 'YES' : 'NO',
+        adjustmentReason:ov ? ov.adjustmentReason : '', distributionType:'',
+        reviewStatus:ov ? ov.reviewStatus : '', sndAction:String(ctx.sndAction || ''),
+        sndMatchStatus:String(ctx.sndMatchStatus || ''), ruleBoundsJson:'', staticFlagsJson:'',
+        ruleMatched:'', ruleExplanation:'Detail calculation/anomaly tidak disimpan pada Simple V70.',
+        formulaVersion:FORMULA_VERSION_V2, ruleVersion:RULE_VERSION_V2,
+        lightweightSnapshot:'YES', lightweightSnapshotVersion:manifest.version
+      };
+      // Only descriptive/calculation context can supplement canonical BASE values.
+      var contextFields = ['namaStore','rangeSales','jenis','type','spd','hk','tanggalBuka',
+        'distributionType','staticFlagsJson','ruleBoundsJson','ruleMatched','ruleExplanation',
+        'preSndNPlusFinal','calculationWindowStart','calculationWindowEnd','rangeSalesRank',
+        'rangeSalesMethod','nPlusContrib','matrixNPlus','asq','contAsqPct','deviasiPct','gap'];
+      contextFields.forEach(function(key) {
+        if (Object.prototype.hasOwnProperty.call(ctx, key)) record[key] = ctx[key];
+      });
+      simpleSndApplyStateToRecordV96_(record, sndStateMapV96_[id]);
+      rows.push(record);
+    });
+  }
+
+  var workflow = null;
+  if (manifest.workflowChunks) {
+    var chunks = sh.getRange(overrideDataStart + overrideCount, 1, manifest.workflowChunks, 3).getValues();
+    workflow = JSON.parse(chunks.map(function(row, index) {
+      if (row[0] !== 'WORKFLOW' || Number(row[1]) !== index) throw new Error('Workflow snapshot không đầy đủ.');
+      return String(row[2] || '');
+    }).join(''));
+    workflow = simpleV70DecodeWorkflowV82_(workflow);
+  }
+  return {
+    sheet:sh, map:{}, rows:rows, lightweightSnapshot:true,
+    meta:{rows:metaRows, byBranchPlu:byBranchPlu, byPlu:byPlu},
+    reviewContextAvailable:['NPLUS_SIMPLE_V78','NPLUS_SIMPLE_V82'].indexOf(manifest.version) >= 0 && !!workflow && workflow.reviewContextAvailable !== false, calculationDetailAvailable:false,
+    snapshotVersion:manifest.version, manifest:manifest, workflow:workflow
+  };
+}
+
+// =====================================================================
+// SAVE V65 — OBSERVABLE PROGRESS / DIAGNOSTICS
+// =====================================================================
+// Save remains Drive-backed. These helpers only expose execution progress so
+// the browser can show the exact stage that is running/failing. Progress uses
+// CacheService and never participates in the save transaction itself.
+var LITE_SAVE_PROGRESS_TTL_V65_ = 21600; // 6 hours
+var LITE_SAVE_IMPL_V65_ = 'V65_DRIVE_PROGRESS';
+
+function liteSaveProgressKeyV65_(projectId) {
+  var id = String(projectId || '').trim().replace(/[^A-Za-z0-9_.-]/g, '_');
+  return id ? 'NPLUS_LITE_SAVE_PROGRESS_V65_' + id : '';
+}
+
+function setLiteSaveProgressV65_(projectId, patch) {
+  var key = liteSaveProgressKeyV65_(projectId);
+  if (!key) return;
+  try {
+    var cache = CacheService.getScriptCache();
+    var current = {};
+    try {
+      var raw = cache.get(key);
+      if (raw) current = JSON.parse(raw) || {};
+    } catch (ignoreRead) { current = {}; }
+    var next = {};
+    Object.keys(current).forEach(function(k) { next[k] = current[k]; });
+    Object.keys(patch || {}).forEach(function(k) { next[k] = patch[k]; });
+    next.projectId = String(projectId || '');
+    next.implementationVersion = LITE_SAVE_IMPL_V65_;
+    next.updatedAt = nowIso_();
+    if (next.percent !== undefined && next.percent !== null) {
+      next.percent = Math.max(0, Math.min(100, Number(next.percent) || 0));
+    }
+    cache.put(key, JSON.stringify(next), LITE_SAVE_PROGRESS_TTL_V65_);
+  } catch (ignoreProgress) {
+    // Progress reporting must never make Save fail.
+  }
+}
+
+function getProjectLiteSaveProgressV65(projectId) {
+  var key = liteSaveProgressKeyV65_(projectId);
+  if (!key) return { success:false, message:'Project ID tidak tersedia.', progress:null };
+  try {
+    var raw = CacheService.getScriptCache().get(key);
+    return { success:true, progress:raw ? JSON.parse(raw) : null, implementationVersion:LITE_SAVE_IMPL_V65_ };
+  } catch (err) {
+    return { success:false, message:err.message || String(err), progress:null, implementationVersion:LITE_SAVE_IMPL_V65_ };
+  }
+}
+
+function clearProjectLiteSaveProgressV65(projectId) {
+  var key = liteSaveProgressKeyV65_(projectId);
+  if (key) {
+    try { CacheService.getScriptCache().remove(key); } catch (ignoreClear) {}
+  }
+  return { success:true };
+}
+
+function liteSaveStageLabelV65_(stage) {
+  var labels = {
+    PREPARE_CLIENT:'Menyiapkan data di browser',
+    BEGIN_VALIDATE:'Validasi project',
+    BEGIN_CLEANUP:'Membersihkan staging lama',
+    BEGIN_CREATE_STAGING:'Menyiapkan staging Drive',
+    BEGIN_READY:'Staging Drive siap',
+    UPLOAD_BASELINE:'Mengunggah baseline N+',
+    FINISH_VALIDATE:'Memvalidasi baseline lengkap',
+    PREPARE_METADATA:'Menyiapkan Target / override / audit',
+    WRITE_META:'Menyimpan Target dan C2 ke Drive',
+    WRITE_OVERRIDES:'Menyimpan adjustment / review override',
+    WRITE_AUDIT:'Menyimpan audit trail',
+    WRITE_SUMMARY:'Menyimpan summary project',
+    WRITE_MANIFEST:'Menutup snapshot Drive',
+    RENAME_SNAPSHOT:'Menandai snapshot siap commit',
+    PROJECT_REGISTRY_VALIDATE:'Memvalidasi registry PROJECTS',
+    PROJECT_REGISTRY_UPDATE:'Memperbarui summary pada PROJECTS',
+    SNAPSHOT_POINTER:'Mengaktifkan pointer snapshot baru',
+    CLEANUP_PROJECT_SHEET:'Menghapus sheet record lama',
+    CLEANUP_CALC_META:'Menghapus CALC_META lama',
+    RETIRE_OLD_SNAPSHOT:'Membersihkan snapshot lama',
+    COMPLETE:'Save selesai',
+    FAILED:'Save gagal'
+  };
+  return labels[String(stage || '')] || String(stage || 'Memproses Save').replace(/_/g, ' ');
+}
+
+function workbookCellDiagnosticsV65_(ss) {
+  try {
+    var sheets = (ss || getDb_(true)).getSheets().map(function(sh) {
+      return {
+        sheet:sh.getName(),
+        rows:Number(sh.getMaxRows()) || 0,
+        columns:Number(sh.getMaxColumns()) || 0,
+        cells:(Number(sh.getMaxRows()) || 0) * (Number(sh.getMaxColumns()) || 0)
+      };
+    }).sort(function(a,b){ return b.cells - a.cells; });
+    var total = sheets.reduce(function(sum,x){ return sum + x.cells; },0);
+    return {
+      totalCells:total,
+      limit:20000000,
+      remaining:20000000-total,
+      topSheets:sheets.slice(0,5)
+    };
+  } catch (ignoreDiag) { return null; }
+}
+
+function beginProjectLiteSaveV60(projectId, totalRecords, userName) {
+  setLiteSaveProgressV65_(projectId,{status:'RUNNING',stage:'BEGIN_VALIDATE',stageLabel:liteSaveStageLabelV65_('BEGIN_VALIDATE'),percent:2,message:'Memvalidasi project sebelum Save...',processed:0,total:Number(totalRecords)||0});
+  try {
+    if (!projectId) return { success:false, message:'Project ID wajib diisi.' };
+    totalRecords = Number(totalRecords) || 0;
+    if (totalRecords <= 0) return { success:false, message:'Tidak ada baseline N+ untuk disimpan.' };
+
+    return withLock_(function() {
+      var ss = getDb_(true);
+      var found = findProjectRow_(ss, projectId);
+      if (!found) return { success:false, message:'Project tidak ditemukan.' };
+      if (String(found.data.finalStatus || '') === 'LOCKED' ||
+          String(found.data.projectStage || '') === 'FINALIZED' ||
+          String(found.data.projectStage || '') === 'EXPORTED') {
+        return { success:false, message:'Project sudah FINALIZED/EXPORTED dan dikunci.' };
+      }
+
+      setLiteSaveProgressV65_(projectId,{stage:'BEGIN_CLEANUP',stageLabel:liteSaveStageLabelV65_('BEGIN_CLEANUP'),percent:3,message:'Membersihkan staging Save lama...'});
+
+      // Important: clean failed V60 sheet staging and old V7 orphan staging
+      // BEFORE starting. This can recover millions of cells from the workbook.
+      cleanupLiteV60Sessions_(ss, projectId);
+
+      var token = Utilities.getUuid();
+      var projectFolder = calculationProjectFolderV48_(projectId);
+      var folder = projectFolder.createFolder(liteV60DriveFolderName_(token));
+      var now = nowIso_();
+      folder.createFile(Utilities.newBlob(JSON.stringify({
+        version:'NPLUS_LITE_SAVE_V61',
+        projectId:String(projectId),
+        token:token,
+        totalRecords:totalRecords,
+        createdAt:now
+      }), 'application/json', '_MANIFEST.json'));
+
+      var session = {
+        token:token,
+        projectId:String(projectId),
+        storageKind:'DRIVE_V61',
+        totalRecords:totalRecords,
+        writtenUntil:0,
+        createdAt:now,
+        createdAtMs:Date.now(),
+        updatedAt:now,
+        user:getCurrentUser_(userName)
+      };
+      writeLiteV60Session_(token, session);
+
+      return {
+        success:true,
+        saveToken:token,
+        chunkSize:LITE_V60_CHUNK_SIZE_,
+        totalRecords:totalRecords,
+        storageKind:'DRIVE_V61',
+        implementationVersion:LITE_SAVE_IMPL_V65_,
+        workbookCellsBefore:workbookCellCountV60_(ss)
+      };
+    });
+  } catch (err) {
+    setLiteSaveProgressV65_(projectId,{status:'FAILED',stage:'BEGIN_VALIDATE',stageLabel:liteSaveStageLabelV65_('BEGIN_VALIDATE'),message:'Save gagal saat memulai: '+(err&&err.message?err.message:String(err)),error:err&&err.message?err.message:String(err)});
+    var responseBeginV65_=friendlyError_('beginProjectLiteSaveV60', err);
+    if(responseBeginV65_&&typeof responseBeginV65_==='object'){responseBeginV65_.stage='BEGIN_VALIDATE';responseBeginV65_.stageLabel=liteSaveStageLabelV65_('BEGIN_VALIDATE');responseBeginV65_.implementationVersion=LITE_SAVE_IMPL_V65_;}
+    return responseBeginV65_;
+  }
+}
+
+function appendProjectLiteSaveV60(projectId, saveToken, offset, baselineRows) {
+  try {
+    offset = Number(offset) || 0;
+    if (!Array.isArray(baselineRows) || !baselineRows.length) {
+      return { success:false, message:'Chunk baseline kosong.' };
+    }
+
+    var session = readLiteV60Session_(saveToken);
+    if (!session || String(session.projectId) !== String(projectId)) {
+      return { success:false, message:'Sesi lightweight Save tidak ditemukan.' };
+    }
+    if (session.storageKind !== 'DRIVE_V61') {
+      return { success:false, message:'Sesi Save memakai format staging lama. Klik Save ulang.' };
+    }
+    if (offset !== Number(session.writtenUntil || 0)) {
+      return { success:false, message:'Urutan chunk Save tidak sesuai.' };
+    }
+    if (offset + baselineRows.length > Number(session.totalRecords || 0)) {
+      return { success:false, message:'Chunk melebihi total baseline.' };
+    }
+
+    var folder = findLiteV60DriveFolder_(projectId, saveToken);
+    if (!folder) return { success:false, message:'Folder staging lightweight Save tidak ditemukan.' };
+
+    var rows = baselineRows.map(function(row) {
+      row = row || [];
+      return [
+        String(row[0] || ''),
+        String(row[1] || ''),
+        String(row[2] || ''),
+        String(row[3] || ''),
+        Number(row[4]) || 0,
+        String(row[5] || ''),
+        String(row[6] || ''),
+        String(row[7] || '')
+      ];
+    });
+
+    var fileName = liteV60ChunkFileName_(offset);
+    var oldFiles = folder.getFilesByName(fileName);
+    while (oldFiles.hasNext()) {
+      try { oldFiles.next().setTrashed(true); } catch (ignoreOld) {}
+    }
+    folder.createFile(Utilities.newBlob(JSON.stringify({
+      offset:offset,
+      count:rows.length,
+      rows:rows
+    }), 'application/json', fileName));
+
+    session.writtenUntil = offset + rows.length;
+    session.updatedAt = nowIso_();
+    writeLiteV60Session_(saveToken, session);
+    var uploadRatioV65_ = Number(session.totalRecords || 0) > 0 ? session.writtenUntil / Number(session.totalRecords) : 0;
+    setLiteSaveProgressV65_(projectId,{
+      status:'RUNNING',stage:'UPLOAD_BASELINE',stageLabel:liteSaveStageLabelV65_('UPLOAD_BASELINE'),
+      percent:6 + Math.round(uploadRatioV65_ * 64),
+      message:'Mengunggah baseline N+ '+session.writtenUntil+' / '+session.totalRecords+' record...',
+      processed:session.writtenUntil,total:session.totalRecords
+    });
+
+    return {
+      success:true,
+      implementationVersion:LITE_SAVE_IMPL_V65_,
+      saved:rows.length,
+      writtenUntil:session.writtenUntil,
+      totalRecords:session.totalRecords
+    };
+  } catch (err) {
+    setLiteSaveProgressV65_(projectId,{status:'FAILED',stage:'UPLOAD_BASELINE',stageLabel:liteSaveStageLabelV65_('UPLOAD_BASELINE'),message:'Upload baseline gagal: '+(err&&err.message?err.message:String(err)),error:err&&err.message?err.message:String(err)});
+    var responseAppendV65_=friendlyError_('appendProjectLiteSaveV60', err);
+    if(responseAppendV65_&&typeof responseAppendV65_==='object'){responseAppendV65_.stage='UPLOAD_BASELINE';responseAppendV65_.stageLabel=liteSaveStageLabelV65_('UPLOAD_BASELINE');responseAppendV65_.implementationVersion=LITE_SAVE_IMPL_V65_;}
+    return responseAppendV65_;
+  }
+}
+
+function finishProjectLiteSaveV60(projectId, saveToken, metaRows, overrideRows, auditEntries, clientSummary, userName) {
+  var prepared = false;
+  var currentStageV65_='FINISH_VALIDATE';
+  setLiteSaveProgressV65_(projectId,{status:'RUNNING',stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:72,message:'Memvalidasi baseline sebelum commit...'});
+  try {
+    var ss = getDb_(true);
+    var session = readLiteV60Session_(saveToken);
+    if (!session || String(session.projectId) !== String(projectId)) {
+      return { success:false, message:'Sesi lightweight Save tidak ditemukan.' };
+    }
+    if (session.storageKind !== 'DRIVE_V61') {
+      return { success:false, message:'Sesi lightweight Save memakai format lama. Klik Save ulang.' };
+    }
+    if (Number(session.writtenUntil || 0) !== Number(session.totalRecords || 0)) {
+      return { success:false, message:'Baseline belum lengkap: ' + Number(session.writtenUntil || 0) + ' / ' + Number(session.totalRecords || 0) + '.' };
+    }
+
+    var found = findProjectRow_(ss, projectId);
+    if (!found) return { success:false, message:'Project tidak ditemukan.' };
+    if (String(found.data.finalStatus || '') === 'LOCKED' ||
+        String(found.data.projectStage || '') === 'FINALIZED' ||
+        String(found.data.projectStage || '') === 'EXPORTED') {
+      return { success:false, message:'Project sudah FINALIZED/EXPORTED dan dikunci.' };
+    }
+
+    var folder = findLiteV60DriveFolder_(projectId, saveToken);
+    if (!folder) return { success:false, message:'Folder staging lightweight Save tidak ditemukan.' };
+
+    currentStageV65_='PREPARE_METADATA';
+    setLiteSaveProgressV65_(projectId,{stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:74,message:'Menyiapkan Target, override dan audit...'});
+    var normalizedMeta = normalizeLiteMetaRowsV60_(metaRows);
+    var normalizedOverrides = normalizeLiteOverrideRowsV60_(overrideRows);
+    auditEntries = Array.isArray(auditEntries) ? auditEntries : [];
+    var oldRef = readProjectLiteV64Ref_(projectId);
+    var previousDriveAudit = [];
+    if (oldRef && oldRef.folderId) {
+      try { previousDriveAudit = readProjectLiteAuditV64_(projectId); } catch (ignoreOldAudit) {}
+    }
+    var mergedAudit = previousDriveAudit.concat(auditEntries);
+
+    // Prepare all durable snapshot metadata in Drive. Baseline chunk files are
+    // already present from appendProjectLiteSaveV60; no spreadsheet rows/cells
+    // are added here.
+    currentStageV65_='WRITE_META';
+    setLiteSaveProgressV65_(projectId,{stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:77,message:'Menyimpan '+normalizedMeta.length+' Target/C2 metadata ke Drive...'});
+    replaceJsonFileInFolderV64_(folder, '_META.json', normalizedMeta);
+    currentStageV65_='WRITE_OVERRIDES';
+    setLiteSaveProgressV65_(projectId,{stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:81,message:'Menyimpan '+normalizedOverrides.length+' adjustment/review override...'});
+    replaceJsonFileInFolderV64_(folder, '_OVERRIDES.json', normalizedOverrides);
+    currentStageV65_='WRITE_AUDIT';
+    setLiteSaveProgressV65_(projectId,{stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:84,message:'Menyimpan '+mergedAudit.length+' audit entry...'});
+    replaceJsonFileInFolderV64_(folder, '_AUDIT.json', mergedAudit);
+    currentStageV65_='WRITE_SUMMARY';
+    setLiteSaveProgressV65_(projectId,{stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:87,message:'Menyimpan summary project...'});
+    replaceJsonFileInFolderV64_(folder, '_SUMMARY.json', clientSummary || {});
+    currentStageV65_='WRITE_MANIFEST';
+    setLiteSaveProgressV65_(projectId,{stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:89,message:'Finalisasi manifest snapshot Drive...'});
+    replaceJsonFileInFolderV64_(folder, '_MANIFEST.json', {
+      version:LITE_V64_VERSION_,
+      status:'COMMITTED',
+      projectId:String(projectId),
+      totalRecords:Number(session.totalRecords || 0),
+      chunkSize:LITE_V60_CHUNK_SIZE_,
+      metaCount:normalizedMeta.length,
+      overrideCount:normalizedOverrides.length,
+      auditCount:mergedAudit.length,
+      createdAt:session.createdAt,
+      committedAt:nowIso_()
+    });
+    currentStageV65_='RENAME_SNAPSHOT';
+    setLiteSaveProgressV65_(projectId,{stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:90,message:'Menandai snapshot Drive siap commit...'});
+    try { folder.setName('_LITE_SNAPSHOT_V64_' + String(projectId).replace(/[^A-Za-z0-9_-]/g,'_') + '_' + String(saveToken).slice(0,8)); } catch (ignoreRename) {}
+    prepared = true;
+
+    var user = getCurrentUser_(userName || session.user);
+    var now = nowIso_();
+    currentStageV65_='PROJECT_REGISTRY_VALIDATE';
+    setLiteSaveProgressV65_(projectId,{stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:92,message:'Memvalidasi registry PROJECTS sebelum commit...',debug:workbookCellDiagnosticsV65_(ss)});
+    var result = withLock_(function() {
+      var ssLocked = getDb_(true);
+      var foundLocked = findProjectRow_(ssLocked, projectId);
+      if (!foundLocked) throw new Error('Project tidak ditemukan saat commit.');
+      if (String(foundLocked.data.finalStatus || '') === 'LOCKED' ||
+          String(foundLocked.data.projectStage || '') === 'FINALIZED' ||
+          String(foundLocked.data.projectStage || '') === 'EXPORTED') {
+        throw new Error('Project sudah FINALIZED/EXPORTED dan dikunci.');
+      }
+
+      var patch = Object.assign({}, clientSummary || {});
+      patch.totalRecords = Number(session.totalRecords || 0);
+      patch.formulaVersion = FORMULA_VERSION_V2;
+      patch.ruleVersion = RULE_VERSION_V2;
+      if (!patch.projectStage && !patch.status) patch.projectStage = foundLocked.data.projectStage || foundLocked.data.status || 'CALCULATED';
+      if (patch.projectStage && !patch.status) patch.status = patch.projectStage;
+      if (patch.status && !patch.projectStage) patch.projectStage = patch.status;
+
+      // Update existing PROJECTS row only; this does not add workbook cells.
+      currentStageV65_='PROJECT_REGISTRY_UPDATE';
+      setLiteSaveProgressV65_(projectId,{stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:94,message:'Memperbarui summary project pada sheet PROJECTS...',debug:workbookCellDiagnosticsV65_(ssLocked)});
+      var updated = updateProjectRowV2_(ssLocked, projectId, patch, user);
+      var ref = {
+        version:LITE_V64_VERSION_,
+        projectId:String(projectId),
+        folderId:folder.getId(),
+        totalRecords:Number(session.totalRecords || 0),
+        metaCount:normalizedMeta.length,
+        overrideCount:normalizedOverrides.length,
+        updatedAt:now
+      };
+      currentStageV65_='SNAPSHOT_POINTER';
+      setLiteSaveProgressV65_(projectId,{stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:96,message:'Mengaktifkan pointer snapshot baru...'});
+      writeProjectLiteV64Ref_(projectId, ref);
+      return {updated:updated, ref:ref};
+    });
+
+    var warnings = [];
+
+    // The Drive snapshot is now authoritative. Remove the old per-project
+    // record sheet if present; this RETURNS workbook cells instead of consuming
+    // more. Failure to delete is only a warning because the new snapshot is
+    // already committed and referenced atomically above.
+    currentStageV65_='CLEANUP_PROJECT_SHEET';
+    setLiteSaveProgressV65_(projectId,{stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:97,message:'Membersihkan sheet record project lama...'});
+    try {
+      var oldProjectSheet = ss.getSheetByName(String(projectId || ''));
+      if (oldProjectSheet) ss.deleteSheet(oldProjectSheet);
+    } catch (sheetCleanupErr) {
+      warnings.push('Snapshot Drive sudah tersimpan, tetapi sheet record lama belum terhapus: ' + sheetCleanupErr.message);
+    }
+    currentStageV65_='CLEANUP_CALC_META';
+    setLiteSaveProgressV65_(projectId,{stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:98,message:'Membersihkan CALC_META lama...'});
+    try {
+      var oldMeta = findSheetV2_(ss, calculationMetaSheetNameV50_(projectId));
+      if (oldMeta) ss.deleteSheet(oldMeta);
+    } catch (metaCleanupErr) {
+      warnings.push('CALC_META lama belum terhapus: ' + metaCleanupErr.message);
+    }
+
+    // Retire the previous V64 snapshot only after the new pointer is live.
+    currentStageV65_='RETIRE_OLD_SNAPSHOT';
+    setLiteSaveProgressV65_(projectId,{stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:99,message:'Membersihkan snapshot Drive lama...'});
+    if (oldRef && oldRef.folderId && String(oldRef.folderId) !== String(folder.getId())) {
+      try { DriveApp.getFolderById(oldRef.folderId).setTrashed(true); } catch (oldFolderErr) {
+        warnings.push('Snapshot Drive lama belum terhapus otomatis.');
+      }
+    }
+
+    deleteLiteV60Session_(saveToken);
+    currentStageV65_='COMPLETE';
+    setLiteSaveProgressV65_(projectId,{status:'COMPLETED',stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:100,message:'Project berhasil disimpan.',processed:Number(session.totalRecords||0),total:Number(session.totalRecords||0),debug:workbookCellDiagnosticsV65_(ss)});
+
+    return {
+      success:true,
+      implementationVersion:LITE_SAVE_IMPL_V65_,
+      lightweight:true,
+      version:LITE_V64_VERSION_,
+      storage:'DRIVE',
+      count:Number(session.totalRecords || 0),
+      metaCount:normalizedMeta.length,
+      overrideCount:normalizedOverrides.length,
+      auditCount:mergedAudit.length,
+      lastUpdated:now,
+      workbookCellsAfter:workbookCellCountV60_(ss),
+      warnings:warnings,
+      project:jsonSafeForClient_(result.updated)
+    };
+  } catch (err) {
+    var diagV65_=null;
+    try { diagV65_=workbookCellDiagnosticsV65_(typeof ss!=='undefined'&&ss?ss:null); } catch(ignoreDiagV65_) {}
+    setLiteSaveProgressV65_(projectId,{
+      status:'FAILED',stage:currentStageV65_,stageLabel:liteSaveStageLabelV65_(currentStageV65_),percent:null,
+      message:'Gagal pada tahap '+liteSaveStageLabelV65_(currentStageV65_)+': '+(err&&err.message?err.message:String(err)),
+      error:err&&err.message?err.message:String(err),debug:diagV65_
+    });
+    var response = friendlyError_('finishProjectLiteSaveV60', err);
+    if (response && typeof response === 'object') {
+      response.preparedInDrive = prepared;
+      response.retryable = true;
+      response.stage = currentStageV65_;
+      response.stageLabel = liteSaveStageLabelV65_(currentStageV65_);
+      response.implementationVersion = LITE_SAVE_IMPL_V65_;
+      response.debug = diagV65_;
+      response.message = (response.message || 'Lightweight Save gagal.') +
+        ' [Tahap: ' + liteSaveStageLabelV65_(currentStageV65_) + ']' +
+        (prepared ? ' Snapshot Drive sementara masih dipertahankan agar Save dapat dicoba ulang.' : '');
+    }
+    return response;
+  }
+}
+
+function abortProjectLiteSaveV60(projectId, saveToken) {
+  try {
+    return withLock_(function() {
+      var ss = getDb_(true);
+      var session = readLiteV60Session_(saveToken);
+      if (session && String(session.projectId) === String(projectId)) {
+        try { deleteLiteV60Storage_(ss, session); } catch (ignoreStorage) {}
+        deleteLiteV60Session_(saveToken);
+      }
+      return { success:true };
+    });
+  } catch (err) {
+    return friendlyError_('abortProjectLiteSaveV60', err);
+  }
+}
+
+
+
+// Diagnostic helper: safe/read-only. Run manually from Apps Script editor if
+// Save ever reports the 20M-cell limit again.
+function debugWorkbookCellUsageV61() {
+  try {
+    var ss = getDb_(true);
+    var rows = ss.getSheets().map(function(sh) {
+      var cells = (Number(sh.getMaxRows()) || 0) * (Number(sh.getMaxColumns()) || 0);
+      return {
+        sheet:sh.getName(),
+        rows:sh.getMaxRows(),
+        columns:sh.getMaxColumns(),
+        cells:cells,
+        usedRows:sh.getLastRow(),
+        usedColumns:sh.getLastColumn(),
+        emptyGridCells:cells - sh.getLastRow() * sh.getLastColumn(),
+        compactProject:isProjectSimpleV70_(sh)
+      };
+    }).sort(function(a,b) { return b.cells - a.cells; });
+    var total = rows.reduce(function(sum, item) { return sum + item.cells; }, 0);
+    var report = {
+      success:true,
+      totalCells:total,
+      limit:20000000,
+      remaining:Math.max(0, 20000000 - total),
+      sheetCount:rows.length,
+      sheets:rows
+    };
+    var logReport = {
+      success:report.success,
+      totalCells:report.totalCells,
+      limit:report.limit,
+      remaining:report.remaining,
+      sheetCount:report.sheetCount,
+      topSheets:rows.slice(0,30),
+      omittedSheetCount:Math.max(0,rows.length-30)
+    };
+    var serialized = JSON.stringify(logReport);
+    Logger.log('Workbook cell usage: ' + serialized);
+    if (typeof console !== 'undefined' && console.log) {
+      console.log('Workbook cell usage: ' + serialized);
+    }
+    try {
+      var ui = SpreadsheetApp.getUi();
+      var lines = [
+        'Allocated: ' + report.totalCells + ' / ' + report.limit,
+        'Remaining: ' + report.remaining,
+        'Sheets: ' + report.sheetCount,
+        '',
+        'Largest sheets:'
+      ];
+      logReport.topSheets.forEach(function(item) {
+        lines.push(item.sheet + ': ' + item.cells + ' cells (' +
+          item.rows + ' x ' + item.columns + '), used ' +
+          item.usedRows + ' x ' + item.usedColumns);
+      });
+      if (logReport.omittedSheetCount) {
+        lines.push('... ' + logReport.omittedSheetCount + ' more sheet(s); details are in the returned report.');
+      }
+      ui.alert('Workbook cell usage', lines.join('\n'), ui.ButtonSet.OK);
+    } catch (uiError) {
+      Logger.log('Workbook cell usage dialog unavailable: ' +
+        String(uiError && uiError.message || uiError));
+    }
+    return report;
+  } catch (err) {
+    return friendlyError_('debugWorkbookCellUsageV61', err);
+  }
+}
+
+
+// =====================================================================
+// LIGHTWEIGHT SAVE V64 — DRIVE-BACKED BASELINE
+// =====================================================================
+// V63 still attempted to materialize ~100k baseline rows into the workbook.
+// That can fail when N Plus Database is already close to Google Sheets' 20M
+// cell cap. V64 keeps the lightweight baseline, target meta and sparse
+// overrides inside the project Drive folder and stores only a tiny pointer in
+// Script Properties. The PROJECTS registry row remains the spreadsheet summary.
+// =====================================================================
+
+var LITE_V64_VERSION_ = 'NPLUS_LITE_V64_DRIVE';
+var LITE_V64_REF_PREFIX_ = 'NPLUS_LITE_V64_PROJECT_';
+
+function liteV64RefKey_(projectId) {
+  return LITE_V64_REF_PREFIX_ + String(projectId || '');
+}
+
+function readProjectLiteV64Ref_(projectId) {
+  var raw = PropertiesService.getScriptProperties().getProperty(liteV64RefKey_(projectId));
+  if (!raw) return null;
+  try {
+    var ref = JSON.parse(raw);
+    return ref && ref.folderId ? ref : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeProjectLiteV64Ref_(projectId, ref) {
+  PropertiesService.getScriptProperties().setProperty(liteV64RefKey_(projectId), JSON.stringify(ref || {}));
+}
+
+function deleteProjectLiteV64Ref_(projectId) {
+  PropertiesService.getScriptProperties().deleteProperty(liteV64RefKey_(projectId));
+}
+
+function hasProjectLiteV64_(projectId) {
+  return !!readProjectLiteV64Ref_(projectId);
+}
+
+function replaceJsonFileInFolderV64_(folder, name, value) {
+  var files = folder.getFilesByName(name);
+  while (files.hasNext()) {
+    try { files.next().setTrashed(true); } catch (ignore) {}
+  }
+  return folder.createFile(Utilities.newBlob(JSON.stringify(value === undefined ? null : value), 'application/json', name));
+}
+
+function readJsonFileFromFolderV64_(folder, name, fallbackValue) {
+  var files = folder.getFilesByName(name);
+  if (!files.hasNext()) return fallbackValue;
+  try {
+    return JSON.parse(files.next().getBlob().getDataAsString('UTF-8'));
+  } catch (e) {
+    return fallbackValue;
+  }
+}
+
+function openProjectLiteFolderV64_(projectId) {
+  var ref = readProjectLiteV64Ref_(projectId);
+  if (!ref || !ref.folderId) return null;
+  var folder = DriveApp.getFolderById(ref.folderId);
+  return {ref:ref, folder:folder};
+}
+
+function buildLiteMetaIndexV64_(metaRows) {
+  var rows = [], byBranchPlu = {}, byPlu = {};
+  (metaRows || []).forEach(function(row) {
+    row = row || [];
+    var item = {
+      branch:String(row[0] || ''), targetBranch:String(row[1] || ''),
+      plu:String(row[2] || ''), product:row[3] || '', targetQty:null,
+      targetOgm:row[4] === '' || row[4] === null || row[4] === undefined ? null : Number(row[4]),
+      c2:row[5] === '' || row[5] === null || row[5] === undefined ? null : Number(row[5])
+    };
+    if (!item.branch || !item.plu) return;
+    rows.push(item);
+    byBranchPlu[normV2_(item.branch) + '||' + item.plu] = item;
+    if (!byPlu[item.plu]) {
+      byPlu[item.plu] = {plu:item.plu, product:item.product, targetOgm:null, targetOgmByBranch:{}, c2:item.c2};
+    }
+    var p = byPlu[item.plu];
+    if (!p.product && item.product) p.product = item.product;
+    if ((p.c2 === null || p.c2 === undefined) && item.c2 !== null) p.c2 = item.c2;
+    if (item.targetOgm !== null && Number.isFinite(item.targetOgm)) {
+      if (p.targetOgm === null) p.targetOgm = 0;
+      p.targetOgm += item.targetOgm;
+      p.targetOgmByBranch[normV2_(item.targetBranch || item.branch)] = item.targetOgm;
+    }
+  });
+  return {rows:rows, byBranchPlu:byBranchPlu, byPlu:byPlu};
+}
+
+function buildLiteOverrideIndexV64_(overrideRows) {
+  var out = {};
+  (overrideRows || []).forEach(function(row) {
+    var id = String(row && row[0] || '').trim();
+    if (!id) return;
+    var payload = {};
+    try { payload = row[1] ? JSON.parse(String(row[1])) : {}; } catch (e) { payload = {}; }
+    out[id] = payload || {};
+  });
+  return out;
+}
+
+function readProjectLiteMetaV64_(projectId) {
+  var opened = openProjectLiteFolderV64_(projectId);
+  if (!opened) return {rows:[],byBranchPlu:{},byPlu:{}};
+  var metaRows = readJsonFileFromFolderV64_(opened.folder, '_META.json', []);
+  return buildLiteMetaIndexV64_(metaRows);
+}
+
+function readProjectLiteAuditV64_(projectId) {
+  var opened = openProjectLiteFolderV64_(projectId);
+  if (!opened) return [];
+  var rows = readJsonFileFromFolderV64_(opened.folder, '_AUDIT.json', []);
+  return Array.isArray(rows) ? rows : [];
+}
+
+function readProjectLiteSnapshotV64_(projectId) {
+  var opened = openProjectLiteFolderV64_(projectId);
+  if (!opened) throw new Error('Snapshot V64 tidak ditemukan.');
+  var folder = opened.folder;
+  var manifest = readJsonFileFromFolderV64_(folder, '_MANIFEST.json', {});
+  if (String(manifest.version || '') !== LITE_V64_VERSION_ || String(manifest.status || '') !== 'COMMITTED') {
+    throw new Error('Snapshot V64 belum committed atau manifest tidak valid.');
+  }
+  var total = Number(manifest.totalRecords || opened.ref.totalRecords || 0);
+  var chunkSize = Number(manifest.chunkSize || LITE_V60_CHUNK_SIZE_) || LITE_V60_CHUNK_SIZE_;
+  var meta = buildLiteMetaIndexV64_(readJsonFileFromFolderV64_(folder, '_META.json', []));
+  var overrides = buildLiteOverrideIndexV64_(readJsonFileFromFolderV64_(folder, '_OVERRIDES.json', []));
+  var rows = [];
+
+  for (var offset = 0; offset < total; offset += chunkSize) {
+    var values = readLiteV60DriveChunk_(folder, offset);
+    values.forEach(function(row) {
+      var id = String(row[0] || '').trim();
+      if (!id) return;
+      var branch = String(row[1] || '').trim();
+      var store = String(row[2] || '').trim();
+      var plu = String(row[3] || '').trim();
+      var calc = Number(row[4]);
+      if (!Number.isFinite(calc)) calc = 0;
+      var distribution = String(row[5] || '').trim();
+      var rangeSales = String(row[6] || '').trim();
+      var systemStatus = String(row[7] || '').trim();
+      var m = meta.byBranchPlu[normV2_(branch) + '||' + plu] || null;
+      var ov = overrides[id] || null;
+      var finalValue = ov && ov.nPlusFinal !== '' && ov.nPlusFinal !== null && ov.nPlusFinal !== undefined ? Number(ov.nPlusFinal) : calc;
+      if (!Number.isFinite(finalValue)) finalValue = calc;
+      var effectiveStatus = ov && ov.status ? ov.status : (systemStatus || 'NORMAL');
+      var normalizedSystemStatus = normV2_(systemStatus || effectiveStatus).replace(/_/g, ' ');
+      var historicalAnomaly = ['NEED REVIEW','WARNING','EXCEPTION','CONFIRMATION REQUIRED'].indexOf(normalizedSystemStatus) >= 0;
+      rows.push({
+        recordId:id, branch:branch, kdStore:store, namaStore:'', plu:plu,
+        product:m ? m.product : (meta.byPlu[plu] ? meta.byPlu[plu].product : ''),
+        rangeSales:rangeSales, jenis:'', type:'', spd:'', hk:'', tanggalBuka:'',
+        asq:'', contAsqPct:'', targetQtyCabang:'', targetQtyToko:'',
+        nPlusContrib:'', matrixNPlus:'', deviasiPct:'', gap:'',
+        c2:m ? m.c2 : (meta.byPlu[plu] ? meta.byPlu[plu].c2 : ''),
+        targetOgm:m ? m.targetOgm : null,
+        targetBranch:m ? m.targetBranch : branch,
+        nPlusCalculated:calc, nPlusFinal:finalValue, originalNPlusFinal:calc,
+        nPlusAdjusted:ov && ov.nPlusAdjusted !== '' && ov.nPlusAdjusted !== undefined ? ov.nPlusAdjusted : finalValue,
+        nPlusAfterReview:ov && ov.nPlusAfterReview !== '' && ov.nPlusAfterReview !== undefined ? ov.nPlusAfterReview : finalValue,
+        nPlusAfterSND:ov && ov.nPlusAfterSND !== '' && ov.nPlusAfterSND !== undefined ? ov.nPlusAfterSND : '',
+        preSndNPlusFinal:'', adjustment:finalValue-calc,
+        status:effectiveStatus,
+        anomaly:historicalAnomaly ? ('Historical ' + (systemStatus || effectiveStatus)) : '',
+        isWhAllocation:ov && String(ov.isWhAllocation || '').toUpperCase() === 'YES' ? 'YES' : 'NO',
+        adjustmentReason:ov ? (ov.adjustmentReason || '') : '',
+        distributionType:distribution,
+        reviewStatus:ov ? (ov.reviewStatus || '') : '',
+        sndAction:ov ? (ov.sndAction || '') : '',
+        sndMatchStatus:ov ? (ov.sndMatchStatus || '') : '',
+        ruleBoundsJson:'', staticFlagsJson:'',
+        ruleMatched:historicalAnomaly ? (systemStatus || effectiveStatus) : '',
+        ruleExplanation:historicalAnomaly
+          ? 'Historical lightweight snapshot menyimpan status anomaly, tetapi tidak menyimpan detail formula/rule explanation.'
+          : 'Detail calculation tidak disimpan pada lightweight snapshot.',
+        formulaVersion:FORMULA_VERSION_V2, ruleVersion:RULE_VERSION_V2,
+        lightweightSnapshot:'YES', lightweightSnapshotVersion:LITE_V64_VERSION_
+      });
+    });
+  }
+
+  return {
+    sheet:null, map:{}, rows:rows, lightweightSnapshot:true, meta:meta,
+    reviewContextAvailable:true, snapshotVersion:LITE_V64_VERSION_
+  };
+}
+
+function projectSummaryFromStoredRowV64_(ss, projectId, operationContext) {
+  var found = operationContext && operationContext.found !== undefined
+    ? operationContext.found : findProjectRow_(ss, projectId);
+  var p = found && found.data ? found.data : {};
+  return {
+    totalRecords:Number(p.totalRecords)||0,
+    totalStore:Number(p.totalStore)||0,
+    totalPLU:Number(p.totalPLU)||0,
+    totalBranch:Number(p.totalBranch)||0,
+    normal:Number(p.normal)||0,
+    needReview:Number(p.needReview)||0,
+    adjusted:Number(p.adjusted)||0,
+    finalized:Number(p.finalized)||0,
+    reviewProgress:Number(p.reviewProgress)||0,
+    nPlusCalculated:Number(p.nPlusCalculated)||0,
+    nPlusFinal:Number(p.nPlusFinal)||0,
+    nPlusChange:Number(p.nPlusChange)||0,
+    nationalRecords:Number(p.nationalRecords)||0,
+    titipRecords:Number(p.titipRecords)||0,
+    unclassifiedRecords:Number(p.unclassifiedRecords)||0,
+    finalizationProgress:Number(p.finalizationProgress)||0,
+    targetOgmReady:String(p.targetOgmReady).toUpperCase() !== 'FALSE',
+    targetOgmInvalidCount:0,
+    rawComplete:String(p.rawComplete).toUpperCase() !== 'FALSE',
+    calculationComplete:String(p.calculationComplete).toUpperCase() !== 'FALSE',
+    allReady:String(p.allReady).toUpperCase() === 'TRUE' || p.allReady === true,
+    classificationComplete:String(p.classificationComplete).toUpperCase() !== 'FALSE',
+    validationBlockingCount:Number(p.validationBlockingCount)||0,
+    unresolvedAnomalyCount:Number(p.unresolvedAnomalyCount)||0,
+    adjustmentCount:Number(p.adjustmentCount)||0,
+    resumeGeneratedAt:p.resumeGeneratedAt||'', exportGeneratedAt:p.exportGeneratedAt||'',
+    derivedStatus:p.projectStage||p.status||'CALCULATED'
+  };
+}
+
+function getProjectLiteStorageInfoV64(projectId) {
+  try {
+    var ref = readProjectLiteV64Ref_(projectId);
+    if (!ref) return {success:true,exists:false,projectId:String(projectId||'')};
+    var folder = DriveApp.getFolderById(ref.folderId);
+    var manifest = readJsonFileFromFolderV64_(folder, '_MANIFEST.json', {});
+    return {success:true,exists:true,ref:ref,manifest:manifest,folderName:folder.getName(),workbookCells:workbookCellCountV60_(getDb_(true))};
+  } catch (err) {
+    return friendlyError_('getProjectLiteStorageInfoV64', err);
+  }
+}
+
+// =====================================================================
+// HISTORICAL LOAD V86 — CHUNKED SIMPLE V82/V78 LOADER + DIAGNOSTICS
+// =====================================================================
+// The legacy loadProjectData() reconstructs every historical row into a wide
+// object and serializes the entire project in one RPC. Large (100k+) projects
+// can therefore exceed the browser's 120s watchdog even though the saved
+// Simple V82 snapshot itself is healthy. V86 keeps that legacy endpoint for
+// old snapshots, but loads current Simple V78/V82 projects as:
+//   metadata -> compact BASE chunks -> browser reconstruction -> async audit.
+// =====================================================================
+var HIST_LOAD_V86_TTL_SECONDS_ = 1800;
+var HIST_LOAD_V86_CHUNK_SIZE_ = 5000;
+var HIST_LOAD_V86_SESSION_PREFIX_ = 'NPLUS_HIST_LOAD_V86_';
+var HIST_LOAD_V86_PROGRESS_PREFIX_ = 'NPLUS_HIST_PROGRESS_V86_';
+
+function historicalLoadV86SessionKey_(token) {
+  return HIST_LOAD_V86_SESSION_PREFIX_ + String(token || '');
+}
+function historicalLoadV86ProgressKey_(projectId) {
+  return HIST_LOAD_V86_PROGRESS_PREFIX_ + String(projectId || '').replace(/[^A-Za-z0-9_.-]/g, '_');
+}
+function setHistoricalLoadProgressV86_(projectId, patch) {
+  var key = historicalLoadV86ProgressKey_(projectId);
+  if (!key) return;
+  try {
+    var cache = CacheService.getScriptCache();
+    var current = {};
+    try {
+      var raw = cache.get(key);
+      if (raw) current = JSON.parse(raw) || {};
+    } catch (ignoreRead) {}
+    Object.keys(patch || {}).forEach(function(k) { current[k] = patch[k]; });
+    current.projectId = String(projectId || '');
+    current.updatedAt = nowIso_();
+    current.implementationVersion = 'HIST_LOAD_V86';
+    cache.put(key, JSON.stringify(current), HIST_LOAD_V86_TTL_SECONDS_);
+  } catch (ignoreProgress) {}
+}
+function getProjectHistoricalLoadProgressV86(projectId) {
+  try {
+    var raw = CacheService.getScriptCache().get(historicalLoadV86ProgressKey_(projectId));
+    return {success:true, progress:raw ? JSON.parse(raw) : null, implementationVersion:'HIST_LOAD_V86'};
+  } catch (err) {
+    return {success:false, message:err.message || String(err), progress:null, implementationVersion:'HIST_LOAD_V86'};
+  }
+}
+function readProjectSimpleWorkflowV86_(sh, manifest) {
+  if (!manifest || !manifest.workflowChunks) return null;
+  var total = Number(manifest.totalRecords) || 0;
+  var targetCount = Number(manifest.targetCount) || 0;
+  var overrideCount = Number(manifest.overrideCount) || 0;
+  var targetDataStart = total + 4;
+  var overrideHeaderRow = targetDataStart + targetCount;
+  var overrideDataStart = overrideHeaderRow + 1;
+  var workflowStart = overrideDataStart + overrideCount;
+  var chunks = sh.getRange(workflowStart, 1, manifest.workflowChunks, 3).getValues();
+  var text = chunks.map(function(row, index) {
+    if (String(row[0] || '') !== 'WORKFLOW' || Number(row[1]) !== index) {
+      throw new Error('Workflow snapshot tidak lengkap pada chunk ' + index + '.');
+    }
+    return String(row[2] || '');
+  }).join('');
+  if (!text) return null;
+  return simpleV70DecodeWorkflowV82_(JSON.parse(text));
+}
+function beginProjectHistoricalLoadV86(projectId) {
+  var started = Date.now();
+  try {
+    projectId = String(projectId || '').trim();
+    if (!projectId) return {success:false, message:'Project ID wajib diisi.'};
+    setHistoricalLoadProgressV86_(projectId, {stage:'OPEN_DATABASE', percent:2, message:'Membuka database project...'});
+
+    var ss = getDb_();
+    var projectInfo = findProjectRow_(ss, projectId);
+    if (!projectInfo) return {success:false, message:'Project tidak ditemukan.'};
+
+    setHistoricalLoadProgressV86_(projectId, {stage:'OPEN_SNAPSHOT', percent:6, message:'Membuka snapshot project...'});
+    var ref = simpleV70ReadExternalRef_(projectId, ss, projectInfo);
+    var sh = simpleV70ProjectSheet_(ss, projectId, ref);
+    if (!sh || !isProjectSimpleV70_(sh)) {
+      return {success:true, fastSupported:false, reason:'Snapshot bukan Simple V70/V78/V82.', project:jsonSafeForClient_(projectInfo.data)};
+    }
+    var manifest = simpleV70Manifest_(sh);
+    if (!manifest || manifest.savedAt === 'SAVING') throw new Error('Snapshot Save belum selesai atau manifest tidak valid.');
+    var fastVersions = ['NPLUS_SIMPLE_V78','NPLUS_SIMPLE_V82'];
+    if (fastVersions.indexOf(manifest.version) < 0) {
+      return {success:true, fastSupported:false, reason:'Snapshot ' + manifest.version + ' menggunakan legacy loader.', project:jsonSafeForClient_(projectInfo.data)};
+    }
+
+    setHistoricalLoadProgressV86_(projectId, {stage:'READ_METADATA', percent:10, message:'Membaca Target/C2 dan workflow...'});
+    var targetMeta = readProjectSimpleTargetMetaV70_(sh, manifest);
+    var workflow = readProjectSimpleWorkflowV86_(sh, manifest);
+    var token = Utilities.getUuid();
+    var session = {
+      token:token,
+      projectId:projectId,
+      spreadsheetId:sh.getParent().getId(),
+      sheetId:sh.getSheetId(),
+      sheetName:sh.getName(),
+      totalRecords:Number(manifest.totalRecords) || 0,
+      storedColumns:Math.min(sh.getLastColumn(), SIMPLE_V70_COLUMNS_),
+      snapshotVersion:String(manifest.version || ''),
+      createdAt:Date.now()
+    };
+    CacheService.getScriptCache().put(
+      historicalLoadV86SessionKey_(token),
+      JSON.stringify(session),
+      HIST_LOAD_V86_TTL_SECONDS_
+    );
+
+    setHistoricalLoadProgressV86_(projectId, {
+      stage:'READY_FOR_CHUNKS', percent:12,
+      message:'Metadata siap. Baseline akan dimuat per chunk.',
+      total:session.totalRecords, processed:0
+    });
+    return {
+      success:true,
+      fastSupported:true,
+      implementationVersion:'HIST_LOAD_V86',
+      loadToken:token,
+      chunkSize:HIST_LOAD_V86_CHUNK_SIZE_,
+      totalRecords:session.totalRecords,
+      snapshotVersion:session.snapshotVersion,
+      project:jsonSafeForClient_(projectInfo.data),
+      workflow:jsonSafeForClient_(workflow),
+      projectTargetSummary:{
+        source:'SIMPLE_V70_PROJECT_SHEET',
+        sourceLabel:'Project sheet (Target OGM + C2)',
+        byPlu:jsonSafeForClient_(targetMeta.byPlu || {})
+      },
+      targetMeta:{
+        byBranchPlu:jsonSafeForClient_(targetMeta.byBranchPlu || {}),
+        byPlu:jsonSafeForClient_(targetMeta.byPlu || {})
+      },
+      lightweightSnapshot:true,
+      lightweightSnapshotVersion:session.snapshotVersion,
+      reviewContextAvailable:!!workflow && workflow.reviewContextAvailable !== false,
+      calculationDetailAvailable:false,
+      simpleProjectSheet:true,
+      timings:{beginMs:Date.now()-started}
+    };
+  } catch (err) {
+    setHistoricalLoadProgressV86_(projectId, {stage:'FAILED_BEGIN', message:err.message || String(err)});
+    return friendlyError_('beginProjectHistoricalLoadV86', err);
+  }
+}
+function loadProjectHistoricalChunkV86(projectId, loadToken, offset, limit) {
+  var started = Date.now();
+  try {
+    projectId = String(projectId || '').trim();
+    offset = Math.max(0, Number(offset) || 0);
+    limit = Math.max(1, Math.min(10000, Number(limit) || HIST_LOAD_V86_CHUNK_SIZE_));
+    var rawSession = CacheService.getScriptCache().get(historicalLoadV86SessionKey_(loadToken));
+    if (!rawSession) return {success:false, message:'Sesi historical load kedaluwarsa. Klik Continue Review kembali.'};
+    var session = JSON.parse(rawSession);
+    if (String(session.projectId) !== projectId) return {success:false, message:'Sesi historical load tidak sesuai project.'};
+    if (offset >= session.totalRecords) return {success:true, rows:[], offset:offset, count:0, total:session.totalRecords, done:true};
+
+    var count = Math.min(limit, session.totalRecords - offset);
+    var percent = 12 + Math.round(((offset) / Math.max(1, session.totalRecords)) * 70);
+    setHistoricalLoadProgressV86_(projectId, {
+      stage:'READ_BASE_CHUNK', percent:percent,
+      message:'Membaca baseline ' + (offset + 1) + ' - ' + (offset + count) + '...',
+      processed:offset, total:session.totalRecords, offset:offset, count:count
+    });
+
+    var book = SpreadsheetApp.openById(session.spreadsheetId);
+    var sh = book.getSheetByName(session.sheetName);
+    if (!sh || sh.getSheetId() !== session.sheetId) throw new Error('Sheet snapshot berubah atau tidak ditemukan.');
+    var values = sh.getRange(3 + offset, 1, count, session.storedColumns).getValues();
+    var processed = offset + values.length;
+    setHistoricalLoadProgressV86_(projectId, {
+      stage:'READ_BASE_CHUNK',
+      percent:12 + Math.round((processed / Math.max(1, session.totalRecords)) * 70),
+      message:'Baseline terbaca ' + processed + ' / ' + session.totalRecords + '.',
+      processed:processed, total:session.totalRecords, offset:offset, count:values.length
+    });
+    return {
+      success:true,
+      rows:jsonSafeForClient_(values),
+      offset:offset,
+      count:values.length,
+      total:session.totalRecords,
+      done:processed >= session.totalRecords,
+      snapshotVersion:session.snapshotVersion,
+      timingMs:Date.now()-started
+    };
+  } catch (err) {
+    setHistoricalLoadProgressV86_(projectId, {stage:'FAILED_CHUNK', message:err.message || String(err), offset:offset});
+    return friendlyError_('loadProjectHistoricalChunkV86', err);
+  }
+}
+function finishProjectHistoricalLoadV86(projectId, loadToken) {
+  try {
+    if (loadToken) CacheService.getScriptCache().remove(historicalLoadV86SessionKey_(loadToken));
+    setHistoricalLoadProgressV86_(projectId, {stage:'COMPLETE', percent:100, message:'Historical project selesai dimuat.'});
+    return {success:true};
+  } catch (err) {
+    return friendlyError_('finishProjectHistoricalLoadV86', err);
+  }
+}
+function loadProjectAuditV86(projectId) {
+  try {
+    return {success:true, auditLog:jsonSafeForClient_(readAuditLogForProject_(getDb_(), projectId))};
+  } catch (err) {
+    return friendlyError_('loadProjectAuditV86', err);
+  }
+}
+function debugHistoricalProjectV86(projectId) {
+  var started = Date.now();
+  try {
+    var ss = getDb_();
+    var found = findProjectRow_(ss, projectId);
+    if (!found) return {success:false, message:'Project tidak ditemukan.'};
+    var ref = simpleV70ReadExternalRef_(projectId, ss, found);
+    var sh = simpleV70ProjectSheet_(ss, projectId, ref);
+    var manifest = sh && isProjectSimpleV70_(sh) ? simpleV70Manifest_(sh) : null;
+    return {
+      success:true,
+      projectId:String(projectId),
+      storageKind:ref ? 'PROJECT_FILE' : 'DATABASE_SHEET',
+      spreadsheetId:sh ? sh.getParent().getId() : '',
+      sheetName:sh ? sh.getName() : '',
+      sheetId:sh ? sh.getSheetId() : null,
+      lastRow:sh ? sh.getLastRow() : 0,
+      lastColumn:sh ? sh.getLastColumn() : 0,
+      maxRows:sh ? sh.getMaxRows() : 0,
+      maxColumns:sh ? sh.getMaxColumns() : 0,
+      manifest:manifest,
+      elapsedMs:Date.now()-started,
+      implementationVersion:'HIST_LOAD_V86'
+    };
+  } catch (err) {
+    return friendlyError_('debugHistoricalProjectV86', err);
+  }
+}
+
+// =====================================================================
+// HISTORICAL LOAD V88 — PRODUCT SUMMARY + LAZY PRODUCT DETAIL
+// =====================================================================
+// Continue Review no longer needs to transfer/reconstruct the full BASE table.
+// V88 scans compact columns once to build a product-level summary and caches
+// contiguous BASE ranges per PLU. Store-level rows are returned only when the
+// user opens a product. Historical review Save patches H:K in place so rows
+// that were never loaded in the browser remain untouched.
+// =====================================================================
+var HIST_LOAD_V88_TTL_SECONDS_ = 1800;
+var HIST_LOAD_V88_RANGE_PREFIX_ = 'NPLUS_HIST_V88_RANGE_';
+
+function historicalV88RangeKey_(projectId, plu) {
+  return HIST_LOAD_V88_RANGE_PREFIX_ + String(projectId || '').replace(/[^A-Za-z0-9_.-]/g, '_') + '_' +
+    String(plu || '').replace(/[^A-Za-z0-9_.-]/g, '_');
+}
+function historicalV88Norm_(value) {
+  return String(value == null ? '' : value).trim().toUpperCase().replace(/_/g, ' ').replace(/\s+/g, ' ');
+}
+function historicalV88Number_(value) {
+  if (value === null || value === undefined || value === '') return null;
+  var n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+function historicalV88DecodeInlineGroup_(part, groupIndex) {
+  if (!Array.isArray(part)) return {};
+  var fields = simpleV70ContextFieldsV82_()[groupIndex] || [];
+  var out = {}, cursor = 1, mask = Number(part[0]) || 0;
+  fields.forEach(function(field, bit) {
+    if (!(mask & (1 << bit))) return;
+    var value = part[cursor++];
+    if (field === 'staticFlagsJson' || field === 'ruleBoundsJson') {
+      // V82 stores native values; callers that need them can consume them directly.
+      out[field] = value;
+    } else {
+      out[field] = value;
+    }
+  });
+  return out;
+}
+function historicalV88ResolveGroup_(contextValues, rowIndex, groupIndex, cache, resolving) {
+  cache = cache || [];
+  cache[groupIndex] = cache[groupIndex] || Object.create(null);
+  if (Object.prototype.hasOwnProperty.call(cache[groupIndex], rowIndex)) return cache[groupIndex][rowIndex];
+  resolving = resolving || {};
+  var guardKey = groupIndex + ':' + rowIndex;
+  if (resolving[guardKey]) return {};
+  resolving[guardKey] = true;
+  var decoded = {};
+  try {
+    var raw = contextValues[rowIndex] && contextValues[rowIndex][0];
+    var context = raw ? JSON.parse(String(raw)) : {};
+    if (context && context.v === 82 && Array.isArray(context.g)) {
+      var part = context.g[groupIndex];
+      if (Number.isInteger(part) && part >= 0 && part < rowIndex) {
+        decoded = historicalV88ResolveGroup_(contextValues, part, groupIndex, cache, resolving);
+      } else if (Array.isArray(part)) {
+        decoded = historicalV88DecodeInlineGroup_(part, groupIndex);
+      }
+    } else {
+      var legacy = simpleV70DecodeContextV80_(context || {});
+      var fields = simpleV70ContextFieldsV82_()[groupIndex] || [];
+      fields.forEach(function(field) {
+        if (Object.prototype.hasOwnProperty.call(legacy, field)) decoded[field] = legacy[field];
+      });
+    }
+  } catch (ignoreContext) { decoded = {}; }
+  delete resolving[guardKey];
+  cache[groupIndex][rowIndex] = decoded;
+  return decoded;
+}
+function historicalV88DecodeContext_(contextValues, rowIndex, cache) {
+  var out = {};
+  for (var groupIndex = 0; groupIndex < simpleV70ContextFieldsV82_().length; groupIndex++) {
+    var group = historicalV88ResolveGroup_(contextValues, rowIndex, groupIndex, cache, {});
+    Object.keys(group || {}).forEach(function(key) { out[key] = group[key]; });
+  }
+  return out;
+}
+function historicalV88Flags_(rulesGroup) {
+  var flags = rulesGroup && rulesGroup.staticFlagsJson;
+  if (Array.isArray(flags)) return flags;
+  if (typeof flags === 'string' && flags) {
+    try { var parsed = JSON.parse(flags); return Array.isArray(parsed) ? parsed : []; } catch (ignore) {}
+  }
+  return [];
+}
+function historicalV88C2Issue_(value, c2) {
+  value = Number(value) || 0;
+  c2 = Number(c2);
+  if (!(c2 > 0) || !(value > 0)) return false;
+  return Math.abs(value - c2 / 4) > 1e-9 &&
+    Math.abs(value - c2 / 2) > 1e-9 &&
+    Math.abs(value / c2 - Math.round(value / c2)) > 1e-9;
+}
+function historicalV88Band_(total, target) {
+  if (target === null || target === undefined || target === '' || !Number.isFinite(Number(target))) return 'MISSING';
+  target = Number(target);
+  if (!(target > 0)) return 'INVALID';
+  var deviation = (Number(total) - target) / target;
+  if (deviation > 0.02) return 'ABOVE';
+  if (deviation < -0.02) return 'BELOW';
+  return 'WITHIN';
+}
+function historicalV88ProductStatus_(product) {
+  if (product.reviewState === 'REVIEWED') return 'REVIEWED';
+  if (product.band === 'MISSING') return 'TARGET MISSING';
+  if (product.band === 'INVALID') return 'TARGET INVALID';
+  if (product.band === 'WITHIN') return 'WITHIN ±2%';
+  if (product.resolvedCount > 0) return 'ADJUSTING';
+  return 'OUTSIDE TARGET';
+}
+function historicalV88SortProducts_(products) {
+  products.sort(function(a, b) {
+    function priority(product) {
+      if (product.reviewState === 'REVIEWED') return 4;
+      if (product.band === 'ABOVE' || product.band === 'BELOW') return 0;
+      if (product.band === 'MISSING' || product.band === 'INVALID') return 1;
+      return 2;
+    }
+    var ap = priority(a), bp = priority(b);
+    if (ap !== bp) return ap - bp;
+    if (ap === 0) {
+      var ad = Math.abs(a.deviation || 0), bd = Math.abs(b.deviation || 0);
+      if (ad !== bd) return bd - ad;
+    }
+    return String(a.plu).localeCompare(String(b.plu), undefined, {numeric:true,sensitivity:'base'});
+  });
+  return products;
+}
+function historicalV88Counts_(products) {
+  var counts = {total:0,above:0,within:0,below:0,missing:0,reviewed:0,pending:0};
+  (products || []).forEach(function(product) {
+    counts.total++;
+    if (product.band === 'ABOVE') counts.above++;
+    else if (product.band === 'BELOW') counts.below++;
+    else if (product.band === 'WITHIN') counts.within++;
+    else counts.missing++;
+    counts[product.reviewState === 'REVIEWED' ? 'reviewed' : 'pending']++;
+  });
+  return counts;
+}
+function historicalV88BuildRanges_(pluValues) {
+  var ranges = Object.create(null);
+  (pluValues || []).forEach(function(row, index) {
+    var plu = String(row && row[0] || '').trim();
+    if (!plu) return;
+    var list = ranges[plu] || (ranges[plu] = []);
+    var last = list[list.length - 1];
+    if (last && last[0] + last[1] === index) last[1]++;
+    else list.push([index, 1]);
+  });
+  return ranges;
+}
+function historicalV88GetProjectSheet_(projectId) {
+  var ss = getDb_(true);
+  var projectInfo = findProjectRow_(ss, projectId);
+  if (!projectInfo) throw new Error('Project tidak ditemukan.');
+  var ref = simpleV70ReadExternalRef_(projectId, ss, projectInfo);
+  var sh = simpleV70ProjectSheet_(ss, projectId, ref);
+  if (!sh || !isProjectSimpleV70_(sh)) throw new Error('Snapshot project tidak dikenali.');
+  var manifest = simpleV70Manifest_(sh);
+  if (!manifest || manifest.savedAt === 'SAVING') throw new Error('Snapshot project belum selesai disimpan.');
+  return {ss:ss, projectInfo:projectInfo, sh:sh, manifest:manifest};
+}
+
+function beginProjectHistoricalLazyV88(projectId) {
+  var started = Date.now(), timings = {};
+  try {
+    projectId = String(projectId || '').trim();
+    if (!projectId) return {success:false, message:'Project ID wajib diisi.'};
+    var opened = Date.now();
+    var bundle = historicalV88GetProjectSheet_(projectId);
+    timings.openMs = Date.now() - opened;
+    var manifest = bundle.manifest, sh = bundle.sh;
+    if (['NPLUS_SIMPLE_V78','NPLUS_SIMPLE_V82'].indexOf(String(manifest.version)) < 0) {
+      return {success:true, lazySupported:false, reason:'Snapshot ' + manifest.version + ' menggunakan loader lama.'};
+    }
+    var total = Number(manifest.totalRecords) || 0;
+    var metaStarted = Date.now();
+    var targetMeta = readProjectSimpleTargetMetaV70_(sh, manifest);
+    var workflow = readProjectSimpleWorkflowV86_(sh, manifest);
+    timings.metadataMs = Date.now() - metaStarted;
+
+    var scanStarted = Date.now();
+    // Read only columns needed for product summary: E:J plus ContextJSON (L).
+    var core = total > 0 ? sh.getRange(3, 5, total, 6).getValues() : [];
+    var contextValues = total > 0 ? sh.getRange(3, 12, total, 1).getValues() : [];
+    timings.sheetReadMs = Date.now() - scanStarted;
+
+    var pluValues = core.map(function(row) { return [row[0]]; });
+    var ranges = historicalV88BuildRanges_(pluValues);
+    var productMap = Object.create(null);
+    var contextCache = [];
+    var aggregateStarted = Date.now();
+
+    core.forEach(function(row, index) {
+      var plu = String(row[0] || '').trim();
+      if (!plu) return;
+      var calc = historicalV88Number_(row[1]); if (calc === null) calc = 0;
+      var adjusted = historicalV88Number_(row[3]); if (adjusted === null) adjusted = calc;
+      var finalValue = historicalV88Number_(row[4]); if (finalValue === null) finalValue = adjusted;
+      var reviewStatus = historicalV88Norm_(row[5]);
+      var rules = historicalV88ResolveGroup_(contextValues, index, 1, contextCache, {});
+      var reviewSnd = historicalV88ResolveGroup_(contextValues, index, 3, contextCache, {});
+      var area = historicalV88Norm_(reviewSnd.distributionType);
+      if (area !== 'NASIONAL' && area !== 'TITIP') return;
+
+      var meta = targetMeta.byPlu[plu] || {};
+      var product = productMap[plu];
+      if (!product) {
+        product = productMap[plu] = {
+          plu:plu,
+          product:String(meta.product || ''),
+          c2:historicalV88Number_(meta.c2),
+          currentTotal:0,
+          recordCount:0,
+          resolvedCount:0,
+          anomalyCount:0,
+          pendingCount:0,
+          c2IssueCount:0,
+          adjustedCount:0,
+          lazyLoaded:false,
+          rowIndexes:[], values:[], anomalyIndexes:[], pendingIndexes:[], upperIndexes:[], otherIndexes:[], c2Indexes:[],
+          currentByBranch:{}, targetQtyByBranch:{}, targetOgmByBranch:meta.targetOgmByBranch || {}, targetBranchRows:[]
+        };
+      }
+      product.currentTotal += finalValue;
+      product.recordCount++;
+      var status = historicalV88Norm_(reviewSnd.status || 'NORMAL');
+      var resolved = reviewStatus === 'RESOLVED' || reviewStatus === 'CONFIRMED' || status === 'ADJUSTED' || status === 'FINALIZED';
+      if (resolved) product.resolvedCount++;
+      if (status === 'ADJUSTED' || finalValue !== calc) product.adjustedCount++;
+      var c2Issue = historicalV88C2Issue_(finalValue, product.c2);
+      if (c2Issue) product.c2IssueCount++;
+      var flags = historicalV88Flags_(rules);
+      var anomaly = false;
+      if (flags.length) {
+        anomaly = flags.some(function(flag) {
+          if (!flag) return false;
+          if (flag.code === 'C2_PATTERN_MISMATCH') return c2Issue;
+          return true;
+        });
+      } else {
+        anomaly = ['NEED REVIEW','WARNING','EXCEPTION','CONFIRMATION REQUIRED'].indexOf(status) >= 0;
+      }
+      if (anomaly) product.anomalyCount++;
+      var pending = (anomaly || (c2Issue && historicalV88Norm_(reviewSnd.sndMatchStatus) !== 'PROCESSED') || (reviewStatus === 'PENDING' && !flags.length)) && !resolved;
+      if (pending) product.pendingCount++;
+    });
+
+    var products = Object.keys(productMap).map(function(plu) {
+      var product = productMap[plu];
+      var meta = targetMeta.byPlu[plu] || {};
+      product.target = historicalV88Number_(meta.targetOgm);
+      product.gap = product.target === null ? null : product.currentTotal - product.target;
+      product.deviation = product.target !== null && product.target > 0 ? product.gap / product.target : null;
+      product.band = historicalV88Band_(product.currentTotal, product.target);
+      product.lowerTolerance = product.target !== null && product.target > 0 ? product.target * 0.98 : null;
+      product.upperTolerance = product.target !== null && product.target > 0 ? product.target * 1.02 : null;
+      product.reviewState = product.pendingCount === 0 && product.recordCount ? 'REVIEWED' : (product.resolvedCount > 0 ? 'PARTIAL' : 'PENDING');
+      product.status = historicalV88ProductStatus_(product);
+      product.median = 0; product.p90 = 0; product.maximum = 0;
+      return product;
+    });
+    historicalV88SortProducts_(products);
+    timings.aggregateMs = Date.now() - aggregateStarted;
+
+    // V97 historical workflow reconciliation.
+    // Old V94 deployments could leave the PROJECTS row with an old
+    // unresolvedAnomalyCount/projectStage after Accept Remaining. The compact
+    // snapshot itself is authoritative here because we have just scanned every
+    // record to build the product summary. Repair only the review checkpoint;
+    // never regress SND/Resume/Finalized projects.
+    var productCountsV97 = historicalV88Counts_(products);
+    var pendingProductsV97 = Number(productCountsV97.pending) || 0;
+    var currentProjectV97 = bundle.projectInfo.data || {};
+    var currentStageV97 = historicalV88Norm_(currentProjectV97.projectStage || currentProjectV97.status);
+    var currentSndV97 = historicalV88Norm_(currentProjectV97.sndStatus);
+    var protectedStagesV97 = ['SND PROCESSED','RESUME READY','READY TO FINALIZE','FINALIZED','EXPORTED'];
+    var consolidationDoneV97 = historicalV88Norm_(currentProjectV97.consolidationStatus) === 'COMPLETED';
+    var storedPendingV97 = Number(currentProjectV97.needReview) || Number(currentProjectV97.unresolvedAnomalyCount) || 0;
+    if (total > 0 && pendingProductsV97 === 0 && consolidationDoneV97 &&
+        (storedPendingV97 > 0 || ['DRAFT','INPUT READY','CALCULATED','ALL READY','CLASSIFIED','CONSOLIDATED','IN REVIEW','PARTIALLY ADJUSTED'].indexOf(currentStageV97) >= 0)) {
+      try {
+        var repairedV97 = withLock_(function() {
+          var freshV97 = findProjectRow_(bundle.ss, projectId);
+          if (!freshV97) return null;
+          var freshStageV97 = historicalV88Norm_(freshV97.data.projectStage || freshV97.data.status);
+          if (protectedStagesV97.indexOf(freshStageV97) >= 0) return freshV97.data;
+          var sndDoneV97 = ['PROCESSED','NOT REQUIRED','NOT_REQUIRED'].indexOf(historicalV88Norm_(freshV97.data.sndStatus)) >= 0;
+          return updateProjectRow_(bundle.ss, projectId, {
+            needReview:0,
+            unresolvedAnomalyCount:0,
+            reviewProgress:100,
+            projectStage:sndDoneV97 ? 'SND_PROCESSED' : 'WAITING_SND',
+            status:sndDoneV97 ? 'SND_PROCESSED' : 'WAITING SND',
+            sndStatus:sndDoneV97 ? freshV97.data.sndStatus : 'WAITING'
+          }, 'Dashboard System');
+        });
+        if (repairedV97) {
+          bundle.projectInfo.data = repairedV97;
+          currentProjectV97 = repairedV97;
+          timings.workflowRepairV97 = true;
+        }
+      } catch (repairErrV97) {
+        Logger.log('Historical workflow reconcile V97 :: ' + repairErrV97.message);
+        timings.workflowRepairV97 = false;
+      }
+    }
+
+    var cache = CacheService.getScriptCache();
+    Object.keys(ranges).forEach(function(plu) {
+      try { cache.put(historicalV88RangeKey_(projectId, plu), JSON.stringify(ranges[plu]), HIST_LOAD_V88_TTL_SECONDS_); } catch (ignoreRangeCache) {}
+    });
+
+    timings.totalMs = Date.now() - started;
+    return {
+      success:true,
+      lazySupported:true,
+      implementationVersion:'HIST_LOAD_V97_WORKFLOW_SYNC',
+      project:jsonSafeForClient_(bundle.projectInfo.data),
+      workflow:jsonSafeForClient_(workflow),
+      productSummary:{products:jsonSafeForClient_(products), counts:productCountsV97},
+      projectTargetSummary:{source:'SIMPLE_V70_PROJECT_SHEET',sourceLabel:'Project sheet (Target OGM + C2)',byPlu:jsonSafeForClient_(targetMeta.byPlu || {})},
+      totalRecords:total,
+      snapshotVersion:String(manifest.version || ''),
+      lightweightSnapshot:true,
+      reviewContextAvailable:!!workflow && workflow.reviewContextAvailable !== false,
+      timings:timings
+    };
+  } catch (err) {
+    return friendlyError_('beginProjectHistoricalLazyV88', err);
+  }
+}
+
+function historicalV88RangesForPlu_(sh, manifest, projectId, plu) {
+  var cache = CacheService.getScriptCache();
+  var key = historicalV88RangeKey_(projectId, plu);
+  try {
+    var raw = cache.get(key);
+    if (raw) return JSON.parse(raw) || [];
+  } catch (ignoreCache) {}
+  var total = Number(manifest.totalRecords) || 0;
+  var plus = total > 0 ? sh.getRange(3, 5, total, 1).getValues() : [];
+  var ranges = [], current = null;
+  plus.forEach(function(row, index) {
+    if (String(row[0] || '').trim() !== String(plu)) return;
+    if (current && current[0] + current[1] === index) current[1]++;
+    else { current = [index, 1]; ranges.push(current); }
+  });
+  try { cache.put(key, JSON.stringify(ranges), HIST_LOAD_V88_TTL_SECONDS_); } catch (ignorePut) {}
+  return ranges;
+}
+function historicalV88RecordFromRaw_(raw, recordIndex, contextValues, contextCache, targetMeta, snapshotVersion, sndStateMap) {
+  if (!raw || String(raw[0] || '') !== 'BASE') return null;
+  var id = String(raw[1] || '').trim(); if (!id) return null;
+  var branch = String(raw[2] || ''), store = String(raw[3] || ''), plu = String(raw[4] || '');
+  var calc = historicalV88Number_(raw[5]); if (calc === null) calc = 0;
+  var adjusted = historicalV88Number_(raw[7]); if (adjusted === null) adjusted = calc;
+  var finalValue = historicalV88Number_(raw[8]); if (finalValue === null) finalValue = adjusted;
+  var reviewStatus = String(raw[9] || '');
+  var reason = String(raw[10] || '');
+  var ctx = historicalV88DecodeContext_(contextValues, recordIndex, contextCache);
+  var meta = targetMeta.byBranchPlu[historicalV88Norm_(branch) + '||' + plu] || null;
+  var productMeta = targetMeta.byPlu[plu] || null;
+  var resolved = ['RESOLVED','CONFIRMED'].indexOf(historicalV88Norm_(reviewStatus)) >= 0;
+  var flags = ctx.staticFlagsJson;
+  if (flags !== undefined && typeof flags !== 'string') flags = JSON.stringify(flags);
+  var bounds = ctx.ruleBoundsJson;
+  if (bounds !== undefined && typeof bounds !== 'string') bounds = JSON.stringify(bounds);
+  var record = {
+    __sheetRow:3 + recordIndex,
+    __snapshotIndex:recordIndex,
+    recordId:id, branch:branch, kdStore:store, namaStore:ctx.namaStore || '', plu:plu,
+    product:meta ? meta.product : (productMeta ? productMeta.product : ''),
+    rangeSales:ctx.rangeSales || '', jenis:ctx.jenis || '', type:ctx.type || '', spd:ctx.spd === undefined ? '' : ctx.spd,
+    hk:ctx.hk || '', tanggalBuka:ctx.tanggalBuka || '', asq:ctx.asq === undefined ? '' : ctx.asq,
+    contAsqPct:ctx.contAsqPct === undefined ? '' : ctx.contAsqPct,
+    targetQtyCabang:meta && meta.targetQtyCabang !== null ? meta.targetQtyCabang : '', targetQtyToko:raw[6] === undefined ? '' : raw[6],
+    nPlusContrib:ctx.nPlusContrib === undefined ? '' : ctx.nPlusContrib, matrixNPlus:ctx.matrixNPlus === undefined ? '' : ctx.matrixNPlus,
+    deviasiPct:ctx.deviasiPct === undefined ? '' : ctx.deviasiPct, gap:ctx.gap === undefined ? '' : ctx.gap,
+    c2:meta ? meta.c2 : (productMeta ? productMeta.c2 : ''), targetOgm:meta ? meta.targetOgm : null,
+    targetBranch:meta ? meta.targetBranch : branch,
+    nPlusCalculated:calc, nPlusFinal:finalValue, originalNPlusFinal:calc, nPlusAdjusted:adjusted,
+    nPlusAfterReview:adjusted, nPlusAfterSND:ctx.nPlusAfterSND === undefined ? '' : ctx.nPlusAfterSND,
+    preSndNPlusFinal:ctx.preSndNPlusFinal === undefined ? '' : ctx.preSndNPlusFinal,
+    adjustment:finalValue - calc,
+    status:String(ctx.status || (resolved ? 'ADJUSTED' : 'NORMAL')),
+    anomaly:'', isWhAllocation:ctx.isWhAllocation ? 'YES' : 'NO', adjustmentReason:reason,
+    distributionType:String(ctx.distributionType || ''), reviewStatus:reviewStatus,
+    sndAction:String(ctx.sndAction || ''), sndMatchStatus:String(ctx.sndMatchStatus || ''),
+    ruleBoundsJson:bounds || '', staticFlagsJson:flags || '', ruleMatched:ctx.ruleMatched || '',
+    ruleExplanation:ctx.ruleExplanation || 'Historical lazy snapshot.',
+    calculationWindowStart:ctx.calculationWindowStart || '', calculationWindowEnd:ctx.calculationWindowEnd || '',
+    rangeSalesRank:ctx.rangeSalesRank === undefined ? '' : ctx.rangeSalesRank, rangeSalesMethod:ctx.rangeSalesMethod || '',
+    formulaVersion:(typeof FORMULA_VERSION_V2!=='undefined'?FORMULA_VERSION_V2:FORMULA_VERSION), ruleVersion:(typeof RULE_VERSION_V2!=='undefined'?RULE_VERSION_V2:RULE_VERSION),
+    lightweightSnapshot:'YES', lightweightSnapshotVersion:String(snapshotVersion || '')
+  };
+  simpleSndApplyStateToRecordV96_(record, sndStateMap && sndStateMap[id]);
+  return record;
+}
+function loadProjectHistoricalProductV88(projectId, plu) {
+  var started = Date.now();
+  try {
+    projectId = String(projectId || '').trim();
+    plu = String(plu || '').trim();
+    if (!projectId || !plu) return {success:false, message:'Project ID dan PLU wajib diisi.'};
+    var bundle = historicalV88GetProjectSheet_(projectId);
+    var manifest = bundle.manifest, sh = bundle.sh;
+    if (['NPLUS_SIMPLE_V78','NPLUS_SIMPLE_V82'].indexOf(String(manifest.version)) < 0) {
+      return {success:false, message:'Lazy product detail hanya tersedia untuk snapshot V78/V82.'};
+    }
+    var ranges = historicalV88RangesForPlu_(sh, manifest, projectId, plu);
+    if (!ranges.length) return {success:true, plu:plu, records:[], count:0, timingMs:Date.now()-started};
+    var total = Number(manifest.totalRecords) || 0;
+    var storedColumns = Math.min(sh.getLastColumn(), SIMPLE_V70_COLUMNS_);
+    var targetMeta = readProjectSimpleTargetMetaV70_(sh, manifest);
+    var sndStateMapV96_ = simpleSndStateMapV96_(sh, projectId);
+    var contextCache = [], records = [], contextValues = [];
+    if (ranges.length > 120) {
+      // Defensive fallback for non-grouped snapshots: one bulk read is much
+      // cheaper than thousands of tiny getRange() calls. Context is reused
+      // from that same bulk read, so there is no duplicate ContextJSON scan.
+      var allValues = total > 0 ? sh.getRange(3, 1, total, storedColumns).getValues() : [];
+      contextValues = allValues.map(function(row) { return [row[11]]; });
+      allValues.forEach(function(raw, recordIndex) {
+        if (String(raw[4] || '').trim() !== plu) return;
+        var record = historicalV88RecordFromRaw_(raw, recordIndex, contextValues, contextCache, targetMeta, manifest.version, sndStateMapV96_);
+        if (record) records.push(record);
+      });
+    } else {
+      // Normal grouped snapshots only need one lightweight ContextJSON column
+      // plus the handful of contiguous BASE ranges for this PLU.
+      contextValues = total > 0 ? sh.getRange(3, 12, total, 1).getValues() : [];
+      ranges.forEach(function(range) {
+        var offset = Number(range[0]) || 0, count = Number(range[1]) || 0;
+        if (!count) return;
+        var values = sh.getRange(3 + offset, 1, count, storedColumns).getValues();
+        values.forEach(function(raw, localIndex) {
+          var recordIndex = offset + localIndex;
+          var record = historicalV88RecordFromRaw_(raw, recordIndex, contextValues, contextCache, targetMeta, manifest.version, sndStateMapV96_);
+          if (record && String(record.plu) === plu) records.push(record);
+        });
+      });
+    }
+    return {success:true, plu:plu, records:jsonSafeForClient_(records), count:records.length, timingMs:Date.now()-started, ranges:ranges.length};
+  } catch (err) {
+    return friendlyError_('loadProjectHistoricalProductV88', err);
+  }
+}
+
+
+function acceptProjectHistoricalRemainingV94(projectId, userName) {
+  try {
+    projectId = String(projectId || '').trim();
+    if (!projectId) return {success:false, message:'Project ID wajib diisi.'};
+
+    var accepted = withLock_(function() {
+      var bundle = historicalV88GetProjectSheet_(projectId);
+      var sh = bundle.sh, manifest = bundle.manifest;
+      if (['NPLUS_SIMPLE_V78','NPLUS_SIMPLE_V82'].indexOf(String(manifest.version)) < 0) {
+        return {success:false, message:'Project ini belum mendukung Accept remaining langsung.'};
+      }
+
+      var total = Number(manifest.totalRecords) || 0;
+      if (!total) return {success:true, count:0, productCount:0};
+
+      // E:K = PLU, N+ Calc, Target Qty, N+ Adjusted, N+ Final, ReviewStatus, Reason.
+      var core = sh.getRange(3, 5, total, 7).getValues();
+      var contextValues = sh.getRange(3, 12, total, 1).getValues();
+      var targetMeta = readProjectSimpleTargetMetaV70_(sh, manifest);
+      var contextCache = [];
+      var acceptedCount = 0;
+      var acceptedProducts = Object.create(null);
+      var reasonText = 'Warning diterima tanpa perubahan N+.';
+
+      core.forEach(function(row, index) {
+        var plu = String(row[0] || '').trim();
+        if (!plu) return;
+        var calc = historicalV88Number_(row[1]); if (calc === null) calc = 0;
+        var adjusted = historicalV88Number_(row[3]); if (adjusted === null) adjusted = calc;
+        var finalValue = historicalV88Number_(row[4]); if (finalValue === null) finalValue = adjusted;
+        var reviewStatus = historicalV88Norm_(row[5]);
+        var rules = historicalV88ResolveGroup_(contextValues, index, 1, contextCache, {});
+        var reviewSnd = historicalV88ResolveGroup_(contextValues, index, 3, contextCache, {});
+        var area = historicalV88Norm_(reviewSnd.distributionType);
+        if (area !== 'NASIONAL' && area !== 'TITIP') return;
+
+        var status = historicalV88Norm_(reviewSnd.status || 'NORMAL');
+        var resolved = reviewStatus === 'RESOLVED' || reviewStatus === 'CONFIRMED' || status === 'ADJUSTED' || status === 'FINALIZED';
+        if (resolved) return;
+
+        var meta = targetMeta.byPlu[plu] || {};
+        var c2 = historicalV88Number_(meta.c2);
+        var c2Issue = historicalV88C2Issue_(finalValue, c2);
+        var flags = historicalV88Flags_(rules);
+        var anomaly = false;
+        if (flags.length) {
+          anomaly = flags.some(function(flag) {
+            if (!flag) return false;
+            if (flag.code === 'C2_PATTERN_MISMATCH') return c2Issue;
+            return true;
+          });
+        } else {
+          anomaly = ['NEED REVIEW','WARNING','EXCEPTION','CONFIRMATION REQUIRED'].indexOf(status) >= 0;
+        }
+        var pending = (anomaly || (c2Issue && historicalV88Norm_(reviewSnd.sndMatchStatus) !== 'PROCESSED') || (reviewStatus === 'PENDING' && !flags.length)) && !resolved;
+        if (!pending) return;
+
+        row[5] = 'RESOLVED';
+        if (!String(row[6] || '').trim()) row[6] = reasonText;
+        acceptedCount++;
+        acceptedProducts[plu] = true;
+      });
+
+      if (acceptedCount) {
+        // One compact write is much faster and safer than one write per record.
+        sh.getRange(3, 10, total, 2).setValues(core.map(function(row) { return [row[5], row[6]]; }));
+        SpreadsheetApp.flush();
+      }
+
+      // V97: accepting the last pending review must advance the durable project
+      // checkpoint as well. Historical Product Review previously updated only
+      // needReview, leaving unresolvedAnomalyCount/projectStage stale. SND guards
+      // therefore still saw Pending Review even though the UI showed Pending = 0.
+      var existingProject = bundle.projectInfo.data || {};
+      var existingSnd = historicalV88Norm_(existingProject.sndStatus);
+      var sndAlreadyDone = existingSnd === 'PROCESSED' || existingSnd === 'NOT REQUIRED' || existingSnd === 'NOT_REQUIRED';
+      var nextStage = sndAlreadyDone ? 'SND_PROCESSED' : 'WAITING_SND';
+      var nextStatus = sndAlreadyDone ? 'SND_PROCESSED' : 'WAITING SND';
+      var patch = {
+        needReview:0,
+        unresolvedAnomalyCount:0,
+        reviewProgress:100,
+        projectStage:nextStage,
+        status:nextStatus,
+        sndStatus:sndAlreadyDone ? existingProject.sndStatus : 'WAITING',
+        lastUpdated:nowIso_(),
+        lastUpdatedBy:getCurrentUser_(userName || 'Dashboard User')
+      };
+      var updated = updateProjectRow_(bundle.ss, projectId, patch, userName || 'Dashboard User') || existingProject;
+      return {
+        success:true,
+        count:acceptedCount,
+        productCount:Object.keys(acceptedProducts).length,
+        project:jsonSafeForClient_(updated)
+      };
+    });
+
+    if (!accepted || accepted.success === false) return accepted || {success:false, message:'Accept remaining gagal.'};
+
+    // Refresh the lightweight product summary so the browser immediately shows
+    // Pending = 0 and every affected product as Reviewed.
+    var refreshed = beginProjectHistoricalLazyV88(projectId);
+    if (refreshed && refreshed.success && refreshed.lazySupported !== false) {
+      accepted.project = refreshed.project || accepted.project;
+      accepted.productSummary = refreshed.productSummary || null;
+    }
+    accepted.implementationVersion = 'HIST_ACCEPT_REMAINING_V94';
+    return accepted;
+  } catch (err) {
+    return friendlyError_('acceptProjectHistoricalRemainingV94', err);
+  }
+}
+
+function saveProjectHistoricalLazyV88(projectId, changes, projectSummary, userName) {
+  try {
+    projectId = String(projectId || '').trim();
+    changes = Array.isArray(changes) ? changes : [];
+    if (!projectId) return {success:false, message:'Project ID wajib diisi.'};
+    if (!changes.length) return {success:true, count:0, message:'Tidak ada perubahan historical yang perlu disimpan.'};
+    if (changes.length > 50000) return {success:false, message:'Terlalu banyak perubahan untuk partial historical save.'};
+    return withLock_(function() {
+      var bundle = historicalV88GetProjectSheet_(projectId);
+      var sh = bundle.sh, manifest = bundle.manifest;
+      if (['NPLUS_SIMPLE_V78','NPLUS_SIMPLE_V82'].indexOf(String(manifest.version)) < 0) {
+        return {success:false, message:'Partial historical save hanya tersedia untuk snapshot V78/V82.'};
+      }
+      var total = Number(manifest.totalRecords) || 0;
+      var normalized = changes.map(function(change) {
+        var sheetRow = Number(change.sheetRow);
+        if (!Number.isInteger(sheetRow) || sheetRow < 3 || sheetRow > total + 2) throw new Error('Posisi row historical tidak valid.');
+        return {
+          sheetRow:sheetRow,
+          recordId:String(change.recordId || ''),
+          adjusted:Math.max(0, Number(change.nPlusAdjusted) || 0),
+          finalValue:Math.max(0, Number(change.nPlusFinal) || 0),
+          reviewStatus:String(change.reviewStatus || ''),
+          reason:String(change.reason || '')
+        };
+      }).sort(function(a,b){return a.sheetRow-b.sheetRow;});
+
+      // Validate IDs in compact contiguous blocks, then update H:K only.
+      var groups = [];
+      normalized.forEach(function(item) {
+        var last = groups[groups.length - 1];
+        if (last && item.sheetRow === last.end + 1) { last.items.push(item); last.end = item.sheetRow; }
+        else groups.push({start:item.sheetRow,end:item.sheetRow,items:[item]});
+      });
+      groups.forEach(function(group) {
+        var ids = sh.getRange(group.start, 2, group.items.length, 1).getValues();
+        group.items.forEach(function(item, index) {
+          if (String(ids[index][0] || '') !== item.recordId) throw new Error('Record historical berubah pada row ' + item.sheetRow + '. Reload project sebelum Save.');
+        });
+        sh.getRange(group.start, 8, group.items.length, 4).setValues(group.items.map(function(item) {
+          return [item.adjusted, item.finalValue, item.reviewStatus, item.reason];
+        }));
+      });
+      SpreadsheetApp.flush();
+
+      var patch = { lastUpdated:nowIso_(), lastUpdatedBy:getCurrentUser_(userName || 'Dashboard User') };
+      projectSummary = projectSummary || {};
+      ['needReview','adjusted','reviewProgress','nPlusFinal','nPlusChange','adjustmentCount'].forEach(function(key) {
+        if (projectSummary[key] !== undefined && projectSummary[key] !== null && Number.isFinite(Number(projectSummary[key]))) patch[key] = Number(projectSummary[key]);
+      });
+      var updated = updateProjectRow_(bundle.ss, projectId, patch, userName || 'Dashboard User') || bundle.projectInfo.data;
+      return {success:true, count:normalized.length, project:jsonSafeForClient_(updated), implementationVersion:'HIST_SAVE_V88_PARTIAL'};
+    });
+  } catch (err) {
+    return friendlyError_('saveProjectHistoricalLazyV88', err);
+  }
+}
+
+
+// =====================================================================
+// V98 — HISTORICAL MATRIX BULK PRODUCT LOADER
+// Loads several PLUs in one server execution so Data Review Matrix can
+// show every product without forcing the initial Historical load to read
+// the whole project.
+// =====================================================================
+var HISTORICAL_MATRIX_CACHE_CHUNK_SIZE_V98_ = 70000;
+var HISTORICAL_MATRIX_CACHE_MAX_CHUNKS_V98_ = 200;
+var HISTORICAL_MATRIX_CACHE_MAX_SOURCE_CHARS_V98_ = 8 * 1024 * 1024;
+
+function historicalV98MatrixCachePrefix_(projectId, manifest) {
+  var identity = [
+    String(projectId || ''),
+    String(manifest && manifest.version || ''),
+    String(manifest && manifest.savedAt || ''),
+    String(Number(manifest && manifest.totalRecords) || 0)
+  ].join('|');
+  var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, identity);
+  return 'NPLUS_MATRIX_V98_' + Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '');
+}
+
+function historicalV98ReadMatrixColumnsCache_(cache, prefix, total) {
+  var markerText = cache.get(prefix + '_M');
+  if (!markerText) return null;
+  var marker;
+  try { marker = JSON.parse(markerText); }
+  catch (err) {
+    Logger.log('Historical Matrix cache marker invalid; reading project sheet: ' + err.message);
+    return null;
+  }
+  var count = Number(marker && marker.count);
+  if (marker.version !== 1 || !Number.isInteger(count) || count < 1 ||
+      count > HISTORICAL_MATRIX_CACHE_MAX_CHUNKS_V98_) return null;
+
+  var keys = [];
+  for (var i = 0; i < count; i++) keys.push(prefix + '_' + i);
+  var chunks = cache.getAll(keys), encoded = '';
+  for (var j = 0; j < keys.length; j++) {
+    if (typeof chunks[keys[j]] !== 'string') return null;
+    encoded += chunks[keys[j]];
+  }
+
+  try {
+    var compressed = Utilities.base64Decode(encoded);
+    var json = Utilities.ungzip(Utilities.newBlob(compressed, 'application/gzip')).getDataAsString('UTF-8');
+    var payload = JSON.parse(json);
+    if (!payload || !Array.isArray(payload.pluValues) || !Array.isArray(payload.contextValues) ||
+        payload.pluValues.length !== total || payload.contextValues.length !== total) return null;
+    return {
+      pluValues: payload.pluValues.map(function(value) { return [value]; }),
+      contextValues: payload.contextValues.map(function(value) { return [value]; }),
+      cacheHit: true
+    };
+  } catch (err) {
+    Logger.log('Historical Matrix cache content invalid; reading project sheet: ' + err.message);
+    return null;
+  }
+}
+
+function historicalV98MatrixColumns_(projectId, manifest, sh, total, cacheForLaterBatches) {
+  var cache = null, prefix = '';
+  try {
+    cache = CacheService.getUserCache();
+    prefix = historicalV98MatrixCachePrefix_(projectId, manifest);
+    var cached = historicalV98ReadMatrixColumnsCache_(cache, prefix, total);
+    if (cached) return cached;
+  } catch (err) {
+    Logger.log('Historical Matrix cache read failed; reading project sheet: ' + err.message);
+    cache = null;
+  }
+
+  var pluValues = total > 0 ? sh.getRange(3, 5, total, 1).getValues() : [];
+  var contextValues = total > 0 ? sh.getRange(3, 12, total, 1).getValues() : [];
+  if (!total || !cacheForLaterBatches) {
+    return { pluValues: pluValues, contextValues: contextValues, cacheHit: false };
+  }
+
+  try {
+    if (!cache || !prefix) return { pluValues: pluValues, contextValues: contextValues, cacheHit: false };
+    var sourceChars = 0;
+    for (var rowIndex = 0; rowIndex < total; rowIndex++) {
+      sourceChars += String(pluValues[rowIndex][0] == null ? '' : pluValues[rowIndex][0]).length;
+      sourceChars += String(contextValues[rowIndex][0] == null ? '' : contextValues[rowIndex][0]).length;
+      if (sourceChars > HISTORICAL_MATRIX_CACHE_MAX_SOURCE_CHARS_V98_) {
+        Logger.log('Historical Matrix cache skipped; source columns exceed the safe serialization limit.');
+        return { pluValues: pluValues, contextValues: contextValues, cacheHit: false };
+      }
+    }
+    var payload = JSON.stringify({
+      pluValues: pluValues.map(function(row) { return row[0]; }),
+      contextValues: contextValues.map(function(row) { return row[0]; })
+    });
+    var compressed = Utilities.gzip(Utilities.newBlob(payload, 'application/json')).getBytes();
+    var encoded = Utilities.base64Encode(compressed);
+    var chunkCount = Math.ceil(encoded.length / HISTORICAL_MATRIX_CACHE_CHUNK_SIZE_V98_);
+    if (chunkCount > 0 && chunkCount <= HISTORICAL_MATRIX_CACHE_MAX_CHUNKS_V98_) {
+      var entries = {};
+      for (var i = 0; i < chunkCount; i++) {
+        entries[prefix + '_' + i] = encoded.slice(
+          i * HISTORICAL_MATRIX_CACHE_CHUNK_SIZE_V98_,
+          (i + 1) * HISTORICAL_MATRIX_CACHE_CHUNK_SIZE_V98_
+        );
+      }
+      cache.putAll(entries, HIST_LOAD_V88_TTL_SECONDS_);
+      cache.put(prefix + '_M', JSON.stringify({ version: 1, count: chunkCount }), HIST_LOAD_V88_TTL_SECONDS_);
+    } else {
+      Logger.log('Historical Matrix cache skipped; compressed source exceeds cache capacity.');
+    }
+  } catch (err) {
+    Logger.log('Historical Matrix cache write failed; continuing without cache: ' + err.message);
+  }
+  return { pluValues: pluValues, contextValues: contextValues, cacheHit: false };
+}
+
+function loadProjectHistoricalProductsV98(projectId, plus, cacheColumnsForLaterBatches) {
+  var started = Date.now();
+  try {
+    projectId = String(projectId || '').trim();
+    plus = Array.isArray(plus) ? plus.map(function(v){ return String(v || '').trim(); }).filter(Boolean) : [];
+    var unique = [], seen = {};
+    plus.forEach(function(plu){ if (!seen[plu]) { seen[plu] = true; unique.push(plu); } });
+    if (!projectId || !unique.length) return {success:false, message:'Project ID dan PLU wajib diisi.'};
+    if (unique.length > 8) unique = unique.slice(0, 8);
+
+    var bundle = historicalV88GetProjectSheet_(projectId);
+    var manifest = bundle.manifest, sh = bundle.sh;
+    if (['NPLUS_SIMPLE_V78','NPLUS_SIMPLE_V82'].indexOf(String(manifest.version)) < 0) {
+      return {success:false, message:'Project ini belum mendukung pemuatan Matrix bertahap.'};
+    }
+
+    var total = Number(manifest.totalRecords) || 0;
+    var storedColumns = Math.min(sh.getLastColumn(), SIMPLE_V70_COLUMNS_);
+    var targetMeta = readProjectSimpleTargetMetaV70_(sh, manifest);
+    var sndStateMap = simpleSndStateMapV96_(sh, projectId);
+    var wanted = {};
+    unique.forEach(function(plu){ wanted[plu] = true; });
+
+    // Cache these two immutable snapshot columns per user between Matrix batches.
+    // UserCache avoids sharing project data across different accessing users.
+    var matrixColumns = historicalV98MatrixColumns_(projectId, manifest, sh, total, cacheColumnsForLaterBatches === true);
+    var pluValues = matrixColumns.pluValues;
+    var rangesByPlu = {};
+    unique.forEach(function(plu){ rangesByPlu[plu] = []; });
+    var currentByPlu = {};
+    pluValues.forEach(function(row, index){
+      var plu = String(row[0] || '').trim();
+      if (!wanted[plu]) return;
+      var current = currentByPlu[plu];
+      if (current && current[0] + current[1] === index) current[1]++;
+      else {
+        current = [index, 1];
+        rangesByPlu[plu].push(current);
+        currentByPlu[plu] = current;
+      }
+    });
+    var totalRanges = unique.reduce(function(sum, plu){ return sum + rangesByPlu[plu].length; }, 0);
+    var totalRanges = unique.reduce(function(sum, plu){ return sum + rangesByPlu[plu].length; }, 0);
+    var contextCache = [], records = [], contextValues = matrixColumns.contextValues;
+    if (totalRanges > 220) {
+      // Defensive fallback for non-grouped snapshots: one contiguous read is
+      // cheaper than hundreds of small reads.
+      var allValues = total > 0 ? sh.getRange(3, 1, total, storedColumns).getValues() : [];
+      var allValues = total > 0 ? sh.getRange(3, 1, total, storedColumns).getValues() : [];
+      allValues.forEach(function(raw, recordIndex){
+        var plu = String(raw[4] || '').trim();
+        if (!wanted[plu]) return;
+        var record = historicalV88RecordFromRaw_(raw, recordIndex, contextValues, contextCache, targetMeta, manifest.version, sndStateMap);
+        if (record) records.push(record);
+      });
+    } else {
+      unique.forEach(function(plu){
+        (rangesByPlu[plu] || []).forEach(function(range){
+          var offset = Number(range[0]) || 0, count = Number(range[1]) || 0;
+          if (!count) return;
+          var values = sh.getRange(3 + offset, 1, count, storedColumns).getValues();
+          values.forEach(function(raw, localIndex){
+            var recordIndex = offset + localIndex;
+            var record = historicalV88RecordFromRaw_(raw, recordIndex, contextValues, contextCache, targetMeta, manifest.version, sndStateMap);
+            if (record && wanted[String(record.plu || '')]) records.push(record);
+          });
+        });
+      });
+    }
+
+    return jsonSafeForClient_({
+      success:true,
+      plus:unique,
+      records:records,
+      count:records.length,
+      totalRecords:total,
+      matrixCacheHit:matrixColumns.cacheHit,
+      timingMs:Date.now()-started
+    });
+  } catch (err) {
+    return friendlyError_('loadProjectHistoricalProductsV98', err);
+  }
+}

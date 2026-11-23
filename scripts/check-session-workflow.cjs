@@ -1,6 +1,26 @@
-﻿const assert = require('node:assert/strict');
+const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { current, loadFrontend } = require('./check-refactor.cjs');
+const fs = require('node:fs');
+const current = fs.readFileSync('Index.html', 'utf8');
+
+function loadFrontend(html) {
+  const context = {
+    console,
+    document: {
+      readyState: 'loading', addEventListener() {},
+      getElementById() { return null; }, querySelector() { return null; },
+      querySelectorAll() { return []; }
+    },
+    setTimeout() {}, setInterval() {}, clearTimeout() {}, clearInterval() {},
+    addEventListener() {}
+  };
+  context.window = context;
+  vm.createContext(context);
+  for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+    if (!/\bsrc\s*=/.test(match[1])) vm.runInContext(match[2], context);
+  }
+  return context;
+}
 
 function read(context, expression) {
   return vm.runInContext(expression, context);
@@ -107,13 +127,63 @@ function write(context, statement) {
   assert.equal(largeIndex.branch['NASIONAL|BKS|P0'].length, 2694);
   assert.strictEqual(largeIndex.branch['NASIONAL|BKS|P0'][0], firstLargeRow, 'scale index stores row references, not cloned records');
 
+  const calculationRows = read(context, 'state.rows');
+  context.sessionWorkflowV55_.start();
+  write(context, "state.sessionWorkflow.consolidation={status:'COMPLETED'};");
+  context.sessionWorkflowV55_.afterCalculation(calculationRows);
+  assert.equal(read(context, 'state.sessionWorkflow.consolidation.status'), 'COMPLETED', 'unchanged rows do not restart a calculation session');
+  write(context, "state.rows=[{id:'CALCULATED'}]; state.currentProjectMeta={consolidationStatus:'COMPLETED',sndStatus:'PROCESSED',resumeStatus:'READY'};");
+  context.sessionWorkflowV55_.afterCalculation(calculationRows);
+  assert.equal(context.sessionWorkflowV55_.isLive(), true, 'new calculation rows start a live session');
+  assert.equal(read(context, 'state.sessionWorkflow.consolidation.status'), 'COMPLETED', 'Consolidation is available immediately after Calculate');
+  assert.equal(read(context, 'state.currentProjectMeta.sndStatus'), '', 'new calculation clears stale SND status');
+  context.sessionWorkflowV55_.afterWorkingStateClear();
+  assert.equal(context.sessionWorkflowV55_.isLive(), false, 'clearing working state resets the session workflow');
+  context.sessionWorkflowV55_.start();
+  context.sessionWorkflowV55_.afterSessionReset();
+  assert.equal(context.sessionWorkflowV55_.isLive(), false, 'confirming reset resets the session workflow');
+
   context.sessionWorkflowV55_.reset();
   assert.equal(context.sessionWorkflowV55_.isLive(), false);
+  const originalProjectRows = read(context, 'state.rows');
+  write(context, "state.currentProjectId='P_SAME'; state.sessionWorkflow.consolidation={status:'COMPLETED'};");
+  context.sessionWorkflowV55_.start();
+  write(context, "state.sessionWorkflow.consolidation={status:'COMPLETED'};");
+  context.sessionWorkflowV55_.afterProjectResume(originalProjectRows, 'P_SAME');
+  assert.equal(context.sessionWorkflowV55_.isLive(), true, 'same row array means the resume was cancelled or failed; preserve session state');
+
+  write(context, "state.rows=[{id:'REPLACEMENT'}]; state.currentProjectId='P_OTHER';");
+  context.sessionWorkflowV55_.start();
+  context.sessionWorkflowV55_.afterProjectResume(originalProjectRows, 'P_REQUESTED');
+  assert.equal(context.sessionWorkflowV55_.isLive(), true, 'a different loaded project id must not reset the live session');
+  context.sessionWorkflowV55_.afterProjectResume(originalProjectRows, 'P_OTHER');
+  assert.equal(context.sessionWorkflowV55_.isLive(), true, 'historical rows become the active working session');
+
+  const frontend = current;
+  const resumeStarts = [...frontend.matchAll(/window\.resumeProject\s*=\s*async function/g)];
+  assert.equal(resumeStarts.length, 3, 'Historical Resume keeps the legacy, chunked, and lazy handlers');
+  const resumeStart = resumeStarts.at(-1).index;
+  const resumeEnd = frontend.indexOf('\n  };', resumeStart);
+  const resumeSource = frontend.slice(resumeStart, resumeEnd);
+  assert.ok(resumeSource.indexOf('var previousRows=state.rows;') < resumeSource.indexOf('finally{'));
+  assert.ok(resumeSource.indexOf('refreshProjectsList();') < resumeSource.indexOf('afterProjectResume(previousRows,projectId);'));
+  assert.equal([...frontend.matchAll(/window\.processCalculations\s*=\s*async function/g)].length, 1, 'Calculation must have one canonical implementation');
+  assert.doesNotMatch(frontend, /historical(?:ClearWorkingState|ConfirmResetSession|ProcessCalculations)V55_/);
+  const clearStart = frontend.indexOf('function clearWorkingState(options)');
+  const clearEnd = frontend.indexOf('\n  }', clearStart);
+  assert.match(frontend.slice(clearStart, clearEnd), /updateSaveButtonUI\(\);[\s\S]*afterWorkingStateClear\(\);/);
+  const resetStart = frontend.indexOf('function confirmResetSession()');
+  const resetEnd = frontend.indexOf('\n  }', resetStart);
+  assert.match(frontend.slice(resetStart, resetEnd), /closeResetModal\(\);[\s\S]*afterSessionReset\(\);/);
+  const calculationStart = frontend.indexOf('window.processCalculations = async function');
+  const calculationEnd = frontend.indexOf('// Manual adjustment:', calculationStart);
+  assert.match(frontend.slice(calculationStart, calculationEnd), /updateSaveButtonUI\(\);[\s\S]*afterCalculation\(previousRows\);/);
+
   for (const name of ['runConsolidation','runSndMatch','runSndProcess','renderSndFeedbackView','renderResumeBranchView','confirmResumeBranch','renderFinalizationView','finalizeProjectNow']) {
-    assert.match(context[name].toString(), /historical[A-Za-z0-9_]*V5[56]_/, name + ' retains historical fallback');
+    assert.match(context[name].toString(), new RegExp('historicalProjectWorkflow\\.' + name + '\\.apply'), name + ' retains explicit historical fallback');
   }
   assert.equal(serverCalls, 0);
-  console.log('Live session Consolidation, SND, Resume and Finalization Preview preserve gates, values, unsaved state and historical fallbacks; 102,372-row SND index built in '+scaleElapsed+' ms.');
+  console.log('Live session Consolidation, SND, Resume and Finalization Preview preserve gates, values, unsaved state, resume compatibility and historical fallbacks; 102,372-row SND index built in '+scaleElapsed+' ms.');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

@@ -90,6 +90,8 @@ const saveSessions = new Map();
 const driveSaveContext = {
   FORMULA_VERSION_V2:'BASELINE_V1', RULE_VERSION_V2:'RULESET_V1',
   SAVE_V7_CHUNK_SIZE_:600,
+  LITE_SAVE_IMPL_V65_:'V66_INCREMENTAL_DRIVE',
+  setLiteSaveProgressV65_() {}, liteSaveStageLabelV65_:stage => stage,
   getDb_(skip) { assert.equal(skip, true); return {}; },
   withLock_(fn) { return fn(); },
   findProjectRow_:() => ({ data:{} }), cleanupSaveV7Sessions_() {},

@@ -1,0 +1,5634 @@
+[
+  {
+    "name": "runConsolidation",
+    "variant": "no-project",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Belum ada project aktif. Buat atau pilih project terlebih dahulu.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "runConsolidation",
+    "variant": "ready",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "consolidateProject",
+        [
+          "PROJECT",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "runConsolidation",
+    "variant": "dirty",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Simpan perubahan sebelum menjalankan Consolidation.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": true,
+      "saving": false
+    }
+  },
+  {
+    "name": "runConsolidation",
+    "variant": "saving",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Save masih berjalan. Tunggu hingga selesai, lalu jalankan Consolidation.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": true
+    }
+  },
+  {
+    "name": "runConsolidation",
+    "variant": "cancel",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "consolidateProject",
+        [
+          "PROJECT",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "runConsolidation",
+    "variant": "server-error",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "consolidateProject",
+        [
+          "PROJECT",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Consolidation gagal: Characterized server failure",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "runConsolidation",
+    "variant": "read-success",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "consolidateProject",
+        [
+          "PROJECT",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "uploadSndFeedbackFile",
+    "variant": "no-project",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Belum ada project aktif. Buat atau pilih project terlebih dahulu.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "uploadSndFeedbackFile",
+    "variant": "ready",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Pilih file feedback SND NASIONAL terlebih dahulu.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "uploadSndFeedbackFile",
+    "variant": "dirty",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Pilih file feedback SND NASIONAL terlebih dahulu.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": true,
+      "saving": false
+    }
+  },
+  {
+    "name": "uploadSndFeedbackFile",
+    "variant": "saving",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Pilih file feedback SND NASIONAL terlebih dahulu.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": true
+    }
+  },
+  {
+    "name": "uploadSndFeedbackFile",
+    "variant": "cancel",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Pilih file feedback SND NASIONAL terlebih dahulu.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "uploadSndFeedbackFile",
+    "variant": "server-error",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Pilih file feedback SND NASIONAL terlebih dahulu.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "uploadSndFeedbackFile",
+    "variant": "read-success",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Pilih file feedback SND NASIONAL terlebih dahulu.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "runSndMatch",
+    "variant": "no-project",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Belum ada project aktif. Buat atau pilih project terlebih dahulu.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "runSndMatch",
+    "variant": "ready",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Memeriksa feedback SND NASIONAL...",
+        "info"
+      ],
+      [
+        "rpc",
+        "matchSndFeedback",
+        [
+          "PROJECT",
+          "NASIONAL",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Pemeriksaan NASIONAL gagal: Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "runSndMatch",
+    "variant": "dirty",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Memeriksa feedback SND NASIONAL...",
+        "info"
+      ],
+      [
+        "rpc",
+        "matchSndFeedback",
+        [
+          "PROJECT",
+          "NASIONAL",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Pemeriksaan NASIONAL gagal: Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": true,
+      "saving": false
+    }
+  },
+  {
+    "name": "runSndMatch",
+    "variant": "saving",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Memeriksa feedback SND NASIONAL...",
+        "info"
+      ],
+      [
+        "rpc",
+        "matchSndFeedback",
+        [
+          "PROJECT",
+          "NASIONAL",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Pemeriksaan NASIONAL gagal: Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": true
+    }
+  },
+  {
+    "name": "runSndMatch",
+    "variant": "cancel",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Memeriksa feedback SND NASIONAL...",
+        "info"
+      ],
+      [
+        "rpc",
+        "matchSndFeedback",
+        [
+          "PROJECT",
+          "NASIONAL",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Pemeriksaan NASIONAL gagal: Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "runSndMatch",
+    "variant": "server-error",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Memeriksa feedback SND NASIONAL...",
+        "info"
+      ],
+      [
+        "rpc",
+        "matchSndFeedback",
+        [
+          "PROJECT",
+          "NASIONAL",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Pemeriksaan NASIONAL gagal: Characterized server failure",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "runSndMatch",
+    "variant": "read-success",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Memeriksa feedback SND NASIONAL...",
+        "info"
+      ],
+      [
+        "rpc",
+        "matchSndFeedback",
+        [
+          "PROJECT",
+          "NASIONAL",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Pemeriksaan NASIONAL gagal: Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "runSndProcess",
+    "variant": "no-project",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Belum ada project aktif. Buat atau pilih project terlebih dahulu.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "runSndProcess",
+    "variant": "ready",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Memproses SND NASIONAL. Tunggu hingga selesai.",
+        "info"
+      ],
+      [
+        "rpc",
+        "applySndFeedbackActions",
+        [
+          "PROJECT",
+          "NASIONAL",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Penerapan NASIONAL gagal: Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "runSndProcess",
+    "variant": "dirty",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Masih ada perubahan review yang belum disimpan. Simpan project terlebih dahulu sebelum menerapkan SND.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": true,
+      "saving": false
+    }
+  },
+  {
+    "name": "runSndProcess",
+    "variant": "saving",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Memproses SND NASIONAL. Tunggu hingga selesai.",
+        "info"
+      ],
+      [
+        "rpc",
+        "applySndFeedbackActions",
+        [
+          "PROJECT",
+          "NASIONAL",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Penerapan NASIONAL gagal: Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": true
+    }
+  },
+  {
+    "name": "runSndProcess",
+    "variant": "cancel",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Memproses SND NASIONAL. Tunggu hingga selesai.",
+        "info"
+      ],
+      [
+        "rpc",
+        "applySndFeedbackActions",
+        [
+          "PROJECT",
+          "NASIONAL",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Penerapan NASIONAL gagal: Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "runSndProcess",
+    "variant": "server-error",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Memproses SND NASIONAL. Tunggu hingga selesai.",
+        "info"
+      ],
+      [
+        "rpc",
+        "applySndFeedbackActions",
+        [
+          "PROJECT",
+          "NASIONAL",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Penerapan NASIONAL gagal: Characterized server failure",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "runSndProcess",
+    "variant": "read-success",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Memproses SND NASIONAL. Tunggu hingga selesai.",
+        "info"
+      ],
+      [
+        "rpc",
+        "applySndFeedbackActions",
+        [
+          "PROJECT",
+          "NASIONAL",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Penerapan NASIONAL gagal: Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderSndFeedbackView",
+    "variant": "no-project",
+    "error": "",
+    "trace": [],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderSndFeedbackView",
+    "variant": "ready",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getSndFeedbackSummary",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderSndFeedbackView",
+    "variant": "dirty",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getSndFeedbackSummary",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": true,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderSndFeedbackView",
+    "variant": "saving",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getSndFeedbackSummary",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": true
+    }
+  },
+  {
+    "name": "renderSndFeedbackView",
+    "variant": "cancel",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getSndFeedbackSummary",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderSndFeedbackView",
+    "variant": "server-error",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getSndFeedbackSummary",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderSndFeedbackView",
+    "variant": "read-success",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getSndFeedbackSummary",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "markSndNotNeeded",
+    "variant": "no-project",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Belum ada project aktif. Buat atau pilih project terlebih dahulu.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "markSndNotNeeded",
+    "variant": "ready",
+    "error": "",
+    "trace": [
+      [
+        "confirm",
+        "SND tidak diperlukan",
+        "Keputusan ini akan disimpan di audit trail dan project akan menganggap SND sebagai NOT_REQUIRED.",
+        "Pastikan memang tidak ada feedback operasional yang harus diproses.",
+        "Tandai Tidak Perlu SND"
+      ],
+      [
+        "rpc",
+        "markSndNotRequired",
+        [
+          "PROJECT",
+          "Ditandai manual dari SND Feedback workspace.",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "markSndNotNeeded",
+    "variant": "dirty",
+    "error": "",
+    "trace": [
+      [
+        "confirm",
+        "SND tidak diperlukan",
+        "Keputusan ini akan disimpan di audit trail dan project akan menganggap SND sebagai NOT_REQUIRED.",
+        "Pastikan memang tidak ada feedback operasional yang harus diproses.",
+        "Tandai Tidak Perlu SND"
+      ],
+      [
+        "rpc",
+        "markSndNotRequired",
+        [
+          "PROJECT",
+          "Ditandai manual dari SND Feedback workspace.",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": true,
+      "saving": false
+    }
+  },
+  {
+    "name": "markSndNotNeeded",
+    "variant": "saving",
+    "error": "",
+    "trace": [
+      [
+        "confirm",
+        "SND tidak diperlukan",
+        "Keputusan ini akan disimpan di audit trail dan project akan menganggap SND sebagai NOT_REQUIRED.",
+        "Pastikan memang tidak ada feedback operasional yang harus diproses.",
+        "Tandai Tidak Perlu SND"
+      ],
+      [
+        "rpc",
+        "markSndNotRequired",
+        [
+          "PROJECT",
+          "Ditandai manual dari SND Feedback workspace.",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": true
+    }
+  },
+  {
+    "name": "markSndNotNeeded",
+    "variant": "cancel",
+    "error": "",
+    "trace": [
+      [
+        "confirm",
+        "SND tidak diperlukan",
+        "Keputusan ini akan disimpan di audit trail dan project akan menganggap SND sebagai NOT_REQUIRED.",
+        "Pastikan memang tidak ada feedback operasional yang harus diproses.",
+        "Tandai Tidak Perlu SND"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "markSndNotNeeded",
+    "variant": "server-error",
+    "error": "",
+    "trace": [
+      [
+        "confirm",
+        "SND tidak diperlukan",
+        "Keputusan ini akan disimpan di audit trail dan project akan menganggap SND sebagai NOT_REQUIRED.",
+        "Pastikan memang tidak ada feedback operasional yang harus diproses.",
+        "Tandai Tidak Perlu SND"
+      ],
+      [
+        "rpc",
+        "markSndNotRequired",
+        [
+          "PROJECT",
+          "Ditandai manual dari SND Feedback workspace.",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Gagal: Characterized server failure",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "markSndNotNeeded",
+    "variant": "read-success",
+    "error": "",
+    "trace": [
+      [
+        "confirm",
+        "SND tidak diperlukan",
+        "Keputusan ini akan disimpan di audit trail dan project akan menganggap SND sebagai NOT_REQUIRED.",
+        "Pastikan memang tidak ada feedback operasional yang harus diproses.",
+        "Tandai Tidak Perlu SND"
+      ],
+      [
+        "rpc",
+        "markSndNotRequired",
+        [
+          "PROJECT",
+          "Ditandai manual dari SND Feedback workspace.",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "finalizeReviewed",
+    "variant": "no-project",
+    "error": "",
+    "trace": [],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "finalizeReviewed",
+    "variant": "ready",
+    "error": "",
+    "trace": [
+      [
+        "navigate",
+        "finalization"
+      ],
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "\n\n      <div class=\"empty-state\">\n\n        <div class=\"empty-icon\">\n          <i class=\"bi bi-bar-chart\"></i>\n        </div>\n\n        <strong\n          style=\"\n            display:block;\n            color:#425166;\n          \"\n        >\n          Gagal memuat status finalization\n        </strong>\n\n        <div\n          style=\"\n            margin-top:4px;\n            font-size:9px;\n          \"\n        >\n          \n        </div>\n\n      </div>\n\n    ",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        true
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "finalizeReviewed",
+    "variant": "dirty",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Simpan perubahan sebelum Finalization.",
+        "warning"
+      ],
+      [
+        "confirm",
+        "Perubahan belum tersimpan",
+        "Finalization hanya menggunakan data yang sudah disimpan.",
+        "Klik Save terlebih dahulu.",
+        "Mengerti"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": true,
+      "saving": false
+    }
+  },
+  {
+    "name": "finalizeReviewed",
+    "variant": "saving",
+    "error": "",
+    "trace": [
+      [
+        "navigate",
+        "finalization"
+      ],
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "\n\n      <div class=\"empty-state\">\n\n        <div class=\"empty-icon\">\n          <i class=\"bi bi-bar-chart\"></i>\n        </div>\n\n        <strong\n          style=\"\n            display:block;\n            color:#425166;\n          \"\n        >\n          Gagal memuat status finalization\n        </strong>\n\n        <div\n          style=\"\n            margin-top:4px;\n            font-size:9px;\n          \"\n        >\n          \n        </div>\n\n      </div>\n\n    ",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        true
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": true
+    }
+  },
+  {
+    "name": "finalizeReviewed",
+    "variant": "cancel",
+    "error": "",
+    "trace": [
+      [
+        "navigate",
+        "finalization"
+      ],
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "\n\n      <div class=\"empty-state\">\n\n        <div class=\"empty-icon\">\n          <i class=\"bi bi-bar-chart\"></i>\n        </div>\n\n        <strong\n          style=\"\n            display:block;\n            color:#425166;\n          \"\n        >\n          Gagal memuat status finalization\n        </strong>\n\n        <div\n          style=\"\n            margin-top:4px;\n            font-size:9px;\n          \"\n        >\n          \n        </div>\n\n      </div>\n\n    ",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        true
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "finalizeReviewed",
+    "variant": "server-error",
+    "error": "",
+    "trace": [
+      [
+        "navigate",
+        "finalization"
+      ],
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "\n\n      <div class=\"empty-state\">\n\n        <div class=\"empty-icon\">\n          <i class=\"bi bi-bar-chart\"></i>\n        </div>\n\n        <strong\n          style=\"\n            display:block;\n            color:#425166;\n          \"\n        >\n          Gagal memuat status finalization\n        </strong>\n\n        <div\n          style=\"\n            margin-top:4px;\n            font-size:9px;\n          \"\n        >\n          Characterized server failure\n        </div>\n\n      </div>\n\n    ",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        true
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "finalizeReviewed",
+    "variant": "read-success",
+    "error": "",
+    "trace": [
+      [
+        "navigate",
+        "finalization"
+      ],
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "<div class=\"finalization-checklist\"><div class=\"finalization-item unmet\"><div class=\"finalization-item-icon\"><i class=\"bi bi-exclamation-lg\"></i></div><div class=\"finalization-item-copy\"><div class=\"finalization-item-title\">Review</div><div class=\"finalization-item-detail\">Pending review</div></div><div class=\"finalization-item-side\"><span class=\"finalization-state-badge\">PERLU TINDAKAN</span><button type=\"button\" class=\"small-action finalization-action\" onclick=\"openFinalizationActionV12_('review')\">Open review <i class=\"bi bi-arrow-right\"></i></button></div></div></div>",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "<div class=\"finalization-summary-box blocked\"><i class=\"bi bi-exclamation-triangle-fill\"></i><div><strong>1 pemeriksaan masih perlu diselesaikan</strong>Buka item di atas untuk melihat tindakan yang diperlukan.</div></div>",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        true
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderResumeBranchView",
+    "variant": "no-project",
+    "error": "",
+    "trace": [],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderResumeBranchView",
+    "variant": "ready",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getResumeBranchSummary",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "\n\n      <div class=\"empty-state\">\n\n        <div class=\"empty-icon\">\n          <i class=\"bi bi-bar-chart\"></i>\n        </div>\n\n        <strong\n          style=\"\n            display:block;\n            color:#425166;\n          \"\n        >\n          Belum ada data\n        </strong>\n\n        <div\n          style=\"\n            margin-top:4px;\n            font-size:9px;\n          \"\n        >\n          Selesaikan review dan SND terlebih dahulu.\n        </div>\n\n      </div>\n\n    ",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderResumeBranchView",
+    "variant": "dirty",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getResumeBranchSummary",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "\n\n      <div class=\"empty-state\">\n\n        <div class=\"empty-icon\">\n          <i class=\"bi bi-bar-chart\"></i>\n        </div>\n\n        <strong\n          style=\"\n            display:block;\n            color:#425166;\n          \"\n        >\n          Belum ada data\n        </strong>\n\n        <div\n          style=\"\n            margin-top:4px;\n            font-size:9px;\n          \"\n        >\n          Selesaikan review dan SND terlebih dahulu.\n        </div>\n\n      </div>\n\n    ",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": true,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderResumeBranchView",
+    "variant": "saving",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getResumeBranchSummary",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "\n\n      <div class=\"empty-state\">\n\n        <div class=\"empty-icon\">\n          <i class=\"bi bi-bar-chart\"></i>\n        </div>\n\n        <strong\n          style=\"\n            display:block;\n            color:#425166;\n          \"\n        >\n          Belum ada data\n        </strong>\n\n        <div\n          style=\"\n            margin-top:4px;\n            font-size:9px;\n          \"\n        >\n          Selesaikan review dan SND terlebih dahulu.\n        </div>\n\n      </div>\n\n    ",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": true
+    }
+  },
+  {
+    "name": "renderResumeBranchView",
+    "variant": "cancel",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getResumeBranchSummary",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "\n\n      <div class=\"empty-state\">\n\n        <div class=\"empty-icon\">\n          <i class=\"bi bi-bar-chart\"></i>\n        </div>\n\n        <strong\n          style=\"\n            display:block;\n            color:#425166;\n          \"\n        >\n          Belum ada data\n        </strong>\n\n        <div\n          style=\"\n            margin-top:4px;\n            font-size:9px;\n          \"\n        >\n          Selesaikan review dan SND terlebih dahulu.\n        </div>\n\n      </div>\n\n    ",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderResumeBranchView",
+    "variant": "server-error",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getResumeBranchSummary",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "\n\n      <div class=\"empty-state\">\n\n        <div class=\"empty-icon\">\n          <i class=\"bi bi-bar-chart\"></i>\n        </div>\n\n        <strong\n          style=\"\n            display:block;\n            color:#425166;\n          \"\n        >\n          Gagal memuat Resume Branch\n        </strong>\n\n        <div\n          style=\"\n            margin-top:4px;\n            font-size:9px;\n          \"\n        >\n          Characterized server failure\n        </div>\n\n      </div>\n\n    ",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderResumeBranchView",
+    "variant": "read-success",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getResumeBranchSummary",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "<div class=\"resume-title\">Resume</div><div class=\"workbook-scroll\"><table class=\"workbook-matrix\"><thead><tr><th>BRANCH</th><th>P</th><th>TOTAL</th></tr><tr><th></th><th>Product</th><th></th></tr></thead><tbody><tr class=\"resume-section-row\"><td colspan=\"3\">NASIONAL</td></tr><tr><td class=\"identity\">B</td><td>5</td><td>5</td></tr><tr class=\"resume-section-row titip\"><td colspan=\"3\">TOKO TITIP</td></tr><tr class=\"resume-grand\"><td>GRAND TOTAL</td><td>5</td><td>5</td></tr></tbody></table></div>",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "Resume • 1 PLU",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "confirmResumeBranch",
+    "variant": "no-project",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Belum ada project aktif. Buat atau pilih project terlebih dahulu.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "confirmResumeBranch",
+    "variant": "ready",
+    "error": "",
+    "trace": [
+      [
+        "confirm",
+        "Konfirmasi Resume Branch",
+        "Resume Branch Final akan dibuat dari hasil post-SND dan dijadikan checkpoint sebelum finalization.",
+        "",
+        "Konfirmasi Resume"
+      ],
+      [
+        "rpc",
+        "markResumeReviewed",
+        [
+          "PROJECT",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "confirmResumeBranch",
+    "variant": "dirty",
+    "error": "",
+    "trace": [
+      [
+        "confirm",
+        "Konfirmasi Resume Branch",
+        "Resume Branch Final akan dibuat dari hasil post-SND dan dijadikan checkpoint sebelum finalization.",
+        "",
+        "Konfirmasi Resume"
+      ],
+      [
+        "rpc",
+        "markResumeReviewed",
+        [
+          "PROJECT",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": true,
+      "saving": false
+    }
+  },
+  {
+    "name": "confirmResumeBranch",
+    "variant": "saving",
+    "error": "",
+    "trace": [
+      [
+        "confirm",
+        "Konfirmasi Resume Branch",
+        "Resume Branch Final akan dibuat dari hasil post-SND dan dijadikan checkpoint sebelum finalization.",
+        "",
+        "Konfirmasi Resume"
+      ],
+      [
+        "rpc",
+        "markResumeReviewed",
+        [
+          "PROJECT",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": true
+    }
+  },
+  {
+    "name": "confirmResumeBranch",
+    "variant": "cancel",
+    "error": "",
+    "trace": [
+      [
+        "confirm",
+        "Konfirmasi Resume Branch",
+        "Resume Branch Final akan dibuat dari hasil post-SND dan dijadikan checkpoint sebelum finalization.",
+        "",
+        "Konfirmasi Resume"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "confirmResumeBranch",
+    "variant": "server-error",
+    "error": "",
+    "trace": [
+      [
+        "confirm",
+        "Konfirmasi Resume Branch",
+        "Resume Branch Final akan dibuat dari hasil post-SND dan dijadikan checkpoint sebelum finalization.",
+        "",
+        "Konfirmasi Resume"
+      ],
+      [
+        "rpc",
+        "markResumeReviewed",
+        [
+          "PROJECT",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Gagal: Characterized server failure",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "confirmResumeBranch",
+    "variant": "read-success",
+    "error": "",
+    "trace": [
+      [
+        "confirm",
+        "Konfirmasi Resume Branch",
+        "Resume Branch Final akan dibuat dari hasil post-SND dan dijadikan checkpoint sebelum finalization.",
+        "",
+        "Konfirmasi Resume"
+      ],
+      [
+        "rpc",
+        "markResumeReviewed",
+        [
+          "PROJECT",
+          "Dashboard User"
+        ]
+      ],
+      [
+        "status",
+        "Characterized server response",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderFinalizationView",
+    "variant": "no-project",
+    "error": "",
+    "trace": [],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderFinalizationView",
+    "variant": "ready",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "\n\n      <div class=\"empty-state\">\n\n        <div class=\"empty-icon\">\n          <i class=\"bi bi-bar-chart\"></i>\n        </div>\n\n        <strong\n          style=\"\n            display:block;\n            color:#425166;\n          \"\n        >\n          Gagal memuat status finalization\n        </strong>\n\n        <div\n          style=\"\n            margin-top:4px;\n            font-size:9px;\n          \"\n        >\n          \n        </div>\n\n      </div>\n\n    ",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        true
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderFinalizationView",
+    "variant": "dirty",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "\n\n      <div class=\"empty-state\">\n\n        <div class=\"empty-icon\">\n          <i class=\"bi bi-bar-chart\"></i>\n        </div>\n\n        <strong\n          style=\"\n            display:block;\n            color:#425166;\n          \"\n        >\n          Gagal memuat status finalization\n        </strong>\n\n        <div\n          style=\"\n            margin-top:4px;\n            font-size:9px;\n          \"\n        >\n          \n        </div>\n\n      </div>\n\n    ",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        true
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": true,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderFinalizationView",
+    "variant": "saving",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "\n\n      <div class=\"empty-state\">\n\n        <div class=\"empty-icon\">\n          <i class=\"bi bi-bar-chart\"></i>\n        </div>\n\n        <strong\n          style=\"\n            display:block;\n            color:#425166;\n          \"\n        >\n          Gagal memuat status finalization\n        </strong>\n\n        <div\n          style=\"\n            margin-top:4px;\n            font-size:9px;\n          \"\n        >\n          \n        </div>\n\n      </div>\n\n    ",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        true
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": true
+    }
+  },
+  {
+    "name": "renderFinalizationView",
+    "variant": "cancel",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "\n\n      <div class=\"empty-state\">\n\n        <div class=\"empty-icon\">\n          <i class=\"bi bi-bar-chart\"></i>\n        </div>\n\n        <strong\n          style=\"\n            display:block;\n            color:#425166;\n          \"\n        >\n          Gagal memuat status finalization\n        </strong>\n\n        <div\n          style=\"\n            margin-top:4px;\n            font-size:9px;\n          \"\n        >\n          \n        </div>\n\n      </div>\n\n    ",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        true
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderFinalizationView",
+    "variant": "server-error",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "\n\n      <div class=\"empty-state\">\n\n        <div class=\"empty-icon\">\n          <i class=\"bi bi-bar-chart\"></i>\n        </div>\n\n        <strong\n          style=\"\n            display:block;\n            color:#425166;\n          \"\n        >\n          Gagal memuat status finalization\n        </strong>\n\n        <div\n          style=\"\n            margin-top:4px;\n            font-size:9px;\n          \"\n        >\n          Characterized server failure\n        </div>\n\n      </div>\n\n    ",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        true
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "renderFinalizationView",
+    "variant": "read-success",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "<div class=\"finalization-checklist\"><div class=\"finalization-item unmet\"><div class=\"finalization-item-icon\"><i class=\"bi bi-exclamation-lg\"></i></div><div class=\"finalization-item-copy\"><div class=\"finalization-item-title\">Review</div><div class=\"finalization-item-detail\">Pending review</div></div><div class=\"finalization-item-side\"><span class=\"finalization-state-badge\">PERLU TINDAKAN</span><button type=\"button\" class=\"small-action finalization-action\" onclick=\"openFinalizationActionV12_('review')\">Open review <i class=\"bi bi-arrow-right\"></i></button></div></div></div>",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "<div class=\"finalization-summary-box blocked\"><i class=\"bi bi-exclamation-triangle-fill\"></i><div><strong>1 pemeriksaan masih perlu diselesaikan</strong>Buka item di atas untuk melihat tindakan yang diperlukan.</div></div>",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        true
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "finalizeProjectNow",
+    "variant": "no-project",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Belum ada project aktif. Buat atau pilih project terlebih dahulu.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false
+    }
+  },
+  {
+    "name": "finalizeProjectNow",
+    "variant": "ready",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ],
+      [
+        "status",
+        "Gagal membaca Finalization checklist.",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "<i class=\"bi bi-flag-fill\"></i> FINALIZE PROJECT",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false,
+      "finalizing": false
+    }
+  },
+  {
+    "name": "finalizeProjectNow",
+    "variant": "dirty",
+    "error": "",
+    "trace": [
+      [
+        "status",
+        "Masih ada perubahan yang belum disimpan. Save terlebih dahulu sebelum Finalize.",
+        "warning"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": true,
+      "saving": false
+    }
+  },
+  {
+    "name": "finalizeProjectNow",
+    "variant": "saving",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ],
+      [
+        "status",
+        "Gagal membaca Finalization checklist.",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "<i class=\"bi bi-flag-fill\"></i> FINALIZE PROJECT",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": true,
+      "finalizing": false
+    }
+  },
+  {
+    "name": "finalizeProjectNow",
+    "variant": "cancel",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ],
+      [
+        "status",
+        "Gagal membaca Finalization checklist.",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "<i class=\"bi bi-flag-fill\"></i> FINALIZE PROJECT",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false,
+      "finalizing": false
+    }
+  },
+  {
+    "name": "finalizeProjectNow",
+    "variant": "server-error",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ],
+      [
+        "status",
+        "Finalize gagal: Characterized server failure",
+        "danger"
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "<i class=\"bi bi-flag-fill\"></i> FINALIZE PROJECT",
+        "",
+        false
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false,
+      "finalizing": false
+    }
+  },
+  {
+    "name": "finalizeProjectNow",
+    "variant": "read-success",
+    "error": "",
+    "trace": [
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ],
+      [
+        "status",
+        "Finalization masih BLOCKED. Baca alasan pada checklist.",
+        "warning"
+      ],
+      [
+        "rpc",
+        "getFinalizationStatus",
+        [
+          "PROJECT"
+        ]
+      ]
+    ],
+    "timers": 0,
+    "nodes": [
+      [
+        "finalizationChecklist",
+        "<div class=\"finalization-checklist\"><div class=\"finalization-item unmet\"><div class=\"finalization-item-icon\"><i class=\"bi bi-exclamation-lg\"></i></div><div class=\"finalization-item-copy\"><div class=\"finalization-item-title\">Review</div><div class=\"finalization-item-detail\">Pending review</div></div><div class=\"finalization-item-side\"><span class=\"finalization-state-badge\">PERLU TINDAKAN</span><button type=\"button\" class=\"small-action finalization-action\" onclick=\"openFinalizationActionV12_('review')\">Open review <i class=\"bi bi-arrow-right\"></i></button></div></div></div>",
+        "",
+        false
+      ],
+      [
+        "finalizationReasons",
+        "<div class=\"finalization-summary-box blocked\"><i class=\"bi bi-exclamation-triangle-fill\"></i><div><strong>1 pemeriksaan masih perlu diselesaikan</strong>Buka item di atas untuk melihat tindakan yang diperlukan.</div></div>",
+        "",
+        false
+      ],
+      [
+        "btnFinalizeProject",
+        "<i class=\"bi bi-flag-fill\"></i> FINALIZE PROJECT",
+        "",
+        true
+      ],
+      [
+        "resumeBranchTableContainer",
+        "",
+        "",
+        false
+      ],
+      [
+        "resumeBranchMeta",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileNasional",
+        "",
+        "",
+        false
+      ],
+      [
+        "sndFeedbackFileTitip",
+        "",
+        "",
+        false
+      ]
+    ],
+    "flags": {
+      "dirty": false,
+      "saving": false,
+      "finalizing": false
+    }
+  },
+  {
+    "stage": "CALCULATION",
+    "hasRows": false,
+    "trace": [
+      [
+        "status",
+        "Belum ada hasil Calculation untuk didownload.",
+        "warning"
+      ]
+    ]
+  },
+  {
+    "stage": "CALCULATION",
+    "hasRows": true,
+    "trace": [
+      [
+        "xlsx",
+        "NPlus_Promo_CALCULATION.xlsx",
+        {
+          "sheets": [
+            {
+              "name": "B",
+              "rows": [
+                [
+                  "BRANCH B"
+                ],
+                [
+                  "METRIC",
+                  "P - Product"
+                ],
+                [
+                  "STEP 1 - MEDIAN ASQ",
+                  0
+                ],
+                [
+                  "STEP 1 - MAX ASQ",
+                  0
+                ],
+                [
+                  "GROWTH",
+                  0
+                ],
+                [
+                  "STEP 2 - MIN N+ CONTRIB",
+                  0
+                ],
+                [
+                  "MEDIAN N+ CONTRIB",
+                  0
+                ],
+                [
+                  "MAX N+ CONTRIB",
+                  0
+                ],
+                [
+                  "TOKO ASQ >0",
+                  0
+                ],
+                [
+                  "TOKO AKTIF",
+                  0
+                ],
+                [
+                  "%RATIO",
+                  0
+                ],
+                [
+                  "STEP 3 - MIN SPD CABANG",
+                  0
+                ],
+                [
+                  "AVG SPD CABANG",
+                  0
+                ],
+                [
+                  "MAX QTY",
+                  5
+                ],
+                [
+                  "TOTAL",
+                  5
+                ],
+                [
+                  "DEVIASI",
+                  0
+                ],
+                [
+                  "GAP",
+                  0
+                ],
+                [],
+                [
+                  "Range sales",
+                  "Jenis",
+                  "Type",
+                  "SPD",
+                  "HK",
+                  "Tanggal_buka",
+                  "Kd Branch",
+                  "Kd Store",
+                  "Nama Store",
+                  "P - Product",
+                  "",
+                  "",
+                  "",
+                  "",
+                  ""
+                ],
+                [
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "ASQ",
+                  "CONT % ASQ",
+                  "Target Qty",
+                  "N+ By Contrib",
+                  "Matrix N+",
+                  "N+ Final"
+                ],
+                [
+                  "HIGH",
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  "B",
+                  "S",
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  5
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        "status",
+        "Excel Calculation berhasil dibuat: 1 sheet branch.",
+        "success"
+      ]
+    ]
+  },
+  {
+    "stage": "ALL",
+    "hasRows": false,
+    "trace": [
+      [
+        "status",
+        "Belum ada data untuk ALL.",
+        "warning"
+      ]
+    ]
+  },
+  {
+    "stage": "ALL",
+    "hasRows": true,
+    "trace": [
+      [
+        "xlsx",
+        "NPlus_Promo_ALL.xlsx",
+        {
+          "sheets": [
+            {
+              "name": "ALL",
+              "rows": [
+                [
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "NILAI N+ FINAL AKTIF"
+                ],
+                [
+                  "Deskripsi",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "Product"
+                ],
+                [
+                  "Deviasi",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  0
+                ],
+                [
+                  "Gap",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  5
+                ],
+                [
+                  "Target OGM",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  ""
+                ],
+                [
+                  "Total qty toko titip",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  0
+                ],
+                [
+                  "Total qty toko reguler",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  5
+                ],
+                [
+                  "C2",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  ""
+                ],
+                [
+                  "Max qty N+",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  5
+                ],
+                [
+                  "Min qty N+",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  "",
+                  5
+                ],
+                [
+                  "Range sales",
+                  "Jenis",
+                  "Type",
+                  "SPD",
+                  "HK",
+                  "Tanggal_buka",
+                  "Kd Branch",
+                  "Kd Store",
+                  "Nama Store",
+                  "P"
+                ],
+                [
+                  "HIGH",
+                  null,
+                  null,
+                  null,
+                  null,
+                  null,
+                  "B",
+                  "S",
+                  null,
+                  5
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        "status",
+        "Excel ALL berhasil dibuat.",
+        "success"
+      ]
+    ]
+  },
+  {
+    "stage": "NAS_TITIP",
+    "hasRows": false,
+    "trace": [
+      [
+        "status",
+        "Belum ada data Nasional/Titip.",
+        "warning"
+      ]
+    ]
+  },
+  {
+    "stage": "NAS_TITIP",
+    "hasRows": true,
+    "trace": [
+      [
+        "xlsx",
+        "NPlus_Promo_-_NASIONAL_HIGH_SETTING_-.xlsx",
+        {
+          "sheets": [
+            {
+              "name": "NASIONAL_HIGH",
+              "rows": [
+                [
+                  "Range Sales",
+                  "Rank",
+                  "Area",
+                  "Periode Setting",
+                  "Jenis",
+                  "Type",
+                  "SPD",
+                  "HK",
+                  "Kd Branch",
+                  "Kd Store",
+                  "Nama Store",
+                  "P - Product"
+                ],
+                [
+                  "HIGH",
+                  "",
+                  "NASIONAL",
+                  "-",
+                  "",
+                  "",
+                  0,
+                  "",
+                  "B",
+                  "S",
+                  "",
+                  5
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        "status",
+        "Export per Range Sales dibuat: 1 file. Nama file memuat periode promo dan periode setting.",
+        "success"
+      ]
+    ]
+  },
+  {
+    "stage": "RESUME",
+    "hasRows": false,
+    "trace": [
+      [
+        "rpc",
+        "getResumeBranchSummary",
+        [
+          "PROJECT"
+        ]
+      ],
+      [
+        "status",
+        "Characterized server response",
+        "warning"
+      ]
+    ]
+  },
+  {
+    "stage": "RESUME",
+    "hasRows": true,
+    "trace": [
+      [
+        "rpc",
+        "getResumeBranchSummary",
+        [
+          "PROJECT"
+        ]
+      ],
+      [
+        "status",
+        "Characterized server response",
+        "warning"
+      ]
+    ]
+  },
+  {
+    "stage": "UNKNOWN",
+    "hasRows": false,
+    "trace": [
+      [
+        "status",
+        "Jenis download stage tidak dikenali.",
+        "warning"
+      ]
+    ]
+  },
+  {
+    "stage": "UNKNOWN",
+    "hasRows": true,
+    "trace": [
+      [
+        "status",
+        "Jenis download stage tidak dikenali.",
+        "warning"
+      ]
+    ]
+  },
+  {
+    "sort": "nFinal",
+    "value": {
+      "P": {
+        "key": "nFinal",
+        "direction": "desc"
+      }
+    },
+    "timers": 1
+  },
+  {
+    "sort": "nFinal",
+    "value": {
+      "P": {
+        "key": "nFinal",
+        "direction": "asc"
+      }
+    },
+    "timers": 2
+  },
+  {
+    "sort": "kdStore",
+    "value": {
+      "P": {
+        "key": "kdStore",
+        "direction": "asc"
+      }
+    },
+    "timers": 3
+  },
+  {
+    "sort": "kdStore",
+    "value": {
+      "P": {
+        "key": "kdStore",
+        "direction": "desc"
+      }
+    },
+    "timers": 4
+  }
+]

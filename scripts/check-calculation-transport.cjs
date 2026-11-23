@@ -198,6 +198,7 @@ function inlineScripts(html) {
     'compressCalculationPayloadV51_',
     'decompressCalculationResultV53_',
     'expandCalculationResponseV49_',
+    'mapCalculationResponseRowsV49_',
     'materializeCalculationResultV48_', 'recoverCalculationResultV48_',
     'callCalculationEndpointV48_', 'runCalculationPayloadV48_'
   ]);
@@ -237,8 +238,30 @@ function inlineScripts(html) {
     JSON.parse(JSON.stringify(backendContext.compactCalculationResponseV49_(representativeResponse)))
   )));
   assert.deepEqual(dictionaryExpanded, representativeResponse, 'Dictionary transport changed calculation records');
+  const deferredCompact = JSON.parse(JSON.stringify(backendContext.compactCalculationResponseV49_(representativeResponse)));
+  assert.equal(frontendContext.expandCalculationResponseV49_(deferredCompact, true), deferredCompact,
+    'Deferred compact response was expanded before row mapping');
+  const deferredMapped = frontendContext.mapCalculationResponseRowsV49_(deferredCompact, record => ({
+    id:record.recordId, branch:record.branch, plu:record.plu, spd:record.spd
+  }));
+  assert.deepEqual(JSON.parse(JSON.stringify(deferredMapped)), representativeResponse.records.map(record => ({
+    id:record.recordId, branch:record.branch, plu:record.plu, spd:record.spd
+  })), 'Deferred compact rows changed values during direct mapping');
+  assert.equal(Object.prototype.hasOwnProperty.call(deferredCompact, 'recordRows'), false,
+    'Deferred compact arrays were not released after mapping');
+  const deferredRegular = { success:true, records:[{ recordId:'R4', label:'regular' }] };
+  const regularMapped = frontendContext.mapCalculationResponseRowsV49_(deferredRegular, record => record.recordId);
+  assert.deepEqual(JSON.parse(JSON.stringify(regularMapped)), ['R4']);
+  assert.equal(Object.prototype.hasOwnProperty.call(deferredRegular, 'records'), false,
+    'Uncompressed source records were not released after mapping');
   const directExpanded = JSON.parse(JSON.stringify(await frontendContext.materializeCalculationResultV48_(directCompact, 'P')));
   assert.deepEqual(directExpanded, mediumResponse, 'Direct compact response was not restored');
+  const directDeferred = await frontendContext.materializeCalculationResultV48_(
+    JSON.parse(JSON.stringify(backendContext.compactCalculationResponseV49_(mediumResponse))), 'P', true
+  );
+  assert.equal(directDeferred.recordTransport, 'COMPACT_ROWS_V49');
+  assert.equal(Object.prototype.hasOwnProperty.call(directDeferred, 'records'), false,
+    'Direct compact result was expanded despite deferred mapping');
   const compressedExpanded = JSON.parse(JSON.stringify(await frontendContext.materializeCalculationResultV48_(compressedStaged, 'P')));
   assert.deepEqual(compressedExpanded, largeResponse, 'Compressed result response was not restored');
   const compressedChunkCalls = [];

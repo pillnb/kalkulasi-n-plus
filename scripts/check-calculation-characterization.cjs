@@ -9,7 +9,7 @@ const {
 
 const fixtureDir = path.join(ROOT, 'scripts', 'fixtures');
 const input = JSON.parse(fs.readFileSync(path.join(fixtureDir, 'calculation-characterization-input.json'), 'utf8'));
-const expected = JSON.parse(fs.readFileSync(path.join(fixtureDir, 'calculation-characterization-expected.json'), 'utf8'));
+const expected = JSON.parse(fs.readFileSync(path.join(fixtureDir, 'calculation-characterization-expected-v84.json'), 'utf8'));
 assert.equal(input.version, expected.version);
 assert.equal(input.scenarios.length, expected.scenarios.length);
 

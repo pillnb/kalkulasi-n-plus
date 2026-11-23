@@ -1,0 +1,6 @@
+# Only production sources belong in the Apps Script project.
+**/**
+!appsscript.json
+!Index.html
+!Code.js
+!CalculationCore.js

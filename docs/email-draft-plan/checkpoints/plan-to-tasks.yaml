@@ -1,0 +1,96 @@
+metadata:
+  generated: "2026-11-02"
+  source_plan: "docs/email-draft-plan/plan.md"
+  target_tasks: "Task checklist di docs/email-draft-plan/plan.md"
+
+summary:
+  total_plan_items: 6
+  covered_plan_items: 6
+  missing_plan_items: 0
+  coverage_percentage: 100.0
+  total_tasks_generated: 9
+  orphan_tasks: 0
+
+phases:
+  - phase_id: "Phase-1"
+    phase_name: "Prasyarat dan proof-of-concept"
+    items:
+      - item_id: "1.1"
+        description: "Membuktikan OAuth dan kepemilikan draft per-user"
+        tasks:
+          - task_id: "T001"
+            description: "Buktikan OAuth Gmail Compose dan pembuatan draft per-user"
+          - task_id: "T002"
+            description: "Verifikasi dampak mode akses dan izin data deployment"
+  - phase_id: "Phase-2"
+    phase_name: "Konfigurasi template dan generator lampiran"
+    items:
+      - item_id: "2.1"
+        description: "Menyediakan editor template promosi"
+        tasks:
+          - task_id: "T003"
+            description: "Tambahkan editor, preview, dan indikator simpan di Index.html"
+          - task_id: "T004"
+            description: "Tambahkan persistensi template bersama di Code.js"
+      - item_id: "2.2"
+        description: "Mengekstrak builder Excel yang dapat dipakai ulang"
+        tasks:
+          - task_id: "T005"
+            description: "Ekstrak builder empat workbook dari Index.html"
+  - phase_id: "Phase-3"
+    phase_name: "Pengalaman membuat draft"
+    items:
+      - item_id: "3.1"
+        description: "Menambahkan tindakan setelah finalisasi"
+        tasks:
+          - task_id: "T006"
+            description: "Tambahkan tombol dan guard status finalisasi di Index.html"
+      - item_id: "3.2"
+        description: "Membuat dan membuka draft Gmail"
+        tasks:
+          - task_id: "T007"
+            description: "Buat draft per-user dengan empat attachment dan buka draft"
+          - task_id: "T008"
+            description: "Tangani ukuran, progres, auth/API/popup, dan retry"
+  - phase_id: "Phase-4"
+    phase_name: "Validasi dan rilis"
+    items:
+      - item_id: "4.1"
+        description: "Validasi alur dan konfigurasi deployment"
+        tasks:
+          - task_id: "T009"
+            description: "Validasi end-to-end dan dokumentasikan deployment OAuth"
+
+missing_plan_items: []
+orphan_tasks: []
+upstream_trace:
+  - plan_item: "1.1"
+    source_requirements: ["REQ-004", "REQ-006"]
+    tasks: ["T001", "T002"]
+    full_trace: "REQ-004,REQ-006 → Phase-1.1 → T001,T002"
+  - plan_item: "2.1"
+    source_requirements: ["REQ-003", "REQ-005", "REQ-006"]
+    tasks: ["T003", "T004"]
+    full_trace: "REQ-003,REQ-005,REQ-006 → Phase-2.1 → T003,T004"
+  - plan_item: "2.2"
+    source_requirements: ["REQ-002", "REQ-006"]
+    tasks: ["T005"]
+    full_trace: "REQ-002,REQ-006 → Phase-2.2 → T005"
+  - plan_item: "3.1"
+    source_requirements: ["REQ-001", "REQ-006"]
+    tasks: ["T006"]
+    full_trace: "REQ-001,REQ-006 → Phase-3.1 → T006"
+  - plan_item: "3.2"
+    source_requirements: ["REQ-002", "REQ-004", "REQ-005", "REQ-006"]
+    tasks: ["T007", "T008"]
+    full_trace: "REQ-002,REQ-004,REQ-005,REQ-006 → Phase-3.2 → T007,T008"
+  - plan_item: "4.1"
+    source_requirements: ["REQ-001", "REQ-002", "REQ-003", "REQ-004", "REQ-005", "REQ-006"]
+    tasks: ["T009"]
+    full_trace: "REQ-001..REQ-006 → Phase-4.1 → T009"
+
+validation:
+  passed: true
+  errors: []
+  warnings:
+    - "T001/T002 adalah gate; task implementasi integrasi tidak boleh melampaui gate bila autentikasi per-user gagal."

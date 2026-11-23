@@ -1,0 +1,74 @@
+[
+  {
+    "name": "saveProjectLiteV60_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "summary60_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "overrideRows60_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "metaRows60_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "baselineRows60_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "isReviewResolved",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "hasReviewC2Mismatch",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "reviewRowsV28_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "reviewProductStatsV28_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "enableDetailMatrixFiltersV21_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "medianExportV13_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "pctV4_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "escapeAttrV2_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "normalizeAuditV66_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "summaryFromCollectorV66_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "collectSaveRowV66_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "createSaveCollectorV66_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  },
+  {
+    "name": "startSaveProgressPollingV65_",
+    "proof": "Private lexical function with zero references after previous unreachable functions are removed"
+  }
+]

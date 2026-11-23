@@ -1,0 +1,84 @@
+metadata:
+  generated: "2026-11-02"
+  source_spec: "Permintaan fitur dalam percakapan pengguna"
+  target_plan: "docs/email-draft-plan/plan.md"
+
+summary:
+  total_requirements: 6
+  covered_requirements: 6
+  missing_requirements: 0
+  coverage_percentage: 100.0
+
+requirements:
+  - req_id: "REQ-001"
+    req_description: "Draft hanya dapat dibuat untuk project yang sudah final"
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-3"
+      phase_name: "Pengalaman membuat draft"
+      items:
+        - item_id: "3.1"
+          description: "Tambahkan tindakan setelah finalisasi"
+        - item_id: "4.1"
+          description: "Validasi alur dan konfigurasi deployment"
+  - req_id: "REQ-002"
+    req_description: "Draft menyertakan empat Excel N+ Final sesuai periode setting"
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-2"
+      phase_name: "Konfigurasi template dan generator lampiran"
+      items:
+        - item_id: "2.2"
+          description: "Ekstrak builder Excel yang dapat dipakai ulang"
+        - item_id: "3.2"
+          description: "Membuat dan membuka draft Gmail"
+  - req_id: "REQ-003"
+    req_description: "Template subject/body dapat diedit dan disimpan"
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-2"
+      phase_name: "Konfigurasi template dan generator lampiran"
+      items:
+        - item_id: "2.1"
+          description: "Menyediakan editor template promosi"
+  - req_id: "REQ-004"
+    req_description: "Draft berada di mailbox user, penerima kosong, tidak terkirim, dan terbuka di tab baru"
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-1"
+      phase_name: "Prasyarat dan proof-of-concept"
+      items:
+        - item_id: "1.1"
+          description: "Membuktikan OAuth dan kepemilikan draft per-user"
+        - item_id: "3.2"
+          description: "Membuat dan membuka draft Gmail"
+  - req_id: "REQ-005"
+    req_description: "Subject/body berisi konteks promo"
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-2"
+      phase_name: "Konfigurasi template dan generator lampiran"
+      items:
+        - item_id: "2.1"
+          description: "Menyediakan editor template promosi"
+        - item_id: "3.2"
+          description: "Membuat dan membuka draft Gmail"
+  - req_id: "REQ-006"
+    req_description: "Error autentikasi, pembuatan file/draft, ukuran, dan tab ditampilkan dengan jelas"
+    priority: "P1"
+    plan_mapping:
+      phase: "Phase-3"
+      phase_name: "Pengalaman membuat draft"
+      items:
+        - item_id: "3.2"
+          description: "Membuat dan membuka draft Gmail"
+        - item_id: "4.1"
+          description: "Validasi alur dan konfigurasi deployment"
+
+missing_requirements: []
+orphan_plan_items: []
+validation:
+  passed: true
+  errors: []
+  warnings:
+    - "Proof-of-concept OAuth wajib lulus sebelum implementasi draft production."

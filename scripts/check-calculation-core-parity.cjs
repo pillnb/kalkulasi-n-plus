@@ -12,7 +12,7 @@ const {
 
 const fixtureDir = path.join(ROOT, 'scripts', 'fixtures');
 const input = JSON.parse(fs.readFileSync(path.join(fixtureDir, 'calculation-characterization-input.json'), 'utf8'));
-const expected = JSON.parse(fs.readFileSync(path.join(fixtureDir, 'calculation-characterization-expected.json'), 'utf8'));
+const expected = JSON.parse(fs.readFileSync(path.join(fixtureDir, 'calculation-characterization-expected-v84.json'), 'utf8'));
 const coreSource = fs.readFileSync(path.join(ROOT, 'CalculationCore.js'), 'utf8');
 
 [
