@@ -7416,6 +7416,68 @@
 
 <!-- SCRIPT 01: Configuration, state, shared utilities and core workflows -->
 <script>
+  window.reviewSharedV1_ = window.reviewSharedV1_ || Object.freeze({
+    normalizeUpper: function(value){
+      return String(value == null ? '' : value).trim().toUpperCase();
+    },
+    normalizeUpperWhitespace: function(value){
+      return String(value == null ? '' : value).trim().toUpperCase().replace(/\s+/g, ' ');
+    },
+    isResolvedReview: function(row){
+      if(!row) return false;
+      var review = String(row.reviewStatus == null ? '' : row.reviewStatus).trim().toUpperCase().replace(/_/g, ' ');
+      var status = String(row.status == null ? '' : row.status).trim().toUpperCase().replace(/_/g, ' ');
+      return review === 'RESOLVED' || review === 'CONFIRMED' ||
+        status === 'ADJUSTED' || status === 'FINALIZED';
+    },
+    roundPositiveQuantity: function(value){
+      var number = Number(value);
+      return Number.isFinite(number) && number > 0
+        ? Math.floor(number + .5)
+        : 0;
+    },
+    nullableNumber: function(value){
+      if(value === null || value === undefined || value === '') return null;
+      var number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    },
+    flags: function(row){
+      return Array.isArray(row && row.staticFlags)
+        ? row.staticFlags
+        : (Array.isArray(row && row.anomalyFlags) ? row.anomalyFlags : []);
+    },
+    rowKey: function(row, index){
+      return String(row && row.id || ('ROW_' + index));
+    },
+    decodeKey: function(value){
+      try{
+        return decodeURIComponent(value);
+      }catch(error){
+        return String(value || '');
+      }
+    },
+    escapeText: function(value){
+      return typeof escapeHtml === 'function'
+        ? escapeHtml(value)
+        : String(value == null ? '' : value);
+    },
+    formatNumber: function(value, digits){
+      return typeof formatNumber === 'function'
+        ? formatNumber(value, digits)
+        : String(value == null ? '' : value);
+    },
+    elementById: function(id){
+      return document.getElementById(id);
+    },
+    activeHistoricalLazy: function(appState){
+      var lazy = appState.historicalLazyV88;
+      return lazy && lazy.active &&
+        String(lazy.projectId || '') === String(appState.currentProjectId || '')
+        ? lazy
+        : null;
+    }
+  });
+
   window.ensureXlsxLoadedV1_ = window.ensureXlsxLoadedV1_ || (function () {
     var pending = null;
     var source = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
@@ -11822,20 +11884,32 @@
     openResetModal();
   }
 
-  function confirmResetSession() {
+  window.confirmResetSession = function () {
 
     const confirmBtn = document.getElementById("btnConfirmReset");
     if (confirmBtn) {
       confirmBtn.disabled = true;
       confirmBtn.innerHTML = '<span class="loader"></span> Resetting...';
-    }
+    };
 
     // Stop any pending save watchdog and clear local persistence flags.
     if (typeof saveWatchdog !== "undefined" && saveWatchdog) {
       window.clearTimeout(saveWatchdog);
       saveWatchdog = null;
     }
+    try {
+      if (typeof pendingCreateProjectStorageKeyV79_ !== "undefined") {
+        window.sessionStorage.removeItem(pendingCreateProjectStorageKeyV79_);
+      }
+    } catch (storageError) {
+      console.warn("[RESET SESSION] Temporary browser state could not be cleared.", storageError);
+    }
 
+    state.historicalLazyV88 = null;
+    state.projectResumeInProgressV63 = "";
+    if (window.historicalMatrixV98_ && typeof window.historicalMatrixV98_.reset === "function") {
+      window.historicalMatrixV98_.reset();
+    }
     state.targetDataParsed = null;
     state.processedWorkbook = null;
     state.branches = {};
@@ -11914,6 +11988,7 @@
 
     switchView("overview");
     closeResetModal();
+    state.activeViewV76 = "overview";
 
     showStatus(
       "Tampilan berhasil di-reset. Project yang sudah disimpan tetap aman dan bisa dibuka lagi dari Historical Calculation.",
@@ -11923,7 +11998,7 @@
       window.sessionWorkflowV55_.afterSessionReset();
     }
 
-  }
+  };
 
   // =========================================================
   // HELPERS
@@ -12995,7 +13070,7 @@
           return;
         }
 
-        renderProjectsList(res.projects || []);
+        window.renderProjectsList(res.projects || []);
 
       })
 
@@ -13009,106 +13084,6 @@
       })
 
       .listProjects();
-
-  }
-
-  function renderProjectsList(projects) {
-
-    const container = document.getElementById("projectsListContainer");
-
-    if (!container) return;
-
-    if (!projects.length) {
-
-      container.innerHTML = emptyState(
-        "Belum ada project",
-        "Klik New Project untuk memulai project N+ pertama Anda."
-      );
-
-      return;
-
-    }
-
-    container.innerHTML = projects.map(function (p) {
-
-      const total = Number(p.totalRecords) || 0;
-      const progress = Number(p.reviewProgress) || 0;
-      const isActive = state.currentProjectId === p.projectId;
-      const resumeInProgress = String(state.projectResumeInProgressV63 || "");
-      const isLoading = resumeInProgress === String(p.projectId);
-      const resumeBusy = !!resumeInProgress;
-
-      return `
-
-        <div class="project-card" style="${isActive ? 'border-color:var(--alf-blue);box-shadow:0 0 0 3px rgba(0,84,166,.08);' : ''}">
-
-          <div class="project-card-head">
-
-            <div>
-              <div class="project-card-title">
-                ${escapeHtml(p.promoName || p.projectId)}
-                ${isActive ? '<span class="badge-app badge-finalized" style="margin-left:6px;">ACTIVE</span>' : ''}
-              </div>
-
-              <div class="project-card-sub">
-                ${escapeHtml(p.projectId)} &nbsp;•&nbsp; ${escapeHtml(p.promoType || "-")} &nbsp;•&nbsp;
-                ${escapeHtml(formatPeriodShort(p.periodStart))} – ${escapeHtml(formatPeriodShort(p.periodEnd))}
-                &nbsp;•&nbsp; ${escapeHtml(p.formulaVersion || '-')} / ${escapeHtml(p.ruleVersion || '-')}
-              </div>
-            </div>
-
-            <span class="badge-app ${projectStatusBadgeClass(p.status)}">${escapeHtml(p.status || 'DRAFT')}</span>
-
-          </div>
-
-          <div class="project-card-stats">
-
-            <div class="project-card-stat">
-              <div class="n">${formatNumber(total)}</div>
-              <div class="l">Records</div>
-            </div>
-
-            <div class="project-card-stat">
-              <div class="n" style="color:var(--alf-red);">${formatNumber(p.needReview)}</div>
-              <div class="l">Need Review</div>
-            </div>
-
-            <div class="project-card-stat">
-              <div class="n" style="color:var(--purple);">${formatNumber(p.adjusted)}</div>
-              <div class="l">Adjusted</div>
-            </div>
-
-            <div class="project-card-stat">
-              <div class="n" style="color:var(--alf-blue);">${formatNumber(p.finalized)}</div>
-              <div class="l">Finalized</div>
-            </div>
-
-          </div>
-
-          <div class="project-progress-bar">
-            <div class="project-progress-fill" style="width:${progress}%;"></div>
-          </div>
-
-          <div class="d-flex justify-content-between align-items-center mt-1 gap-2 flex-wrap">
-            <span style="font-size:9px;color:var(--muted);">${formatNumber(progress, 1)}% review progress</span>
-
-            <div class="project-card-actions">
-              <button class="app-btn btn-outline-app project-delete-btn" onclick="deleteHistoricalProject('${escapeJs(p.projectId)}','${escapeJs(p.promoName || p.projectId)}',this)">
-                <i class="bi bi-trash3"></i>
-                Delete
-              </button>
-              <button class="app-btn btn-blue" style="padding:7px 11px;" ${resumeBusy ? 'disabled' : ''} onclick="resumeProject('${escapeJs(p.projectId)}', this)">
-                ${isLoading ? '<span class="loader"></span> Loading...' : '<i class="bi bi-play-circle"></i>'}
-                ${isLoading ? '' : (isActive ? 'Reload' : 'Continue Review')}
-              </button>
-            </div>
-          </div>
-
-        </div>
-
-      `;
-
-    }).join("");
 
   }
 
@@ -14800,9 +14775,7 @@
     (rows||[]).forEach(function(row){
       var key=String(row.branchCode||'')+'||'+String(row.plu||'');
       var group=groups[key];
-      if(!group){
-        group=groups[key]={rows:[],totalFinal:0,targetOgm:null,targetQtyCabang:null};
-      }
+      if(!group)group=groups[key]={rows:[],totalFinal:0,targetOgm:null,targetQtyCabang:null};
       group.rows.push(row);
       group.totalFinal+=Number(row.nFinal)||0;
       if(group.targetOgm===null&&row.targetOgm!==null&&row.targetOgm!==undefined&&row.targetOgm!==''&&Number.isFinite(Number(row.targetOgm)))group.targetOgm=Number(row.targetOgm);
@@ -14816,83 +14789,6 @@
     });
     return rows;
   }
-
-  window.resumeProject = async function (projectId, triggerButton) {
-    if(state.reviewAcceptBusyV78){showStatus('Tunggu proses accept review selesai sebelum membuka project.','warning');return;}
-    var previousRows=state.rows;
-    projectId=String(projectId||'').trim();
-    if(!projectId||state.projectResumeInProgressV63)return;
-    state.projectResumeInProgressV63=projectId;
-    if(triggerButton){triggerButton.disabled=true;triggerButton.dataset.originalText=triggerButton.innerHTML;triggerButton.innerHTML='<span class="loader"></span> Memuat...';}
-    try{
-      if(state.isDirty){
-        var ok=await appConfirmV2_('Buka project lain','Perubahan lokal akan hilang bila project lain dibuka tanpa Save.',countUnsavedChangesV2_()+' perubahan belum tersimpan.','Buka project');
-        if(!ok)return;
-      }
-      var loadTimeout;
-      var res=await Promise.race([
-        callServer('loadProjectData',[projectId]),
-        new Promise(function(_,reject){
-          loadTimeout=setTimeout(function(){reject(new Error('Server belum merespons setelah 120 detik. Coba buka project kembali.'));},120000);
-        })
-      ]).finally(function(){if(loadTimeout)clearTimeout(loadTimeout);});
-      if(!res||!res.success)throw new Error(res&&res.message||'Gagal memuat project.');
-      if(!res.project||!Array.isArray(res.records))throw new Error('Data project belum lengkap. Coba buka project kembali.');
-      var loadedRows=[],loadedBranches={},loadedBranchRows={},records=res.records;
-      for(var offset=0;offset<records.length;offset+=5000){
-        var end=Math.min(records.length,offset+5000);
-        for(var i=offset;i<end;i++){
-          var row=mapServerRecordToClientRow(records[i]);
-          loadedRows.push(row);
-          if(!loadedBranchRows[row.branchCode])loadedBranchRows[row.branchCode]=[];
-          loadedBranchRows[row.branchCode].push(row);
-          loadedBranches[row.branchCode]=loadedBranches[row.branchCode]||{branchCode:row.branchCode,rows:loadedBranchRows[row.branchCode]};
-        }
-        if(end<records.length)await new Promise(function(resolve){setTimeout(resolve,0);});
-      }
-      window.rebuildHistoricalMetricsV74_(loadedRows);
-      await new Promise(function(resolve){setTimeout(resolve,0);});
-      clearWorkingState(); state.currentProjectId=res.project.projectId||projectId;state.currentProjectMeta=res.project;
-      if(res.projectTargetSummary&&res.projectTargetSummary.byPlu){
-        var targetByPlu=res.projectTargetSummary.byPlu;
-        var requiredPlus=Object.create(null);
-        loadedRows.forEach(function(row){
-          var plu=String(row.plu||'').trim();
-          if(plu)requiredPlus[plu]=true;
-        });
-        var targetsComplete=Object.keys(requiredPlus).every(function(plu){
-          var target=targetByPlu[plu]&&targetByPlu[plu].targetOgm;
-          return target!==null&&target!==undefined&&target!==''&&Number.isFinite(Number(target));
-        });
-        if(targetsComplete){
-          state.reviewTargetMasterV36={
-            projectId:state.currentProjectId,
-            parsedSource:state.targetDataParsed,
-            sourceVersion:String((state.currentProjectMeta||{}).calculationSourceUpdatedAt||''),
-            source:res.projectTargetSummary.source||'SIMPLE_V70_PROJECT_SHEET',
-            sourceLabel:res.projectTargetSummary.sourceLabel||'TARGET project',
-            loaded:true,
-            loading:false,
-            byPlu:targetByPlu
-          };
-        }
-      }
-      state.historicalLightweightSnapshotV63=!!res.lightweightSnapshot;
-      state.historicalReviewContextAvailableV63=res.reviewContextAvailable!==false;
-      state.historicalSnapshotVersionV63=String(res.lightweightSnapshotVersion||'');
-      state.loadedWorkflowV78=res.workflow || null;
-      state.rows=loadedRows; state.auditLog=hydrateAuditHistory(res.auditLog||[],state.rows); state.savedAuditLength=state.auditLog.length; state.isDirty=false; state.saveInProgress=false;
-      state.branches=loadedBranches;state.branchRows=loadedBranchRows;
-      buildBranchSelector();buildFilters();window.updateAllViews();updateProjectBarUI();updateSaveButtonUI();setSaveStatus('saved');switchView('overview');
-      if(res.lightweightSnapshot&&res.reviewContextAvailable===false){
-        showStatus('Project '+projectId+' berhasil dibuka. Detail anomaly pada data lama belum lengkap; jalankan Recalculate jika perlu menampilkan anomaly secara lengkap.','warning');
-      }else if(!String((state.currentProjectMeta&&state.currentProjectMeta.promoType)||'').trim()){
-        showStatus('Project '+projectId+' berhasil dimuat. Untuk Calculate ulang, buka Data Preparation lalu pilih Jenis Promo satu kali; project tidak perlu dibuat ulang.','warning');
-      }else{
-        showStatus('Project '+projectId+' berhasil dimuat.','success');
-      }
-    }catch(e){showStatus('Gagal memuat project: '+(e.message||e),'danger');}finally{state.projectResumeInProgressV63='';if(triggerButton){triggerButton.disabled=false;triggerButton.innerHTML=triggerButton.dataset.originalText||'Continue Review';}refreshProjectsList();if(window.sessionWorkflowV55_&&window.sessionWorkflowV55_.afterProjectResume)window.sessionWorkflowV55_.afterProjectResume(previousRows,projectId);}
-  };
 
   historicalProjectWorkflow.markSndNotNeeded = async function () {
     if(!requireActiveProject_())return;
@@ -15159,7 +15055,7 @@
    the active snapshot into the workbook-oriented views used operationally.
    ========================================================= */
 (function(){
-  function normV4_(v){ return String(v==null?'':v).trim().toUpperCase(); }
+  var normV4_=window.reviewSharedV1_.normalizeUpper;
   function activeFinalValueV79_(row){
     row=row||{};
     if(row.isWhAllocation === true || row.isWhAllocation === 'YES')return 0;
@@ -15180,7 +15076,7 @@
   window.activeFinalValueV79_=activeFinalValueV79_;
   window.finalCellValueV79_=finalCellValueV79_;
   window.finalCellTextV79_=finalCellTextV79_;
-  function valAfterReviewV4_(r){return activeFinalValueV79_(r);}
+  var valAfterReviewV4_=activeFinalValueV79_;
   function itemOrderV4_(rows){
     var map={}, ordered=[];
     (rows||[]).forEach(function(r){var k=String(r.plu||'').trim();if(k&&!map[k])map[k]={plu:k,desc:r.desc||r.product||''};});
@@ -16354,12 +16250,12 @@
 (function(){
   'use strict';
   function escV16_(v){return String(v==null?'':v).replace(/[&<>\"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c];});}
-  function normV16_(v){return String(v==null?'':v).trim().toUpperCase().replace(/\s+/g,' ');}
-  function roundV16_(v){var n=Number(v);return !Number.isFinite(n)||n<=0?0:Math.floor(n+.5);}
+  var normV16_=window.reviewSharedV1_.normalizeUpperWhitespace;
+  var roundV16_=window.reviewSharedV1_.roundPositiveQuantity;
   function fmtV16_(v){try{return formatNumber(Number(v)||0);}catch(e){return String(v==null?'':v);}}
   function currentAreaV16_(){return state.reviewAreaMode||((document.getElementById('filterDistribution')||{}).value)||'NASIONAL';}
   function flagsV16_(row){return Array.isArray(row.staticFlags)?row.staticFlags:(Array.isArray(row.anomalyFlags)?row.anomalyFlags:[]);}
-  function resolvedV16_(row){var r=normV16_(row.reviewStatus),s=normV16_(row.status);return r==='RESOLVED'||r==='CONFIRMED'||s==='ADJUSTED'||s==='FINALIZED';}
+  var resolvedV16_=window.reviewSharedV1_.isResolvedReview;
   function isAnomalyV16_(row){return flagsV16_(row).length>0 || ['NEED REVIEW','WARNING','EXCEPTION','CONFIRMATION REQUIRED'].indexOf(normV16_(row.status).replace(/_/g,' '))>=0;}
   function pendingAnomalyV16_(row){
     if(window.productReviewBoardV57_) return window.productReviewBoardV57_.pendingReview(row);
@@ -16652,7 +16548,7 @@
 <script>
 (function(){
   'use strict';
-  function v17Norm(v){return String(v==null?'':v).trim().toUpperCase();}
+  var v17Norm=window.reviewSharedV1_.normalizeUpper;
   function v17Esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function v17DateToken(v){if(!v)return'';var d=new Date(v);if(Number.isNaN(d.getTime()))return String(v).replace(/[^0-9A-Za-z]+/g,'-');var mon=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];return String(d.getDate()).padStart(2,'0')+mon[d.getMonth()]+d.getFullYear();}
   function v17PeriodLabel(r){var a=r&&r.calculationWindowStart||'',b=r&&r.calculationWindowEnd||'';return a&&b?v17DateToken(a)+'–'+v17DateToken(b):'-';}
@@ -16968,12 +16864,12 @@
 (function(){
   'use strict';
 
-  function norm28(v){return String(v==null?'':v).trim().toUpperCase().replace(/\s+/g,' ');}
-  function esc28(v){return typeof escapeHtml==='function'?escapeHtml(v):String(v==null?'':v);}
-  function fmt28(v,d){return typeof formatNumber==='function'?formatNumber(v,d):String(v==null?'':v);}
+  var norm28=window.reviewSharedV1_.normalizeUpperWhitespace;
+  var esc28=window.reviewSharedV1_.escapeText;
+  var fmt28=window.reviewSharedV1_.formatNumber;
   function before28(r){return typeof beforeValueV4_==='function'?beforeValueV4_(r):numberOrZero(r&&r.nCalculated);}
-  function after28(r){return activeFinalValueV79_(r);}
-  function rowFlags28(r){return Array.isArray(r&&r.staticFlags)?r.staticFlags:(Array.isArray(r&&r.anomalyFlags)?r.anomalyFlags:[]);}
+  var after28=activeFinalValueV79_;
+  var rowFlags28=window.reviewSharedV1_.flags;
   function warningLabel28(f){
     if(typeof warningLabelForUser==='function')return warningLabelForUser((f&&f.code)||f||'');
     var c=String((f&&f.code)||f||'');
@@ -17152,7 +17048,7 @@
   }
 
   function saveFilterUiV28_(){
-    function el(id){return document.getElementById(id);}
+    var el=window.reviewSharedV1_.elementById;
     return {
       status:el('filterStatus')?el('filterStatus').value:'',
       statusDisabled:el('filterStatus')?el('filterStatus').disabled:false,
@@ -17863,9 +17759,9 @@
 (function(){
   'use strict';
 
-  function norm29(v){return String(v==null?'':v).trim().toUpperCase().replace(/\s+/g,' ');}
-  function round29(v){var n=Number(v);return !Number.isFinite(n)||n<=0?0:Math.floor(n+.5);}
-  function flags29(r){return Array.isArray(r&&r.staticFlags)?r.staticFlags:(Array.isArray(r&&r.anomalyFlags)?r.anomalyFlags:[]);}
+  var norm29=window.reviewSharedV1_.normalizeUpperWhitespace;
+  var round29=window.reviewSharedV1_.roundPositiveQuantity;
+  var flags29=window.reviewSharedV1_.flags;
   function area29(){return norm29(state.reviewAreaMode||((document.getElementById('filterDistribution')||{}).value)||'NASIONAL')==='TITIP'?'TITIP':'NASIONAL';}
   function rowArea29(r){return norm29(r&&r.distributionType||'');}
   function resolved29(r){
@@ -19558,10 +19454,7 @@
     return String(v == null ? '' : v).trim().toUpperCase().replace(/_/g,' ');
   }
 
-  function resolved38(row){
-    var rv=norm38(row&&row.reviewStatus), st=norm38(row&&row.status);
-    return rv==='RESOLVED'||rv==='CONFIRMED'||st==='ADJUSTED'||st==='FINALIZED';
-  }
+  var resolved38=window.reviewSharedV1_.isResolvedReview;
 
   function pending38(row){
     if(window.productReviewBoardV57_) return window.productReviewBoardV57_.pendingReview(row);
@@ -19646,30 +19539,6 @@
     return count;
   };
 
-  window.confirmAllRemainingProjectV38_=async function(){
-    if(state.reviewAcceptBusyV78 || state.saveInProgress)return;
-    state.reviewAcceptBusyV78=true;
-    try{
-      if(!state.currentProjectId){showStatus('Belum ada project aktif.','warning');return;}
-      var indexes=[];
-      (state.rows||[]).forEach(function(row,index){if(pending38(row))indexes.push(index);});
-      if(!indexes.length){showStatus('Tidak ada Pending Review tersisa.','success');return;}
-      var ok=await appConfirmV2_('Accept All Without Adjustment',
-        'Terima '+formatNumber(indexes.length)+' anomaly dari seluruh produk dan area?',
-        'N+ tetap. Seluruh review tertunda ditandai Reviewed. SND dapat dilanjutkan dari state aktif.',
-        'Accept All');
-      if(!ok)return;
-      showStatus('Memproses '+formatNumber(indexes.length)+' review...','info');
-      var count=await window.acceptReviewBatchV78_(indexes,'Warning diterima tanpa perubahan N+.');
-      markProjectDirty(count+' record diterima tanpa perubahan N+.');
-      showStatus(formatNumber(count)+' record Reviewed. Lanjutkan ke SND; Save untuk menyimpan keputusan.','success');
-    }catch(e){showStatus((e&&e.message)||String(e),'danger');}
-    finally{
-      state.reviewAcceptBusyV78=false;
-      window.refreshReviewMutationV44_();
-    }
-  };
-
   window.updateAllViews=function(){
     invalidateDashboardViewsV76_();
     if(!state.rows.length)renderEmptyDashboard();
@@ -19691,12 +19560,7 @@
     SNZ1:'ABN',SOZ1:'PLU2',SQZ1:'BYL',SRZ1:'KDR2',SSZ1:'MDO2'
   };
 
-  function normV55_(value){
-    return String(value == null ? '' : value)
-      .trim()
-      .toUpperCase()
-      .replace(/\s+/g, ' ');
-  }
+  var normV55_=window.reviewSharedV1_.normalizeUpperWhitespace;
 
   function areaV55_(value){
     var v=normV55_(value);
@@ -20657,7 +20521,7 @@
     return Number.isFinite(n)?n:null;
   }
 
-  function postSndValueV56_(row){return activeFinalValueV79_(row);}
+  var postSndValueV56_=activeFinalValueV79_;
 
   function sessionItemsV56_(rows){
     var map = {};
@@ -21270,32 +21134,13 @@
     return escapeHtml(value == null ? '' : value);
   }
 
-  function round57(value){
-    var number = Number(value);
-    return Number.isFinite(number) && number > 0
-      ? Math.floor(number + .5)
-      : 0;
-  }
+  var round57=window.reviewSharedV1_.roundPositiveQuantity;
 
-  function number57(value){
-    if(value === null || value === undefined || value === '') return null;
-    var number = Number(value);
-    return Number.isFinite(number) ? number : null;
-  }
+  var number57=window.reviewSharedV1_.nullableNumber;
 
-  function flags57(row){
-    if(Array.isArray(row && row.staticFlags)) return row.staticFlags;
-    return Array.isArray(row && row.anomalyFlags) ? row.anomalyFlags : [];
-  }
+  var flags57=window.reviewSharedV1_.flags;
 
-  function resolved57(row){
-    var reviewStatus = norm57(row && row.reviewStatus);
-    var status = norm57(row && row.status);
-    return reviewStatus === 'RESOLVED' ||
-      reviewStatus === 'CONFIRMED' ||
-      status === 'ADJUSTED' ||
-      status === 'FINALIZED';
-  }
+  var resolved57=window.reviewSharedV1_.isResolvedReview;
 
   function anomaly57(row){
     var anomalyStatuses = [
@@ -21315,7 +21160,7 @@
     return (anomaly57(row) || (c2Issue57(row) && norm57(row && row.sndMatchStatus) !== 'PROCESSED') || (norm57(row && row.reviewStatus) === 'PENDING' && !flags57(row).length)) && !resolved57(row);
   }
 
-  function effective57(row){return activeFinalValueV79_(row);}
+  var effective57=activeFinalValueV79_;
 
   function ensureTargetC2V83_(){
     var parsedTarget = state.targetDataParsed || null;
@@ -21348,9 +21193,7 @@
       Math.abs(nPlus / c2 - Math.round(nPlus / c2)) > 1e-9;
   }
 
-  function rowKey57(row, index){
-    return String(row && row.id || ('ROW_' + index));
-  }
+  var rowKey57=window.reviewSharedV1_.rowKey;
 
   function percentile57(values, percentile){
     if(!values.length) return 0;
@@ -22330,13 +22173,7 @@
     return buildSummary57().byPlu[String(plu)] || null;
   }
 
-  function decode57(value){
-    try{
-      return decodeURIComponent(value);
-    } catch(error){
-      return String(value || '');
-    }
-  }
+  var decode57=window.reviewSharedV1_.decodeKey;
 
   function impactText57(product, impact){
     var status = bandLabel57(impact.bandAfter);
@@ -22765,18 +22602,9 @@
     return escapeHtml(value == null ? '' : String(value));
   }
 
-  function nullableReviewNumber(value){
-    if(value === null || value === undefined || value === '') return null;
-    var number = Number(value);
-    return Number.isFinite(number) ? number : null;
-  }
+  var nullableReviewNumber=window.reviewSharedV1_.nullableNumber;
 
-  function roundReviewQuantity(value){
-    var number = Number(value);
-    return Number.isFinite(number) && number > 0
-      ? Math.floor(number + .5)
-      : 0;
-  }
+  var roundReviewQuantity=window.reviewSharedV1_.roundPositiveQuantity;
 
   function formatReviewPercentage(value){
     if(value === null || value === undefined ||
@@ -22796,17 +22624,9 @@
     return (Number(value) > 0 ? '+' : '') + formatNumber(value);
   }
 
-  function decodeReviewKey(value){
-    try{
-      return decodeURIComponent(value);
-    } catch(error){
-      return String(value || '');
-    }
-  }
+  var decodeReviewKey=window.reviewSharedV1_.decodeKey;
 
-  function getReviewRowKey(row, index){
-    return String(row && row.id || ('ROW_' + index));
-  }
+  var getReviewRowKey=window.reviewSharedV1_.rowKey;
 
   function getEffectiveReviewQuantity(row){
     return reviewBoardService.effectiveValue(row);
@@ -23317,9 +23137,7 @@
 
   function isReviewRowResolvedV91_(row){
     if(!row) return true;
-    var review=String(row.reviewStatus||'').trim().toUpperCase();
-    var status=String(row.status||'').trim().toUpperCase();
-    return review==='RESOLVED'||review==='CONFIRMED'||status==='ADJUSTED'||status==='FINALIZED';
+    return window.reviewSharedV1_.isResolvedReview(row);
   }
 
   function countAcceptableReviewIndexesV91_(indexes){
@@ -23638,13 +23456,6 @@
       '<div class="rw58-actionline" style="grid-template-columns:minmax(140px,220px) 1fr auto"><div class="rw58-field"><label for="multiCapV84">Batas maksimum N+</label><input id="multiCapV84" type="number" min="0" step="1" placeholder="Contoh: 12" value="'+escapeReviewText(ui.multiCapV84||'')+'" oninput="state.reviewBoardV58.multiCapV84=this.value"></div><div style="font-size:8px;color:#718096;align-self:center">Scope dapat diterapkan ke seluruh store dari produk terpilih atau hanya '+formatNumber(selectedCount)+' record yang dicentang.</div><div style="display:flex;gap:6px"><button class="rw58-secondary" type="button" '+(selectedCount?'':'disabled ')+'onclick="applyMultiCapV84_(\'SELECTED\')">Apply selected ('+selectedCount+')</button><button class="rw58-primary" type="button" onclick="applyMultiCapV84_(\'ALL\')">Apply all</button></div></div></div></div>';
   }
 
-  window.selectMultiProductV84_ = function(encoded, checked){
-    ensureReviewWorkbenchState();
-    var ui=state.reviewBoardV58, plu=decodeReviewKey(encoded);
-    if(checked) ui.multiProductsV84[plu]=true; else delete ui.multiProductsV84[plu];
-    ui.multiStoresV84={}; ui.panelOpen=true;
-    renderReviewWorkbench();
-  };
   window.clearMultiReviewV84_ = function(){state.reviewBoardV58.multiProductsV84={};state.reviewBoardV58.multiStoresV84={};renderReviewWorkbench();};
   window.openMultiGroupV84_ = function(n){var ui=state.reviewBoardV58;ui.multiOpenV84=ui.multiOpenV84||{};ui.multiOpenV84[n]=!ui.multiOpenV84[n];renderReviewWorkbench();};
   window.moreMultiGroupV84_ = function(n){var ui=state.reviewBoardV58;ui.multiLimitV84=ui.multiLimitV84||{};ui.multiLimitV84[n]=(ui.multiLimitV84[n]||100)+100;renderReviewWorkbench();};
@@ -24133,12 +23944,6 @@
     }, 180);
   };
 
-  window.selectReviewProductV58_ = function(encoded){
-    state.reviewBoardV58.selectedPlu = decodeReviewKey(encoded);
-    state.reviewBoardV58.panelOpen = true;
-    renderReviewWorkbench();
-  };
-
   window.toggleReviewPanelV58_ = function(force){
     state.reviewBoardV58.panelOpen = typeof force === 'boolean'
       ? force
@@ -24312,12 +24117,7 @@
     return Number.isFinite(number) ? number : null;
   }
 
-  function norm60_(value){
-    return String(value == null ? '' : value)
-      .trim()
-      .toUpperCase()
-      .replace(/\s+/g, ' ');
-  }
+  var norm60_=window.reviewSharedV1_.normalizeUpperWhitespace;
 
   function rowId60_(row, index){
     if (row && row.id) return String(row.id);
@@ -25341,325 +25141,9 @@
     }
   }
 
-  window.saveProjectManually=saveProjectSimpleV70_;
   window.saveProjectSimpleV70_=saveProjectSimpleV70_;
   // Compatibility alias so any older button/wrapper still reaches V70.
   window.saveProjectLiteV60_=saveProjectSimpleV70_;
-})();
-</script>
-
-
-<!-- HISTORICAL LOAD V86: chunked Simple V78/V82 loader -->
-<script id="historicalLoadV86Script">
-(function(){
-  'use strict';
-
-  var legacyResumeProjectV86_ = window.resumeProject;
-  var HIST_LOAD_CHUNK_V86_ = 5000;
-
-  function normHistV86_(value){
-    return String(value == null ? '' : value).trim().toUpperCase().replace(/\s+/g,' ');
-  }
-  function callServerWithTimeoutV86_(name,args,timeoutMs,label){
-    var timer;
-    return Promise.race([
-      callServer(name,args || []),
-      new Promise(function(_,reject){
-        timer=setTimeout(function(){
-          reject(new Error((label || name) + ' tidak merespons setelah ' + Math.round(timeoutMs/1000) + ' detik.'));
-        },timeoutMs);
-      })
-    ]).finally(function(){if(timer)clearTimeout(timer);});
-  }
-  function contextFieldsV86_(){
-    return [
-      ['namaStore','rangeSales','jenis','type','hk','tanggalBuka'],
-      ['staticFlagsJson','ruleBoundsJson','ruleMatched','ruleExplanation'],
-      ['calculationWindowStart','calculationWindowEnd','rangeSalesMethod'],
-      ['status','distributionType','sndAction','sndMatchStatus','isWhAllocation'],
-      ['spd','nPlusAfterSND','preSndNPlusFinal','rangeSalesRank','nPlusContrib','matrixNPlus','asq','contAsqPct','deviasiPct','gap']
-    ];
-  }
-  function decodeContextV80V86_(context){
-    if(!context || context.__simpleContextV80 !== 1) return context || {};
-    var keys={
-      a:'status',b:'distributionType',c:'staticFlagsJson',d:'ruleBoundsJson',e:'sndAction',f:'sndMatchStatus',
-      g:'isWhAllocation',h:'nPlusAfterSND',i:'preSndNPlusFinal',j:'namaStore',k:'rangeSales',l:'jenis',m:'type',
-      n:'spd',o:'hk',p:'tanggalBuka',q:'ruleMatched',r:'ruleExplanation',s:'calculationWindowStart',t:'calculationWindowEnd',
-      u:'rangeSalesRank',v:'rangeSalesMethod',w:'nPlusContrib',x:'matrixNPlus',y:'asq',z:'contAsqPct',A:'deviasiPct',B:'gap'
-    };
-    var decoded={};
-    Object.keys(keys).forEach(function(alias){
-      if(!Object.prototype.hasOwnProperty.call(context,alias))return;
-      var value=context[alias];
-      if(alias==='c'||alias==='d')value=JSON.stringify(value);
-      decoded[keys[alias]]=value;
-    });
-    return decoded;
-  }
-  function validateContextV82V86_(context,index){
-    var fields=contextFieldsV86_();
-    if(!context || context.v!==82 || !Array.isArray(context.g) || context.g.length!==fields.length){
-      throw new Error('Format shared context V82 tidak valid pada record '+(index+1)+'.');
-    }
-    context.g.forEach(function(part,groupIndex){
-      if(Number.isInteger(part) && part>=0 && part<index)return;
-      if(!Array.isArray(part))throw new Error('Referensi shared context tidak valid pada record '+(index+1)+'.');
-      var mask=part[0],count=0;
-      if(!Number.isInteger(mask)||mask<0||mask>=Math.pow(2,fields[groupIndex].length))throw new Error('Mask shared context tidak valid pada record '+(index+1)+'.');
-      for(var bits=mask;bits;bits>>=1)count+=bits&1;
-      if(part.length!==count+1)throw new Error('Nilai shared context tidak lengkap pada record '+(index+1)+'.');
-    });
-  }
-  function decodeSharedContextV86_(raw,index,baseRows,cache){
-    if(!raw)return {};
-    var context;
-    try{context=typeof raw==='string'?JSON.parse(raw):raw;}catch(error){throw new Error('ContextJSON rusak pada record '+(index+1)+': '+error.message);}
-    if(!context || context.v!==82)return decodeContextV80V86_(context);
-    validateContextV82V86_(context,index);
-    var fields=contextFieldsV86_(),decoded={};
-    context.g.forEach(function(part,groupIndex){
-      if(typeof part==='number'){
-        var key=groupIndex+':'+part;
-        if(cache.has(key)){Object.assign(decoded,cache.get(key));return;}
-        var sourceRow=baseRows[part];
-        if(!sourceRow)throw new Error('Referensi context '+part+' tidak ditemukan untuk record '+(index+1)+'.');
-        var original;
-        try{original=JSON.parse(String(sourceRow[11]||'{}'));}catch(error){throw new Error('Context referensi rusak pada record '+(part+1)+'.');}
-        validateContextV82V86_(original,part);
-        var inline=original.g[groupIndex];
-        if(!Array.isArray(inline))throw new Error('Referensi context harus menunjuk nilai inline.');
-        var resolved={},cursor=1;
-        fields[groupIndex].forEach(function(field,bit){
-          if(inline[0]&(1<<bit)){
-            var value=inline[cursor++];
-            resolved[field]=(field==='staticFlagsJson'||field==='ruleBoundsJson')?JSON.stringify(value):value;
-          }
-        });
-        if(cache.size<20000)cache.set(key,resolved);
-        Object.assign(decoded,resolved);
-      }else{
-        var cursor=1;
-        fields[groupIndex].forEach(function(field,bit){
-          if(part[0]&(1<<bit)){
-            var value=part[cursor++];
-            decoded[field]=(field==='staticFlagsJson'||field==='ruleBoundsJson')?JSON.stringify(value):value;
-          }
-        });
-      }
-    });
-    return decoded;
-  }
-  function nullableNumberV86_(value){
-    if(value===''||value===null||value===undefined)return null;
-    var number=Number(value);
-    return Number.isFinite(number)?number:null;
-  }
-  function buildHistoricalRecordV86_(raw,index,baseRows,meta,contextCache){
-    raw=raw||[];
-    if(String(raw[0]||'')!=='BASE')return null;
-    var id=String(raw[1]||'').trim();
-    if(!id)return null;
-    var branch=String(raw[2]||''),store=String(raw[3]||''),plu=String(raw[4]||'');
-    var calc=Number(raw[5]);if(!Number.isFinite(calc))calc=0;
-    var adjusted=nullableNumberV86_(raw[7]);if(adjusted===null)adjusted=calc;
-    var finalValue=nullableNumberV86_(raw[8]);if(finalValue===null)finalValue=adjusted;
-    var reviewStatus=String(raw[9]||'');
-    var reason=String(raw[10]||'');
-    var ctx=decodeSharedContextV86_(raw[11],index,baseRows,contextCache);
-    var branchKey=normHistV86_(branch)+'||'+plu;
-    var branchMeta=meta.byBranchPlu&&meta.byBranchPlu[branchKey]||null;
-    var productMeta=meta.byPlu&&meta.byPlu[plu]||null;
-    var c2=branchMeta&&branchMeta.c2!=null?branchMeta.c2:(productMeta&&productMeta.c2!=null?productMeta.c2:'');
-    var targetOgm=branchMeta&&branchMeta.targetOgm!=null?branchMeta.targetOgm:null;
-    var targetQtyCabang=branchMeta&&branchMeta.targetQtyCabang!=null?branchMeta.targetQtyCabang:'';
-    var product=branchMeta&&branchMeta.product?branchMeta.product:(productMeta&&productMeta.product||'');
-    var targetBranch=branchMeta&&branchMeta.targetBranch?branchMeta.targetBranch:branch;
-    var resolved=['RESOLVED','CONFIRMED'].indexOf(normHistV86_(reviewStatus))>=0;
-    var rec={
-      recordId:id,branch:branch,kdStore:store,namaStore:ctx.namaStore||'',plu:plu,product:product,
-      rangeSales:ctx.rangeSales||'',jenis:ctx.jenis||'',type:ctx.type||'',spd:ctx.spd==null?'':ctx.spd,hk:ctx.hk||'',tanggalBuka:ctx.tanggalBuka||'',
-      asq:ctx.asq==null?'':ctx.asq,contAsqPct:ctx.contAsqPct==null?'':ctx.contAsqPct,
-      targetQtyCabang:targetQtyCabang,targetQtyToko:raw[6]===undefined?'':raw[6],
-      nPlusContrib:ctx.nPlusContrib==null?'':ctx.nPlusContrib,matrixNPlus:ctx.matrixNPlus==null?'':ctx.matrixNPlus,
-      deviasiPct:ctx.deviasiPct==null?'':ctx.deviasiPct,gap:ctx.gap==null?'':ctx.gap,c2:c2,targetOgm:targetOgm,targetBranch:targetBranch,
-      nPlusCalculated:calc,nPlusFinal:finalValue,originalNPlusFinal:calc,nPlusAdjusted:adjusted,nPlusAfterReview:adjusted,
-      nPlusAfterSND:ctx.nPlusAfterSND==null?'':ctx.nPlusAfterSND,preSndNPlusFinal:ctx.preSndNPlusFinal==null?'':ctx.preSndNPlusFinal,
-      adjustment:finalValue-calc,status:String(ctx.status||(resolved?'ADJUSTED':'NORMAL')),anomaly:'',
-      isWhAllocation:ctx.isWhAllocation?'YES':'NO',adjustmentReason:reason,distributionType:String(ctx.distributionType||''),
-      reviewStatus:reviewStatus,sndAction:String(ctx.sndAction||''),sndMatchStatus:String(ctx.sndMatchStatus||''),
-      ruleBoundsJson:ctx.ruleBoundsJson||'',staticFlagsJson:ctx.staticFlagsJson||'',ruleMatched:ctx.ruleMatched||'',
-      ruleExplanation:ctx.ruleExplanation||'Detail perhitungan dan anomaly tidak tersedia pada data project ini.',
-      calculationWindowStart:ctx.calculationWindowStart||'',calculationWindowEnd:ctx.calculationWindowEnd||'',
-      rangeSalesRank:ctx.rangeSalesRank==null?'':ctx.rangeSalesRank,rangeSalesMethod:ctx.rangeSalesMethod||'',
-      formulaVersion:typeof FORMULA_VERSION!=='undefined'?FORMULA_VERSION:'BASELINE_V1',
-      ruleVersion:typeof RULE_VERSION!=='undefined'?RULE_VERSION:'RULESET_V1'
-    };
-    return rec;
-  }
-  function updateLoadUiV86_(triggerButton,message,processed,total){
-    var text=message;
-    if(total>0 && processed!=null)text+=' '+formatNumber(processed)+' / '+formatNumber(total);
-    showStatus(text,'info');
-    if(triggerButton){
-      var pct=total>0?Math.min(99,Math.round((Number(processed||0)/total)*100)):0;
-      triggerButton.innerHTML='<span class="loader"></span> '+(pct?pct+'% ':'')+'Loading...';
-    }
-  }
-  window.resumeProject = async function(projectId,triggerButton){
-    if(state.reviewAcceptBusyV78){showStatus('Tunggu proses accept review selesai sebelum membuka project.','warning');return;}
-    var previousRows=state.rows;
-    projectId=String(projectId||'').trim();
-    if(!projectId||state.projectResumeInProgressV63)return;
-    state.projectResumeInProgressV63=projectId;
-    var originalButtonHtml='Continue Review';
-    if(triggerButton){
-      triggerButton.disabled=true;
-      originalButtonHtml=triggerButton.dataset.originalText||triggerButton.innerHTML||originalButtonHtml;
-      triggerButton.dataset.originalText=originalButtonHtml;
-      triggerButton.innerHTML='<span class="loader"></span> Memuat...';
-    }
-    var loadToken='',lastStage='START',started=Date.now(),timings={};
-    try{
-      if(state.isDirty){
-        var ok=await appConfirmV2_('Buka project lain','Perubahan lokal akan hilang bila project lain dibuka tanpa Save.',countUnsavedChangesV2_()+' perubahan belum tersimpan.','Buka project');
-        if(!ok)return;
-      }
-
-      lastStage='READ_METADATA';
-      updateLoadUiV86_(triggerButton,'Memuat informasi project...',0,0);
-      var phase=Date.now();
-      var begin=await callServerWithTimeoutV86_('beginProjectHistoricalLoadV86',[projectId],45000,'Informasi project');
-      timings.beginMs=Date.now()-phase;
-      if(!begin||!begin.success)throw new Error(begin&&begin.message||'Gagal memuat informasi project.');
-
-      if(begin.fastSupported===false){
-        console.warn('[HIST LOAD V86] fallback legacy:',begin.reason||'unsupported snapshot');
-        state.projectResumeInProgressV63='';
-        if(triggerButton){triggerButton.disabled=false;triggerButton.innerHTML=originalButtonHtml;}
-        return await legacyResumeProjectV86_(projectId,triggerButton);
-      }
-      if(!begin.project||!begin.loadToken)throw new Error('Informasi project belum lengkap.');
-      loadToken=begin.loadToken;
-      var total=Number(begin.totalRecords)||0;
-      var chunkSize=Number(begin.chunkSize)||HIST_LOAD_CHUNK_V86_;
-      var rawRows=new Array(total);
-
-      lastStage='READ_BASELINE';
-      phase=Date.now();
-      for(var offset=0;offset<total;offset+=chunkSize){
-        var count=Math.min(chunkSize,total-offset);
-        updateLoadUiV86_(triggerButton,'Memuat data N+...',offset,total);
-        var chunk=await callServerWithTimeoutV86_(
-          'loadProjectHistoricalChunkV86',
-          [projectId,loadToken,offset,count],
-          60000,
-          'Chunk '+formatNumber(offset+1)+'-'+formatNumber(offset+count)
-        );
-        if(!chunk||!chunk.success)throw new Error((chunk&&chunk.message)||('Gagal membaca chunk mulai '+offset+'.'));
-        var rows=chunk.rows||[];
-        for(var ri=0;ri<rows.length;ri++)rawRows[offset+ri]=rows[ri];
-        updateLoadUiV86_(triggerButton,'Data N+ berhasil dibaca.',offset+rows.length,total);
-        await new Promise(function(resolve){setTimeout(resolve,0);});
-      }
-      timings.readChunksMs=Date.now()-phase;
-
-      lastStage='RECONSTRUCT_BROWSER';
-      phase=Date.now();
-      var loadedRows=[],loadedBranches={},loadedBranchRows={},contextCache=new Map();
-      var targetMeta=begin.targetMeta||{byBranchPlu:{},byPlu:{}};
-      for(var baseOffset=0;baseOffset<rawRows.length;baseOffset+=HIST_LOAD_CHUNK_V86_){
-        var end=Math.min(rawRows.length,baseOffset+HIST_LOAD_CHUNK_V86_);
-        updateLoadUiV86_(triggerButton,'Merekonstruksi Review Data di browser...',baseOffset,total);
-        for(var i=baseOffset;i<end;i++){
-          var rec=buildHistoricalRecordV86_(rawRows[i],i,rawRows,targetMeta,contextCache);
-          if(!rec)continue;
-          var row=mapServerRecordToClientRow(rec);
-          loadedRows.push(row);
-          if(!loadedBranchRows[row.branchCode])loadedBranchRows[row.branchCode]=[];
-          loadedBranchRows[row.branchCode].push(row);
-          loadedBranches[row.branchCode]=loadedBranches[row.branchCode]||{branchCode:row.branchCode,rows:loadedBranchRows[row.branchCode]};
-        }
-        await new Promise(function(resolve){setTimeout(resolve,0);});
-      }
-      timings.reconstructMs=Date.now()-phase;
-
-      lastStage='REBUILD_METRICS';
-      updateLoadUiV86_(triggerButton,'Menyiapkan ringkasan project...',loadedRows.length,total);
-      window.rebuildHistoricalMetricsV74_(loadedRows);
-      await new Promise(function(resolve){setTimeout(resolve,0);});
-
-      lastStage='APPLY_STATE';
-      clearWorkingState();
-      state.currentProjectId=begin.project.projectId||projectId;
-      state.currentProjectMeta=begin.project;
-      if(begin.projectTargetSummary&&begin.projectTargetSummary.byPlu){
-        var targetByPlu=begin.projectTargetSummary.byPlu;
-        var requiredPlus=Object.create(null);
-        loadedRows.forEach(function(row){var plu=String(row.plu||'').trim();if(plu)requiredPlus[plu]=true;});
-        var targetsComplete=Object.keys(requiredPlus).every(function(plu){
-          var target=targetByPlu[plu]&&targetByPlu[plu].targetOgm;
-          return target!==null&&target!==undefined&&target!==''&&Number.isFinite(Number(target));
-        });
-        if(targetsComplete){
-          state.reviewTargetMasterV36={
-            projectId:state.currentProjectId,parsedSource:state.targetDataParsed,
-            sourceVersion:String((state.currentProjectMeta||{}).calculationSourceUpdatedAt||''),
-            source:begin.projectTargetSummary.source||'SIMPLE_V70_PROJECT_SHEET',
-            sourceLabel:begin.projectTargetSummary.sourceLabel||'TARGET project',
-            loaded:true,loading:false,byPlu:targetByPlu
-          };
-        }
-      }
-      state.historicalLightweightSnapshotV63=!!begin.lightweightSnapshot;
-      state.historicalReviewContextAvailableV63=begin.reviewContextAvailable!==false;
-      state.historicalSnapshotVersionV63=String(begin.lightweightSnapshotVersion||begin.snapshotVersion||'');
-      state.loadedWorkflowV78=begin.workflow||null;
-      state.rows=loadedRows;
-      state.auditLog=[];
-      state.savedAuditLength=0;
-      state.isDirty=false;
-      state.saveInProgress=false;
-      state.branches=loadedBranches;
-      state.branchRows=loadedBranchRows;
-
-      buildBranchSelector();
-      buildFilters();
-      window.updateAllViews();
-      updateProjectBarUI();
-      updateSaveButtonUI();
-      setSaveStatus('saved');
-      switchView('overview');
-
-      timings.totalMs=Date.now()-started;
-      showStatus('Project '+projectId+' berhasil dimuat: '+formatNumber(loadedRows.length)+' record • '+(timings.totalMs/1000).toFixed(1)+' detik.','success');
-      console.info('[HIST LOAD V86]',{projectId:projectId,snapshotVersion:begin.snapshotVersion,timings:timings,records:loadedRows.length});
-      try{await callServerWithTimeoutV86_('finishProjectHistoricalLoadV86',[projectId,loadToken],15000,'Menyelesaikan proses pemuatan');}catch(ignoreFinish){}
-      loadToken='';
-    }catch(error){
-      var message=error&&error.message||String(error),diagnostic=null,progress=null;
-      try{progress=await callServerWithTimeoutV86_('getProjectHistoricalLoadProgressV86',[projectId],12000,'Memeriksa progres pemuatan');}catch(ignoreProgress){}
-      try{diagnostic=await callServerWithTimeoutV86_('debugHistoricalProjectV86',[projectId],20000,'Memeriksa data project');}catch(ignoreDiagnostic){}
-      var stage=(progress&&progress.progress&&progress.progress.stage)||lastStage;
-      var detail='';
-      if(progress&&progress.progress&&progress.progress.message)detail+=' • Server: '+progress.progress.message;
-      if(diagnostic&&diagnostic.success&&diagnostic.manifest){
-        detail+=' • Snapshot '+String(diagnostic.manifest.version||'')+' • '+formatNumber(diagnostic.manifest.totalRecords||0)+' record';
-      }
-      showStatus('Gagal memuat project pada tahap '+stage+': '+message+detail,'danger');
-      console.error('[HIST LOAD V86]',{stage:lastStage,error:error,progress:progress,diagnostic:diagnostic,timings:timings});
-    }finally{
-      state.projectResumeInProgressV63='';
-      if(triggerButton){triggerButton.disabled=false;triggerButton.innerHTML=triggerButton.dataset.originalText||originalButtonHtml;}
-      refreshProjectsList();
-      if(window.sessionWorkflowV55_&&window.sessionWorkflowV55_.afterProjectResume)window.sessionWorkflowV55_.afterProjectResume(previousRows,projectId);
-    }
-  };
-
-  window.historicalLoadV86_={
-    decodeContext:decodeSharedContextV86_,
-    buildRecord:buildHistoricalRecordV86_
-  };
 })();
 </script>
 
@@ -25671,25 +25155,18 @@
   'use strict';
   if(!window.productReviewBoardV57_) return;
 
-  var legacyResumeProjectV88_=window.resumeProject;
-  var legacySaveProjectV88_=window.saveProjectManually;
-  var legacySelectProductV88_=window.selectReviewProductV58_;
-  var legacySelectMultiProductV88_=window.selectMultiProductV84_;
-  var legacyConfirmAllV88_=window.confirmAllRemainingProjectV38_;
   var baseBuildSummaryV88_=window.productReviewBoardV57_.buildSummary;
 
   function callServerV88_(name,args,timeoutMs){
+    var timer;
     return Promise.race([
       callServer(name,args||[]),
       new Promise(function(_,reject){
-        setTimeout(function(){reject(new Error(name+' belum merespons setelah '+Math.round((timeoutMs||60000)/1000)+' detik.'));},timeoutMs||60000);
+        timer=setTimeout(function(){reject(new Error(name+' belum merespons setelah '+Math.round((timeoutMs||60000)/1000)+' detik.'));},timeoutMs||60000);
       })
-    ]);
+    ]).finally(function(){if(timer)clearTimeout(timer);});
   }
-  function lazyV88_(){
-    var lazy=state.historicalLazyV88;
-    return lazy&&lazy.active&&String(lazy.projectId||'')===String(state.currentProjectId||'')?lazy:null;
-  }
+  var lazyV88_=window.reviewSharedV1_.activeHistoricalLazy.bind(null,state);
   function cloneSummaryProductV88_(product){
     var out=Object.assign({},product||{});
     ['rowIndexes','values','anomalyIndexes','pendingIndexes','upperIndexes','otherIndexes','c2Indexes'].forEach(function(key){out[key]=[];});
@@ -25749,16 +25226,77 @@
     };
   };
 
-  function applyTargetMasterV88_(begin){
+  function applyTargetMasterV88_(begin,rows,requireComplete){
     if(!(begin&&begin.projectTargetSummary&&begin.projectTargetSummary.byPlu))return;
+    var byPlu=begin.projectTargetSummary.byPlu;
+    if(requireComplete){
+      var required=Object.create(null);
+      (rows||[]).forEach(function(row){var plu=String(row.plu||'').trim();if(plu)required[plu]=true;});
+      if(!Object.keys(required).every(function(plu){
+        var target=byPlu[plu]&&byPlu[plu].targetOgm;
+        return target!==null&&target!==undefined&&target!==''&&Number.isFinite(Number(target));
+      }))return;
+    }
     state.reviewTargetMasterV36={
       projectId:state.currentProjectId,
       parsedSource:state.targetDataParsed,
       sourceVersion:String((state.currentProjectMeta||{}).calculationSourceUpdatedAt||''),
       source:begin.projectTargetSummary.source||'SIMPLE_V70_PROJECT_SHEET',
       sourceLabel:begin.projectTargetSummary.sourceLabel||'TARGET project',
-      loaded:true,loading:false,byPlu:begin.projectTargetSummary.byPlu
+      loaded:true,loading:false,byPlu:byPlu
     };
+  }
+  async function loadCompleteHistoricalProjectV88_(projectId){
+    var result=await callServerV88_('loadProjectData',[projectId],120000);
+    if(!result||!result.success)throw new Error(result&&result.message||'Gagal memuat project.');
+    if(!result.project||!Array.isArray(result.records))throw new Error('Data project belum lengkap. Coba buka project kembali.');
+
+    var rows=[],branches={},branchRows={};
+    for(var offset=0;offset<result.records.length;offset+=5000){
+      var end=Math.min(result.records.length,offset+5000);
+      for(var i=offset;i<end;i++){
+        var row=mapServerRecordToClientRow(result.records[i]);
+        rows.push(row);
+        var branch=String(row.branchCode||'');
+        if(!branchRows[branch])branchRows[branch]=[];
+        branchRows[branch].push(row);
+        branches[branch]=branches[branch]||{branchCode:branch,rows:branchRows[branch]};
+      }
+      if(end<result.records.length)await new Promise(function(resolve){setTimeout(resolve,0);});
+    }
+    window.rebuildHistoricalMetricsV74_(rows);
+
+    state.historicalLazyV88=null;
+    clearWorkingState();
+    state.currentProjectId=result.project.projectId||projectId;
+    state.currentProjectMeta=result.project;
+    applyTargetMasterV88_(result,rows,true);
+    state.historicalLightweightSnapshotV63=!!result.lightweightSnapshot;
+    state.historicalReviewContextAvailableV63=result.reviewContextAvailable!==false;
+    state.historicalSnapshotVersionV63=String(result.lightweightSnapshotVersion||'');
+    state.loadedWorkflowV78=result.workflow||null;
+    state.rows=rows;
+    state.auditLog=hydrateAuditHistory(result.auditLog||[],rows);
+    state.savedAuditLength=state.auditLog.length;
+    state.isDirty=false;
+    state.saveInProgress=false;
+    state.branches=branches;
+    state.branchRows=branchRows;
+
+    buildBranchSelector();
+    buildFilters();
+    window.updateAllViews();
+    updateProjectBarUI();
+    updateSaveButtonUI();
+    setSaveStatus('saved');
+    switchView('overview');
+    if(result.lightweightSnapshot&&result.reviewContextAvailable===false){
+      showStatus('Project '+projectId+' berhasil dibuka. Detail anomaly pada data lama belum lengkap; jalankan Recalculate jika perlu menampilkan anomaly secara lengkap.','warning');
+    }else if(!String((result.project&&result.project.promoType)||'').trim()){
+      showStatus('Project '+projectId+' berhasil dimuat. Untuk Calculate ulang, buka Data Preparation lalu pilih Jenis Promo satu kali; project tidak perlu dibuat ulang.','warning');
+    }else{
+      showStatus('Project '+projectId+' berhasil dimuat.','success');
+    }
   }
   function historicalLazyOriginalV88_(row){
     return {
@@ -25869,7 +25407,7 @@
       state.reviewBoardV58.detailLoadingV91=null;
     }
 
-    return legacySelectProductV88_.apply(this,arguments);
+    renderHistoricalReviewV92_();
   };
   window.selectMultiProductV84_=async function(encoded,checked){
     var plu=decodeURIComponent(String(encoded||''));
@@ -25877,12 +25415,43 @@
     if(lazy&&checked&&!lazy.loadedPlus[plu]){
       try{await ensureHistoricalProductLoadedV88_(plu);}catch(ignore){return;}
     }
-    return legacySelectMultiProductV88_.apply(this,arguments);
+    var ui=state.reviewBoardV58;
+    ui.multiProductsV84=ui.multiProductsV84||{};
+    ui.multiStoresV84={};
+    if(checked)ui.multiProductsV84[plu]=true;
+    else delete ui.multiProductsV84[plu];
+    ui.panelOpen=true;
+    renderHistoricalReviewV92_();
   };
   window.confirmAllRemainingProjectV38_=async function(){
     var lazy=lazyV88_();
-    if(!lazy)return legacyConfirmAllV88_.apply(this,arguments);
     if(state.reviewAcceptBusyV78||state.saveInProgress)return;
+    if(!lazy){
+      state.reviewAcceptBusyV78=true;
+      try{
+        if(!state.currentProjectId){showStatus('Belum ada project aktif.','warning');return;}
+        var indexes=[];
+        (state.rows||[]).forEach(function(row,index){
+          if(window.productReviewBoardV57_.pendingReview(row))indexes.push(index);
+        });
+        if(!indexes.length){showStatus('Tidak ada Pending Review tersisa.','success');return;}
+        var accepted=await appConfirmV2_('Accept All Without Adjustment',
+          'Terima '+formatNumber(indexes.length)+' anomaly dari seluruh produk dan area?',
+          'N+ tetap. Seluruh review tertunda ditandai Reviewed. SND dapat dilanjutkan dari state aktif.',
+          'Accept All');
+        if(!accepted)return;
+        showStatus('Memproses '+formatNumber(indexes.length)+' review...','info');
+        var count=await window.acceptReviewBatchV78_(indexes,'Warning diterima tanpa perubahan N+.');
+        markProjectDirty(count+' record diterima tanpa perubahan N+.');
+        showStatus(formatNumber(count)+' record Reviewed. Lanjutkan ke SND; Save untuk menyimpan keputusan.','success');
+      }catch(error){
+        showStatus((error&&error.message)||String(error),'danger');
+      }finally{
+        state.reviewAcceptBusyV78=false;
+        window.refreshReviewMutationV44_();
+      }
+      return;
+    }
 
     var localChanges=historicalLazyChangesV88_();
     if(localChanges.length){
@@ -25945,9 +25514,9 @@
     }
   };
 
-  async function saveHistoricalLazyV88_(){
+  window.saveProjectManually=async function(){
     var lazy=lazyV88_();
-    if(!lazy)return legacySaveProjectV88_.apply(this,arguments);
+    if(!lazy)return window.saveProjectSimpleV70_.apply(this,arguments);
     if(state.saveInProgress)return;
     var changes=historicalLazyChangesV88_();
     if(!changes.length){
@@ -25967,29 +25536,29 @@
     }catch(error){
       setSaveStatus('failed');showStatus('Gagal menyimpan project: '+(error.message||error),'danger');
     }finally{state.saveInProgress=false;updateSaveButtonUI();}
-  }
-  window.saveProjectManually=saveHistoricalLazyV88_;
+  };
 
   window.resumeProject=async function(projectId,triggerButton){
     projectId=String(projectId||'').trim();
     if(!projectId||state.projectResumeInProgressV63)return;
+    if(state.reviewAcceptBusyV78){showStatus('Tunggu proses accept review selesai sebelum membuka project.','warning');return;}
     var originalHtml=triggerButton?(triggerButton.dataset.originalText||triggerButton.innerHTML||'Continue Review'):'Continue Review';
     state.projectResumeInProgressV63=projectId;
     if(triggerButton){triggerButton.disabled=true;triggerButton.dataset.originalText=originalHtml;triggerButton.innerHTML='<span class="loader"></span> Memuat project...';}
     var previousRows=state.rows,started=Date.now();
     try{
+      if(state.isDirty){
+        var confirmed=await appConfirmV2_('Buka project lain','Perubahan lokal akan hilang bila project lain dibuka tanpa Save.',countUnsavedChangesV2_()+' perubahan belum tersimpan.','Buka project');
+        if(!confirmed)return;
+      }
       showStatus('Memuat data project...','info');
       var begin=await callServerV88_('beginProjectHistoricalLazyV88',[projectId],60000);
       if(!begin||!begin.success)throw new Error(begin&&begin.message||'Gagal memuat data project.');
       if(begin.lazySupported===false){
-        state.projectResumeInProgressV63='';
-        if(triggerButton){triggerButton.disabled=false;triggerButton.innerHTML=originalHtml;}
-        return legacyResumeProjectV88_(projectId,triggerButton);
+        await loadCompleteHistoricalProjectV88_(projectId);
+        return;
       }
-      if(state.isDirty){
-        var ok=await appConfirmV2_('Buka project lain','Perubahan lokal akan hilang bila project lain dibuka tanpa Save.',countUnsavedChangesV2_()+' perubahan belum tersimpan.','Buka project');
-        if(!ok)return;
-      }
+      if(!begin.project||!begin.productSummary)throw new Error('Informasi project belum lengkap. Coba buka project kembali.');
       clearWorkingState();
       state.currentProjectId=begin.project.projectId||projectId;
       state.currentProjectMeta=begin.project;
@@ -26039,8 +25608,8 @@
   'use strict';
   var projectsV93_=[];
 
-  function esc93_(v){return typeof escapeHtml==='function'?escapeHtml(v):String(v==null?'':v);}
-  function fmt93_(v,d){return typeof formatNumber==='function'?formatNumber(v,d):String(v==null?'':v);}
+  var esc93_=window.reviewSharedV1_.escapeText;
+  var fmt93_=window.reviewSharedV1_.formatNumber;
   function norm93_(v){return String(v==null?'':v).trim().toUpperCase().replace(/_/g,' ');}
   function setStep93_(id,state,label){
     var el=document.getElementById(id);if(!el)return;
@@ -26327,10 +25896,7 @@
 (function(){
   'use strict';
 
-  function activeLazyV98_(){
-    var lazy=state.historicalLazyV88;
-    return lazy&&lazy.active&&String(lazy.projectId||'')===String(state.currentProjectId||'')?lazy:null;
-  }
+  var activeLazyV98_=window.reviewSharedV1_.activeHistoricalLazy.bind(null,state);
 
   function originalStateV98_(row){
     var adjusted=Number(row&&row.nAdjusted);
@@ -26416,33 +25982,6 @@
     reset:function(){matrixPromiseV98_=null;}
   };
 
-  // Reset the active session in place so the app returns to Overview without
-  // reloading the Apps Script page.
-  var resetSessionInAppV98_=window.confirmResetSession;
-  window.confirmResetSession=function(){
-    var btn=document.getElementById('btnConfirmReset');
-    if(btn){btn.disabled=true;btn.innerHTML='<span class="loader"></span> Resetting...';}
-    try{
-      if(typeof saveWatchdog!=='undefined'&&saveWatchdog){window.clearTimeout(saveWatchdog);saveWatchdog=null;}
-      if(typeof pendingCreateProjectStorageKeyV79_!=='undefined')window.sessionStorage.removeItem(pendingCreateProjectStorageKeyV79_);
-    }catch(storageError){
-      console.warn('[RESET SESSION] Temporary browser state could not be cleared.',storageError);
-    }
-
-    state.historicalLazyV88=null;
-    state.projectResumeInProgressV63='';
-    if(window.historicalMatrixV98_&&typeof window.historicalMatrixV98_.reset==='function'){
-      window.historicalMatrixV98_.reset();
-    }
-    if(typeof resetSessionInAppV98_!=='function'){
-      if(btn){btn.disabled=false;btn.innerHTML='<i class="bi bi-arrow-counterclockwise"></i> Reset Sesi';}
-      showStatus('Reset sesi gagal: fungsi reset aplikasi tidak tersedia.','danger');
-      return;
-    }
-    resetSessionInAppV98_.call(window);
-    state.activeViewV76='overview';
-    switchView('overview');
-  };
 })();
 </script>
 
@@ -26461,7 +26000,7 @@
 
   function el(id){return document.getElementById(id);}
   function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-  function norm(v){return String(v==null?'':v).trim().toUpperCase();}
+  var norm=window.reviewSharedV1_.normalizeUpper;
   function pause(ms){return new Promise(function(resolve){setTimeout(resolve,ms||30);});}
   function withTimeout(promise,ms,message){
     return new Promise(function(resolve,reject){

@@ -32,6 +32,47 @@ function write(context, statement) {
 
 (async function () {
   const context = loadFrontend(current);
+  const shared = context.reviewSharedV1_;
+  assert.equal(shared.normalizeUpper(null), '');
+  assert.equal(shared.normalizeUpper(0), '0');
+  assert.equal(shared.normalizeUpperWhitespace(' a \t b '), 'A B');
+  assert.equal(shared.normalizeUpperWhitespace('a_b'), 'A_B');
+  assert.equal(shared.roundPositiveQuantity(2.5), 3);
+  assert.equal(shared.roundPositiveQuantity(0), 0);
+  assert.equal(shared.roundPositiveQuantity(-1), 0);
+  assert.equal(shared.roundPositiveQuantity('not a number'), 0);
+  assert.equal(shared.nullableNumber(null), null);
+  assert.equal(shared.nullableNumber(undefined), null);
+  assert.equal(shared.nullableNumber(''), null);
+  assert.equal(shared.nullableNumber(0), 0);
+  assert.equal(shared.nullableNumber(' '), 0);
+  assert.equal(shared.nullableNumber('not a number'), null);
+  const anomalyFlags = [{ code:'FLAG' }];
+  const emptyStaticFlags = [];
+  assert.equal(shared.flags({ staticFlags:emptyStaticFlags, anomalyFlags }), emptyStaticFlags);
+  assert.equal(shared.flags({ anomalyFlags })[0].code, 'FLAG');
+  assert.equal(shared.rowKey({ id:'ROW' }, 3), 'ROW');
+  assert.equal(shared.rowKey({}, 3), 'ROW_3');
+  assert.equal(shared.decodeKey('a%20b'), 'a b');
+  assert.equal(shared.decodeKey('%E0%A4%A'), '%E0%A4%A');
+  assert.equal(shared.activeHistoricalLazy({
+    historicalLazyV88:{ active:true, projectId:'P1' }, currentProjectId:'P1'
+  }).projectId, 'P1');
+  assert.equal(shared.activeHistoricalLazy({
+    historicalLazyV88:{ active:true, projectId:'P1' }, currentProjectId:'P2'
+  }), null);
+  for (const [row, expected] of [
+    [{ reviewStatus:'PENDING', status:'WARNING' }, false],
+    [{ reviewStatus:'RESOLVED', status:'WARNING' }, true],
+    [{ reviewStatus:'CONFIRMED', status:'NORMAL' }, true],
+    [{ reviewStatus:'', status:'ADJUSTED' }, true],
+    [{ reviewStatus:'', status:'FINALIZED' }, true],
+    [{ reviewStatus:'', status:'NORMAL' }, false],
+    [null, false]
+  ]) {
+    assert.equal(context.reviewSharedV1_.isResolvedReview(row), expected,
+      'Shared Review resolution semantics preserve review/status states');
+  }
   const messages = [];
   let serverCalls = 0;
   context.showStatus = (message, level) => messages.push({ message, level });
@@ -161,20 +202,31 @@ function write(context, statement) {
 
   const frontend = current;
   const resumeStarts = [...frontend.matchAll(/window\.resumeProject\s*=\s*async function/g)];
-  assert.equal(resumeStarts.length, 3, 'Historical Resume keeps the legacy, chunked, and lazy handlers');
+  assert.equal(resumeStarts.length, 1, 'Historical Resume has one public handler');
+  assert.equal(Object.prototype.hasOwnProperty.call(context,'workflowHandlersV1_'), false,
+    'Obsolete handler fallback registry is not retained');
   const resumeStart = resumeStarts.at(-1).index;
   const resumeEnd = frontend.indexOf('\n  };', resumeStart);
   const resumeSource = frontend.slice(resumeStart, resumeEnd);
+  assert.match(resumeSource, /beginProjectHistoricalLazyV88/);
+  assert.match(resumeSource, /loadCompleteHistoricalProjectV88_/);
+  assert.doesNotMatch(resumeSource, /resumeBase|resumeChunked|HistoricalLoadV86/);
+  assert.doesNotMatch(frontend, /historicalLoadV86_|resumeChunked|resumeBase/);
   assert.ok(resumeSource.indexOf('var previousRows=state.rows;') < resumeSource.indexOf('finally{'));
   assert.ok(resumeSource.indexOf('refreshProjectsList();') < resumeSource.indexOf('afterProjectResume(previousRows,projectId);'));
+  for (const name of ['saveProjectManually','selectReviewProductV58_','selectMultiProductV84_','confirmAllRemainingProjectV38_','confirmResetSession','renderProjectsList']) {
+    assert.equal([...frontend.matchAll(new RegExp('window\\.' + name + '\\s*=', 'g'))].length, 1,
+      name + ' has one public assignment');
+  }
   assert.equal([...frontend.matchAll(/window\.processCalculations\s*=\s*async function/g)].length, 1, 'Calculation must have one canonical implementation');
   assert.doesNotMatch(frontend, /historical(?:ClearWorkingState|ConfirmResetSession|ProcessCalculations)V55_/);
   const clearStart = frontend.indexOf('function clearWorkingState(options)');
   const clearEnd = frontend.indexOf('\n  }', clearStart);
   assert.match(frontend.slice(clearStart, clearEnd), /updateSaveButtonUI\(\);[\s\S]*afterWorkingStateClear\(\);/);
-  const resetStart = frontend.indexOf('function confirmResetSession()');
+  const resetStart = frontend.indexOf('window.confirmResetSession = function');
   const resetEnd = frontend.indexOf('\n  }', resetStart);
   assert.match(frontend.slice(resetStart, resetEnd), /closeResetModal\(\);[\s\S]*afterSessionReset\(\);/);
+  assert.match(frontend.slice(resetStart, resetEnd), /historicalMatrixV98_\.reset\(\)/);
   const calculationStart = frontend.indexOf('window.processCalculations = async function');
   const calculationEnd = frontend.indexOf('// Manual adjustment:', calculationStart);
   assert.match(frontend.slice(calculationStart, calculationEnd), /updateSaveButtonUI\(\);[\s\S]*afterCalculation\(previousRows\);/);
@@ -182,8 +234,36 @@ function write(context, statement) {
   for (const name of ['runConsolidation','runSndMatch','runSndProcess','renderSndFeedbackView','renderResumeBranchView','confirmResumeBranch','renderFinalizationView','finalizeProjectNow']) {
     assert.match(context[name].toString(), new RegExp('historicalProjectWorkflow\\.' + name + '\\.apply'), name + ' retains explicit historical fallback');
   }
+  const legacy = loadFrontend(current);
+  const legacyCalls = [];
+  const legacyStatuses = [];
+  legacy.console = { log(){}, info(){}, warn(){}, error(){} };
+  legacy.setTimeout = callback => setTimeout(callback, 0);
+  legacy.clearTimeout = clearTimeout;
+  for (const name of ['buildBranchSelector','buildFilters','updateAllViews','updateProjectBarUI',
+    'updateSaveButtonUI','setSaveStatus','switchView','refreshProjectsList','clearWorkingState']) {
+    legacy[name] = () => {};
+  }
+  legacy.showStatus = (message, level) => legacyStatuses.push({message,level});
+  legacy.callServer = async name => {
+    legacyCalls.push(name);
+    if (name === 'beginProjectHistoricalLazyV88') return {success:true,lazySupported:false};
+    if (name === 'loadProjectData') return {
+      success:true,project:{projectId:'P_LEGACY',promoType:'REGULAR'},
+      records:[{recordId:'R1',branch:'B1',kdStore:'S1',plu:'P1',nPlusCalculated:8,nPlusFinal:8,targetOgm:20,targetQtyCabang:10,distributionType:'NASIONAL'}],
+      auditLog:[]
+    };
+    assert.fail('Unexpected legacy Resume RPC: '+name);
+  };
+  await legacy.resumeProject('P_LEGACY');
+  assert.equal(read(legacy,'state.currentProjectId'),'P_LEGACY');
+  assert.equal(read(legacy,'state.rows.length'),1);
+  assert.equal(read(legacy,'state.rows[0].gap'),12);
+  assert.equal(read(legacy,'state.projectResumeInProgressV63'),'');
+  assert.equal(legacyStatuses.some(item=>item.level==='danger'),false);
+  assert.deepEqual(legacyCalls,['beginProjectHistoricalLazyV88','loadProjectData']);
   assert.equal(serverCalls, 0);
-  console.log('Live session Consolidation, SND, Resume and Finalization Preview preserve gates, values, unsaved state, resume compatibility and historical fallbacks; 102,372-row SND index built in '+scaleElapsed+' ms.');
+  console.log('Live session Consolidation, SND, Resume and Finalization Preview preserve gates, values, unsaved state and legacy project loading; 102,372-row SND index built in '+scaleElapsed+' ms.');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

@@ -191,15 +191,9 @@ if (capture) {
     identical++;
   }
   const audit = inventory();
-  const knownLayeredHandlers = new Set([
-    'confirmAllRemainingProjectV38_','confirmResetSession','renderProjectsList',
-    'resumeProject','saveProjectManually','selectMultiProductV84_','selectReviewProductV58_'
-  ]);
   for (const file of audit.files) {
     const repeatedNames = Object.keys(file.repeatedGlobals);
-    assert.deepEqual(repeatedNames.filter(name=>!knownLayeredHandlers.has(name)),[],file.file+' has unexpected repeated global definitions');
-    const expectedRepeated = file.file==='Index.html'?[...knownLayeredHandlers]:[];
-    assert.deepEqual(repeatedNames.sort(),expectedRepeated.sort(),file.file+' historical handler layering changed');
+    assert.deepEqual(repeatedNames,[],file.file+' should expose only one definition per global handler');
   }
   const frontend = audit.files[0];
   const knownLayerCaptures = new Set([

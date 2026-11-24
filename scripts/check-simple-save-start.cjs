@@ -19,8 +19,12 @@ const functions = new Map();
 
 function load(context, names) {
   context.window = context;
+  context.reviewSharedV1_ = context.reviewSharedV1_ || {
+    normalizeUpperWhitespace:value=>String(value == null ? '' : value).trim().toUpperCase()
+  };
   vm.createContext(context);
   vm.runInContext(names.map(name => {
+    if (name === 'norm60_') return 'var norm60_=window.reviewSharedV1_.normalizeUpperWhitespace;';
     assert.ok(functions.has(name), name);
     return functions.get(name);
   }).join('\n'), context);
