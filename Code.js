@@ -1166,11 +1166,31 @@ function ensureMasterDataSchema_(ss) {
 // =========================================================
 
 function doGet() {
-  return HtmlService.createTemplateFromFile('Index')
-    .evaluate()
+  var evaluated = HtmlService.createTemplateFromFile('Index').evaluate();
+  var compactContent = trimRenderedHtmlComments_(evaluated.getContent());
+  return HtmlService.createHtmlOutput(compactContent)
     .setTitle('Kalkulasi N Plus')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function trimRenderedHtmlComments_(html) {
+  var content = String(html || '');
+  var output = '';
+  var cursor = 0;
+  var protectedBlocks = /<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>/gi;
+  var blockMatch;
+  while ((blockMatch = protectedBlocks.exec(content))) {
+    output += content.slice(cursor, blockMatch.index).replace(/<!--[\s\S]*?-->/g, '');
+    if (/^<style\b/i.test(blockMatch[0])) {
+      output += blockMatch[0].replace(/\/\*[\s\S]*?\*\//g, '');
+    } else {
+      output += blockMatch[0];
+    }
+    cursor = blockMatch.index + blockMatch[0].length;
+  }
+  output += content.slice(cursor).replace(/<!--[\s\S]*?-->/g, '');
+  return output;
 }
 
 function include(filename) {
