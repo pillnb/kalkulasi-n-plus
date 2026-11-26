@@ -5424,54 +5424,131 @@
 </style>
 
 <style id="reviewAdjustmentStyles">
-  #productReviewContainerV16 .ra-workspace {width:100%;min-width:0;color:#1e293b;font-size:12px}
-  .ra-workspace h2,.ra-workspace h3,.ra-workspace h4 {margin:0;font-size:15px;font-weight:800}
-  .ra-workspace h2 {font-size:20px}
-  .ra-workspace section {margin-top:14px;border-top:1px solid #dbe3ee;padding-top:10px}
-  .ra-workspace .ra-bar {display:flex;align-items:center;gap:7px 10px;flex-wrap:wrap;margin:6px 0}
+  .ra-workspace {
+    --ra-blue-line: #bed6ee;
+    --ra-row-line: #edf0f4;
+    --ra-selection: #e6f2ff;
+    display: grid;
+    gap: 14px;
+    width: 100%;
+    min-width: 0;
+    color: var(--ink);
+    font-size: 12px;
+  }
+  .ra-workspace h2,.ra-workspace h3,.ra-workspace h4 {margin:0;line-height:1.25;font-weight:800}
+  .ra-workspace h2 {font-size:clamp(20px,2vw,25px);letter-spacing:-.025em}
+  .ra-workspace h3 {font-size:15px}
+  .ra-workspace h4 {font-size:13px}
+  .ra-workspace .ra-summary,.ra-workspace section {
+    min-width:0;
+    padding:14px;
+    border:1px solid var(--line);
+    border-radius:12px;
+    background:var(--surface);
+  }
+  .ra-workspace .ra-summary {box-shadow:var(--shadow)}
+  .ra-workspace .ra-bar {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
   .ra-workspace .ra-bar[hidden] {display:none}
-  .ra-workspace .ra-top {justify-content:space-between}
-  .ra-workspace .ra-bar label {display:grid;gap:3px;font-weight:700}
-  .ra-workspace select,.ra-workspace input:not([type=checkbox]) {min-height:30px;max-width:100%;padding:3px 7px;border:1px solid #c7d2e1;border-radius:5px;background:#fff;color:#1e293b;font:inherit}
-  .ra-workspace input[type=number] {width:91px}
-  .ra-workspace select[data-review-filter=scope] {max-width:190px}
-  .ra-workspace input[type=checkbox] {cursor:pointer;accent-color:#2563eb;margin:0;vertical-align:middle}
-  .ra-workspace .app-btn {min-height:28px;padding:4px 8px;font-size:11px}
-  .ra-workspace .ra-metrics {display:flex;flex-wrap:wrap;gap:8px 28px;padding:7px 10px;background:#f1f5f9;border-radius:6px}
-  .ra-workspace .ra-metrics div {display:grid;gap:2px}
-  .ra-workspace .ra-metrics strong {font-size:17px}
-  .ra-workspace .ra-table-wrap {overflow:auto;max-width:100%;border:1px solid #dbe3ee;border-radius:5px;background:#fff}
-  .ra-workspace .ra-table-wrap.ra-stores {max-height:clamp(280px,58vh,760px)}
-  .ra-workspace table {width:100%;border-collapse:separate;border-spacing:0;text-align:left;white-space:nowrap;font-size:11px}
-  .ra-workspace th,.ra-workspace td {padding:4px 7px;border-bottom:1px solid #e2e8f0}
-  .ra-workspace th {position:sticky;top:0;z-index:1;background:#edf3fa}
-  .ra-workspace th .app-btn {background:none;border:0;color:inherit;min-height:0;padding:0;font-weight:800}
-  .ra-workspace tbody tr:nth-child(even) {background:#f8fafc}
-  .ra-workspace tbody tr:hover {background:#eff6ff}
+  .ra-workspace .ra-top {justify-content:space-between;margin:0 0 10px}
+  .ra-workspace .ra-guidance {margin:10px 0 0;color:var(--muted)}
+  .ra-workspace .ra-guidance > span {flex:1 1 230px;line-height:1.45}
+  .ra-workspace .ra-metrics {
+    display:grid;
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    gap:1px;
+    overflow:hidden;
+    border:1px solid var(--line);
+    border-radius:9px;
+    background:var(--line);
+  }
+  .ra-workspace .ra-metrics > div {display:grid;gap:3px;padding:9px 12px;background:var(--soft)}
+  .ra-workspace .ra-metrics span {color:var(--muted);font-size:11px;font-weight:600}
+  .ra-workspace .ra-metrics strong {font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:-.025em}
+  .ra-workspace .ra-bar label {display:grid;align-content:start;gap:4px;min-width:0;color:#445164;font-size:11px;font-weight:700}
+  .ra-workspace .ra-store-filters {
+    display:grid;
+    grid-template-columns:minmax(125px,1.3fr) minmax(100px,1fr) minmax(86px,.8fr) minmax(105px,.9fr) minmax(72px,.5fr) minmax(143px,1.15fr) minmax(105px,1fr);
+  }
+  .ra-workspace select,.ra-workspace input:not([type=checkbox]) {
+    min-width:0;
+    min-height:34px;
+    max-width:100%;
+    padding:5px 8px;
+    border:1px solid #cbd5e1;
+    border-radius:7px;
+    background:var(--surface);
+    color:var(--ink);
+    font:inherit;
+    font-weight:500;
+  }
+  .ra-workspace .ra-store-filters :is(input,select) {width:100%}
+  .ra-workspace input[type=number] {width:100px}
+  .ra-workspace input::placeholder {color:var(--muted);opacity:1}
+  .ra-workspace input:disabled {background:var(--soft)}
+  .ra-workspace :is(button,input,select,.ra-table-wrap):focus-visible {outline:2px solid var(--alf-blue);outline-offset:2px}
+  .ra-workspace input[type=checkbox] {width:16px;height:16px;cursor:pointer;accent-color:var(--alf-blue);margin:0;vertical-align:middle}
+  .ra-workspace .app-btn {min-height:32px;padding:5px 10px;border-radius:7px;font-size:11px;line-height:1.25}
+  .ra-workspace .app-btn:disabled {opacity:.55;cursor:not-allowed}
+  .ra-workspace .app-btn[aria-pressed=true] {border-color:var(--ra-blue-line);background:var(--alf-blue-soft);color:var(--alf-blue-dark)}
+  .ra-workspace .ra-table-wrap {overflow:auto;max-width:100%;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+  .ra-workspace .ra-table-wrap.ra-stores {max-height:clamp(280px,58vh,760px);scrollbar-gutter:stable}
+  .ra-workspace table {width:100%;border-collapse:separate;border-spacing:0;text-align:left;white-space:nowrap;font-size:12px}
+  .ra-workspace th,.ra-workspace td {padding:6px 9px;border-bottom:1px solid var(--ra-row-line);vertical-align:middle}
+  .ra-workspace th {position:sticky;top:0;z-index:1;border-color:var(--line);background:#f2f6fa;color:#445164;font-size:11px}
+  .ra-workspace th .app-btn {background:none;border:0;color:inherit;min-height:24px;padding:1px 2px;font-weight:800}
+  .ra-workspace th .app-btn:hover,.ra-workspace th[aria-sort] .app-btn {color:var(--alf-blue-dark);background:var(--alf-blue-soft)}
+  .ra-workspace tbody tr:nth-child(even) {background:var(--soft)}
+  .ra-workspace tbody tr:hover {background:var(--alf-blue-soft)}
+  .ra-workspace tbody tr:has(input:checked) {background:var(--ra-selection)}
+  .ra-workspace tbody tr:has(input:checked) td:first-child {box-shadow:inset 3px 0 var(--alf-blue)}
   .ra-workspace tbody tr:last-child td {border-bottom:0}
+  .ra-workspace :is(.ra-products,.ra-stores) td:nth-child(2) {font-weight:700}
+  .ra-workspace :is(.ra-products,.ra-stores) td:nth-child(3),.ra-workspace .ra-stores td:last-child {max-width:245px;white-space:normal}
   .ra-workspace .ra-num {text-align:right;font-variant-numeric:tabular-nums}
-  .ra-workspace small {display:block;font-size:10px}
-  .ra-workspace .ra-warning,.ra-workspace .ra-above {color:#92400e}
-  .ra-workspace .ra-below {color:#1d4ed8}
-  .ra-workspace .ra-within {color:#166534}
-  .ra-workspace .ra-modified {background:#dbeafe;font-weight:800}
-  .ra-workspace .ra-edit {border:0;background:none;color:#1d4ed8;text-decoration:underline;cursor:pointer;padding:0;font:inherit}
-  .ra-workspace .ra-empty {padding:14px;color:#475569;white-space:normal}
-  .ra-workspace .ra-pagination {justify-content:flex-end}
-  .ra-workspace .ra-footer {border-top:1px solid #e2e8f0;padding-top:6px}
-  .ra-workspace .ra-actions [data-review-action=bulk] {margin-left:auto}
-  .ra-dialog {width:min(1000px,94vw);max-height:88vh;overflow:auto;padding:16px;border:1px solid #dbe3ee;border-radius:10px;color:#1e293b}
-  .ra-dialog::backdrop {background:#0f172a80}
-  .ra-workspace .ra-dialog-footer {justify-content:flex-end}
+  .ra-workspace small {display:block;margin-top:2px;font-size:10px;line-height:1.3}
+  .ra-workspace .ra-warning {color:#824b00}
+  .ra-workspace .ra-above {color:var(--danger)}
+  .ra-workspace .ra-below {color:var(--alf-blue-dark)}
+  .ra-workspace .ra-within {color:var(--success)}
+  .ra-workspace .ra-modified {background:#d8ebff;font-weight:800}
+  .ra-workspace .ra-edit {border:0;background:none;color:var(--alf-blue-dark);text-decoration:underline;text-underline-offset:2px;cursor:pointer;padding:2px;font:inherit}
+  .ra-workspace .ra-empty {padding:22px 12px;color:var(--muted);white-space:normal;text-align:center}
+  .ra-workspace .ra-pagination {justify-content:flex-end;margin-bottom:0;color:var(--muted);font-variant-numeric:tabular-nums}
+  .ra-workspace .ra-actions {padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+  .ra-workspace .ra-actions [role=status] {color:#445164;font-variant-numeric:tabular-nums}
+  .ra-workspace .ra-actions [role=status] strong {color:var(--alf-blue-dark)}
+  .ra-workspace .ra-footer {border-top:1px solid var(--line);padding-top:8px;margin-bottom:0}
+  .ra-workspace :is([data-review-action=bulk],[data-review-action=undo] + [data-review-action=accept]) {margin-left:auto}
+  .ra-dialog {width:min(1000px,calc(100vw - 24px));max-height:88vh;overflow:auto;padding:0;border:1px solid var(--line);border-radius:14px;color:var(--ink);background:var(--surface);box-shadow:0 18px 58px #18223045}
+  .ra-dialog::backdrop {background:#18223080}
+  .ra-dialog form > :not(.ra-dialog-footer) {margin-left:16px;margin-right:16px}
+  .ra-dialog h3 {margin-top:16px;font-size:18px}
+  .ra-dialog .ra-dialog-count {margin-top:4px;color:var(--muted)}
+  .ra-dialog .ra-config {padding:9px;background:var(--soft);border:1px solid var(--line);border-radius:8px}
+  .ra-dialog .ra-config label {flex:1 1 auto}
+  .ra-dialog .ra-preview > p {margin:8px 0}
+  .ra-dialog .ra-impact-count {padding:8px 10px;border-radius:7px;background:var(--alf-blue-soft);color:var(--alf-blue-dark)}
+  .ra-dialog .ra-preview > :is(p,ul).ra-warning {padding:8px 10px;border-radius:7px;background:var(--warning-soft)}
+  .ra-dialog .ra-preview > ul.ra-warning {padding-left:27px}
+  .ra-workspace .ra-dialog-footer {position:sticky;bottom:0;z-index:2;justify-content:flex-end;margin:12px 0 0;padding:10px 16px;border-top:1px solid var(--line);background:var(--surface)}
   #productReviewContainerV16:has(.ra-workspace) {display:block!important;max-height:none;overflow:visible}
   #productReviewSectionV28:has(.ra-workspace) {border:0;border-radius:0;overflow:visible;background:transparent}
   #productReviewSectionV28:has(.ra-workspace) .product-review-body-v28 {padding:0}
   #view-review:has(.ra-workspace) .review-head {display:none}
   #productReviewSectionV28:has(.ra-workspace) > .product-review-section-head-v28 {display:none}
-  #view-review.ra-matrix-closed :is(#reviewDataHeadV28,#matrixTableContainer,#reviewMatrixLegend,#reviewFilterShellV28,#reviewMatrixFilterToggleV57,#reviewAdvancedShellV57,#reviewAreaTabs, .ra-matrix-area) {display:none!important}
-  .ra-workspace .ra-store-results .ra-table-wrap:focus-visible {outline:2px solid #2563eb}
-  .ra-workspace .ra-stores td:nth-child(3) {max-width:230px;white-space:normal}
-  .ra-workspace .ra-stores td:last-child {max-width:245px;white-space:normal}
+  #view-review.ra-matrix-closed :is(#reviewDataHeadV28,#matrixTableContainer,#reviewMatrixLegend,#reviewFilterShellV28,#reviewMatrixFilterToggleV57,#reviewAdvancedShellV57,#reviewAreaTabs,.ra-matrix-area) {display:none!important}
+  @media (max-width:1200px) {
+    .ra-workspace .ra-store-filters {grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+  @media (max-width:680px) {
+    .ra-workspace .ra-summary,.ra-workspace section {padding:10px}
+    .ra-workspace .ra-metrics {grid-template-columns:repeat(3,minmax(0,1fr))}
+    .ra-workspace .ra-metrics > div {padding:7px}
+    .ra-workspace .ra-metrics strong {font-size:16px}
+    .ra-workspace .ra-store-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .ra-workspace .ra-actions [role=status] {flex-basis:100%}
+    .ra-workspace :is([data-review-action=bulk],[data-review-action=undo] + [data-review-action=accept]) {margin-left:0}
+  }
 </style>
 </head>
 
@@ -23980,9 +24057,9 @@
       ui.lastMatching = matching;
     }
     const counts = summary.counts;
-    const countLabels = [['Total Products',counts.total],['Above Target',counts.above],
-      ['Below Target',counts.below],['Within Target',counts.within],
-      ['Reviewed',formatNumber(counts.reviewed)+' / '+formatNumber(counts.total)]];
+    const countLabels = [['Total Products',counts.total,'neutral'],['Above Target',counts.above,'above'],
+      ['Below Target',counts.below,'below'],['Within Target',counts.within,'within'],
+      ['Reviewed',formatNumber(counts.reviewed)+' / '+formatNumber(counts.total),'neutral']];
     const status = !counts.total?'Data produk akan tampil setelah kalkulasi atau saat project dibuka.':
       counts.above || counts.below?'Pilih produk untuk mulai menyesuaikan N+ Final.':
       counts.missing?'Periksa produk dengan Target OGM yang belum tersedia atau tidak valid.':
@@ -23990,9 +24067,9 @@
     const busy = ui.loading || state.saveInProgress || state.reviewAcceptBusyV78;
     container.querySelector('.ra-summary').innerHTML = '<div class="ra-bar ra-top"><h2>Review &amp; Adjustment</h2>'+
       adjustmentButton(ui.matrix?'Hide Matrix':'Open Matrix','matrix',ui.loading)+'</div>'+
-      '<div class="ra-metrics">'+countLabels.map(([label,value])=>'<div><span>'+label+'</span><strong>'+
+      '<div class="ra-metrics">'+countLabels.map(([label,value,tone])=>'<div><span>'+label+'</span><strong class="ra-'+tone+'">'+
         (typeof value==='number'?formatNumber(value):value)+'</strong></div>').join('')+'</div>'+
-      '<div class="ra-bar"><span>'+status+'</span>'+
+      '<div class="ra-bar ra-guidance"><span>'+status+'</span>'+
       adjustmentButton('Kurangi N+','guide:ABOVE',busy || !counts.above)+
       adjustmentButton('Tambah N+','guide:BELOW',busy || !counts.below)+
       adjustmentButton('Review Warning','guide:WARNING',busy || !counts.pending)+'</div>'+
@@ -24047,7 +24124,7 @@
       adjustmentButton('Clear records','clearRecords',!selected.size)+
       adjustmentButton('Reset filters','reset',busy)+
       '<span role="status">'+formatNumber(matchingCount)+' matching records · '+
-      formatNumber(selected.size)+' selected records · '+formatNumber(ui.products.size)+' selected products'+
+      '<strong>'+formatNumber(selected.size)+' selected records</strong> · '+formatNumber(ui.products.size)+' selected products'+
       (ui.loading?' · Memuat produk…':'')+'</span>'+
       adjustmentButton('Bulk Adjust Selected','bulk',busy || !eligible,true);
     container.querySelector('.ra-footer').innerHTML =
@@ -24094,7 +24171,7 @@
     ].filter(([count])=>count).map(([count,label])=>'<li>'+formatNumber(count)+' '+label+'</li>').join('');
     dialog.querySelector('.ra-preview').innerHTML =
       (message?'<p class="ra-warning">'+escapeReviewText(message)+'</p>':'')+
-      '<p><strong>'+formatNumber(preview.changes.length)+' affected records · '+
+      '<p class="ra-impact-count"><strong>'+formatNumber(preview.changes.length)+' affected records · '+
       formatSignedReviewQuantity(preview.delta)+' pcs</strong></p>'+
       (notes?'<ul class="ra-warning">'+notes+'</ul>':'')+
       (preview.changes.length?'<p>Apply menandai warning pada record yang berubah sebagai Reviewed.</p>':'')+
@@ -24308,7 +24385,7 @@
       '<label>Store Code<input type="search" data-review-filter="store" placeholder="Cari kode toko"></label></div>'+
       '<div class="ra-bar ra-actions"></div><div class="ra-store-results"></div><div class="ra-bar ra-footer"></div></section>'+
       '<dialog class="ra-dialog" aria-labelledby="ra-dialog-title"><form><h3 id="ra-dialog-title">Bulk Adjustment</h3>'+
-      '<p class="ra-dialog-count"></p><div class="ra-bar"><label>Adjustment Method<select name="method">'+
+      '<p class="ra-dialog-count"></p><div class="ra-bar ra-config"><label>Adjustment Method<select name="method">'+
       '<option value="fixed">Set Fixed Quantity</option><option value="c2">Set C2 Multiplier</option>'+
       '<option value="delta">Increase / Decrease Quantity</option></select></label>'+
       '<label>Value<input name="value" type="number" min="0" step="any" required></label>'+
