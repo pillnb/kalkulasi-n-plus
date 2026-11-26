@@ -5506,10 +5506,24 @@
   .ra-workspace :is(.ra-products,.ra-stores) td:nth-child(3),.ra-workspace .ra-stores td:last-child {max-width:245px;white-space:normal}
   .ra-workspace .ra-num {text-align:right;font-variant-numeric:tabular-nums}
   .ra-workspace small {display:block;margin-top:2px;font-size:10px;line-height:1.3}
-  .ra-workspace .ra-warning {color:#824b00}
-  .ra-workspace .ra-above {color:var(--danger)}
-  .ra-workspace .ra-below {color:var(--alf-blue-dark)}
-  .ra-workspace .ra-within {color:var(--success)}
+  .ra-workspace .ra-above {--ra-status-ink:#a51d2b;--ra-status-fill:#ffe3e7;--ra-status-edge:#d73749}
+  .ra-workspace :is(.ra-below,.ra-warning) {--ra-status-ink:#744700;--ra-status-fill:#ffedaf;--ra-status-edge:#d89a00}
+  .ra-workspace .ra-within {--ra-status-ink:#126139;--ra-status-fill:#d9f5e5;--ra-status-edge:#209b59}
+  .ra-workspace :is(.ra-above,.ra-below,.ra-within,.ra-warning) {color:var(--ra-status-ink)}
+  .ra-workspace .ra-metrics > div:is(.ra-above,.ra-below,.ra-within) {
+    background:var(--ra-status-fill);
+    box-shadow:inset 0 3px var(--ra-status-edge);
+  }
+  .ra-workspace .ra-metrics > div:is(.ra-above,.ra-below,.ra-within) span {color:inherit}
+  .ra-workspace :is(span.ra-warning,.ra-review-status,td:is(.ra-above,.ra-below,.ra-within) > small) {
+    display:inline-block;
+    border-radius:5px;
+    padding:2px 6px;
+    background:var(--ra-status-fill);
+    font-weight:700;
+  }
+  .ra-workspace td:is(.ra-above,.ra-below,.ra-within) > small {display:table;margin-left:auto}
+  .ra-workspace .ra-review-status.ra-neutral {background:#edf1f6;color:#445164}
   .ra-workspace .ra-modified {background:#d8ebff;font-weight:800}
   .ra-workspace .ra-edit {border:0;background:none;color:var(--alf-blue-dark);text-decoration:underline;text-underline-offset:2px;cursor:pointer;padding:2px;font:inherit}
   .ra-workspace .ra-empty {padding:22px 12px;color:var(--muted);white-space:normal;text-align:center}
@@ -5528,7 +5542,7 @@
   .ra-dialog .ra-config label {flex:1 1 auto}
   .ra-dialog .ra-preview > p {margin:8px 0}
   .ra-dialog .ra-impact-count {padding:8px 10px;border-radius:7px;background:var(--alf-blue-soft);color:var(--alf-blue-dark)}
-  .ra-dialog .ra-preview > :is(p,ul).ra-warning {padding:8px 10px;border-radius:7px;background:var(--warning-soft)}
+  .ra-dialog .ra-preview > :is(p,ul).ra-warning {padding:8px 10px;border-radius:7px;background:var(--ra-status-fill);border-left:3px solid var(--ra-status-edge)}
   .ra-dialog .ra-preview > ul.ra-warning {padding-left:27px}
   .ra-workspace .ra-dialog-footer {position:sticky;bottom:0;z-index:2;justify-content:flex-end;margin:12px 0 0;padding:10px 16px;border-top:1px solid var(--line);background:var(--surface)}
   #productReviewContainerV16:has(.ra-workspace) {display:block!important;max-height:none;overflow:visible}
@@ -23861,7 +23875,8 @@
         '</td><td class="ra-num ra-'+getReviewBandClass(product)+'">'+formatReviewPercentage(product.deviation)+
         '<small>'+escapeReviewText(getReviewBandLabel(product))+'</small></td><td>'+
         (product.pendingCount?'<span class="ra-warning">'+formatNumber(product.pendingCount)+' pending</span>':'—')+
-        '</td><td>'+escapeReviewText(product.reviewState)+'</td></tr>').join('');
+        '</td><td><span class="ra-review-status ra-'+(product.reviewState==='REVIEWED'?'within':product.reviewState==='PENDING'?'warning':'neutral')+'">'+
+        escapeReviewText(product.reviewState)+'</span></td></tr>').join('');
     return '<div class="ra-bar">'+adjustmentButton('Select all filtered products','allProducts',ui.loading || !products.length)+
       adjustmentButton('Clear products','clearProducts',ui.loading || !ui.products.size)+
       '<span>'+formatNumber(products.length)+' matching products · '+formatNumber(ui.products.size)+' selected</span></div>'+
@@ -24059,7 +24074,7 @@
     const counts = summary.counts;
     const countLabels = [['Total Products',counts.total,'neutral'],['Above Target',counts.above,'above'],
       ['Below Target',counts.below,'below'],['Within Target',counts.within,'within'],
-      ['Reviewed',formatNumber(counts.reviewed)+' / '+formatNumber(counts.total),'neutral']];
+      ['Reviewed',formatNumber(counts.reviewed)+' / '+formatNumber(counts.total),counts.reviewed?'within':'neutral']];
     const status = !counts.total?'Data produk akan tampil setelah kalkulasi atau saat project dibuka.':
       counts.above || counts.below?'Pilih produk untuk mulai menyesuaikan N+ Final.':
       counts.missing?'Periksa produk dengan Target OGM yang belum tersedia atau tidak valid.':
@@ -24067,7 +24082,7 @@
     const busy = ui.loading || state.saveInProgress || state.reviewAcceptBusyV78;
     container.querySelector('.ra-summary').innerHTML = '<div class="ra-bar ra-top"><h2>Review &amp; Adjustment</h2>'+
       adjustmentButton(ui.matrix?'Hide Matrix':'Open Matrix','matrix',ui.loading)+'</div>'+
-      '<div class="ra-metrics">'+countLabels.map(([label,value,tone])=>'<div><span>'+label+'</span><strong class="ra-'+tone+'">'+
+      '<div class="ra-metrics">'+countLabels.map(([label,value,tone])=>'<div class="ra-'+tone+'"><span>'+label+'</span><strong>'+
         (typeof value==='number'?formatNumber(value):value)+'</strong></div>').join('')+'</div>'+
       '<div class="ra-bar ra-guidance"><span>'+status+'</span>'+
       adjustmentButton('Kurangi N+','guide:ABOVE',busy || !counts.above)+
