@@ -5423,6 +5423,56 @@
   @media(max-width:720px){.v93-project-tools{grid-template-columns:1fr}.v93-final-hero{grid-template-columns:44px minmax(0,1fr)}.v93-final-score{grid-column:1/-1;text-align:left}.v93-project-stats{grid-template-columns:repeat(2,1fr)}#view-sndfeedback .snd-area-actions-v17{grid-template-columns:1fr}.v93-overview-hero{padding:16px}.v93-overview-copy h2{font-size:18px}}
 </style>
 
+<style id="reviewAdjustmentStyles">
+  #productReviewContainerV16 .ra-workspace {width:100%;min-width:0;color:#1e293b;font-size:12px}
+  .ra-workspace h2,.ra-workspace h3,.ra-workspace h4 {margin:0;font-size:15px;font-weight:800}
+  .ra-workspace h2 {font-size:20px}
+  .ra-workspace section {margin-top:14px;border-top:1px solid #dbe3ee;padding-top:10px}
+  .ra-workspace .ra-bar {display:flex;align-items:center;gap:7px 10px;flex-wrap:wrap;margin:6px 0}
+  .ra-workspace .ra-bar[hidden] {display:none}
+  .ra-workspace .ra-top {justify-content:space-between}
+  .ra-workspace .ra-bar label {display:grid;gap:3px;font-weight:700}
+  .ra-workspace select,.ra-workspace input:not([type=checkbox]) {min-height:30px;max-width:100%;padding:3px 7px;border:1px solid #c7d2e1;border-radius:5px;background:#fff;color:#1e293b;font:inherit}
+  .ra-workspace input[type=number] {width:91px}
+  .ra-workspace select[data-review-filter=scope] {max-width:190px}
+  .ra-workspace input[type=checkbox] {cursor:pointer;accent-color:#2563eb;margin:0;vertical-align:middle}
+  .ra-workspace .app-btn {min-height:28px;padding:4px 8px;font-size:11px}
+  .ra-workspace .ra-metrics {display:flex;flex-wrap:wrap;gap:8px 28px;padding:7px 10px;background:#f1f5f9;border-radius:6px}
+  .ra-workspace .ra-metrics div {display:grid;gap:2px}
+  .ra-workspace .ra-metrics strong {font-size:17px}
+  .ra-workspace .ra-table-wrap {overflow:auto;max-width:100%;border:1px solid #dbe3ee;border-radius:5px;background:#fff}
+  .ra-workspace .ra-table-wrap.ra-stores {max-height:clamp(280px,58vh,760px)}
+  .ra-workspace table {width:100%;border-collapse:separate;border-spacing:0;text-align:left;white-space:nowrap;font-size:11px}
+  .ra-workspace th,.ra-workspace td {padding:4px 7px;border-bottom:1px solid #e2e8f0}
+  .ra-workspace th {position:sticky;top:0;z-index:1;background:#edf3fa}
+  .ra-workspace th .app-btn {background:none;border:0;color:inherit;min-height:0;padding:0;font-weight:800}
+  .ra-workspace tbody tr:nth-child(even) {background:#f8fafc}
+  .ra-workspace tbody tr:hover {background:#eff6ff}
+  .ra-workspace tbody tr:last-child td {border-bottom:0}
+  .ra-workspace .ra-num {text-align:right;font-variant-numeric:tabular-nums}
+  .ra-workspace small {display:block;font-size:10px}
+  .ra-workspace .ra-warning,.ra-workspace .ra-above {color:#92400e}
+  .ra-workspace .ra-below {color:#1d4ed8}
+  .ra-workspace .ra-within {color:#166534}
+  .ra-workspace .ra-modified {background:#dbeafe;font-weight:800}
+  .ra-workspace .ra-edit {border:0;background:none;color:#1d4ed8;text-decoration:underline;cursor:pointer;padding:0;font:inherit}
+  .ra-workspace .ra-empty {padding:14px;color:#475569;white-space:normal}
+  .ra-workspace .ra-pagination {justify-content:flex-end}
+  .ra-workspace .ra-footer {border-top:1px solid #e2e8f0;padding-top:6px}
+  .ra-workspace .ra-actions [data-review-action=bulk] {margin-left:auto}
+  .ra-dialog {width:min(1000px,94vw);max-height:88vh;overflow:auto;padding:16px;border:1px solid #dbe3ee;border-radius:10px;color:#1e293b}
+  .ra-dialog::backdrop {background:#0f172a80}
+  .ra-workspace .ra-dialog-footer {justify-content:flex-end}
+  #productReviewContainerV16:has(.ra-workspace) {display:block!important;max-height:none;overflow:visible}
+  #productReviewSectionV28:has(.ra-workspace) {border:0;border-radius:0;overflow:visible;background:transparent}
+  #productReviewSectionV28:has(.ra-workspace) .product-review-body-v28 {padding:0}
+  #view-review:has(.ra-workspace) .review-head {display:none}
+  #productReviewSectionV28:has(.ra-workspace) > .product-review-section-head-v28 {display:none}
+  #view-review.ra-matrix-closed :is(#reviewDataHeadV28,#matrixTableContainer,#reviewMatrixLegend,#reviewFilterShellV28,#reviewMatrixFilterToggleV57,#reviewAdvancedShellV57,#reviewAreaTabs, .ra-matrix-area) {display:none!important}
+  .ra-workspace .ra-store-results .ra-table-wrap:focus-visible {outline:2px solid #2563eb}
+  .ra-workspace .ra-stores td:nth-child(3) {max-width:230px;white-space:normal}
+  .ra-workspace .ra-stores td:last-child {max-width:245px;white-space:normal}
+</style>
 </head>
 
 <body>
@@ -6278,7 +6328,7 @@
           </div>
         </div>
 
-        <div>
+        <div class="ra-matrix-area">
           <div class="panel-title">Area Review</div>
           <div class="panel-subtitle">Pilih area review</div>
           <div class="review-area-tabs" id="reviewAreaTabs">
@@ -17634,21 +17684,6 @@
     ensureLayoutV28_();
     var c=document.getElementById('matrixTableContainer');if(!c)return;
 
-    // V98: Historical Product Review remains lazy, but Matrix is a complete
-    // cross-product view. Load any unopened PLUs only when Matrix is needed.
-    var historicalLazyV98=state.historicalLazyV88&&state.historicalLazyV88.active&&
-      String(state.historicalLazyV88.projectId||'')===String(state.currentProjectId||'');
-    if(historicalLazyV98&&window.historicalMatrixV98_&&!window.historicalMatrixV98_.ready()){
-      var progressV98=window.historicalMatrixV98_.progress();
-      c.innerHTML='<div class="v98-matrix-loading"><span class="loader"></span><div><strong>Menyiapkan Data Review Matrix...</strong><span>Memuat '+formatNumber(progressV98.loaded)+' dari '+formatNumber(progressV98.total)+' produk. Product Review tetap dapat digunakan secara bertahap.</span></div></div>';
-      window.historicalMatrixV98_.ensureAll().then(function(){
-        if(typeof window.applyFilters==='function')window.applyFilters();
-      }).catch(function(error){
-        c.innerHTML=typeof emptyState==='function'?emptyState('Matrix gagal dimuat',error.message||String(error)):'Matrix gagal dimuat.';
-      });
-      return;
-    }
-
     // Load Target OGM asynchronously, then refresh both review surfaces.
     var targetPromiseV36=ensureReviewTargetMasterV36_();
     if(targetPromiseV36&&typeof targetPromiseV36.then==='function'){
@@ -17667,6 +17702,23 @@
         }
       });
     }
+    if(window.productReviewWorkbenchV58_ && !window.productReviewWorkbenchV58_.matrixOpen()) return;
+
+    // V98: Historical Product Review remains lazy, but Matrix is a complete
+    // cross-product view. Load any unopened PLUs only when Matrix is needed.
+    var historicalLazyV98=state.historicalLazyV88&&state.historicalLazyV88.active&&
+      String(state.historicalLazyV88.projectId||'')===String(state.currentProjectId||'');
+    if(historicalLazyV98&&window.historicalMatrixV98_&&!window.historicalMatrixV98_.ready()){
+      var progressV98=window.historicalMatrixV98_.progress();
+      c.innerHTML='<div class="v98-matrix-loading"><span class="loader"></span><div><strong>Menyiapkan Data Review Matrix...</strong><span>Memuat '+formatNumber(progressV98.loaded)+' dari '+formatNumber(progressV98.total)+' produk. Product Review tetap dapat digunakan secara bertahap.</span></div></div>';
+      window.historicalMatrixV98_.ensureAll().then(function(){
+        if(typeof window.applyFilters==='function')window.applyFilters();
+      }).catch(function(error){
+        c.innerHTML=typeof emptyState==='function'?emptyState('Matrix gagal dimuat',error.message||String(error)):'Matrix gagal dimuat.';
+      });
+      return;
+    }
+
     state.tableMode='matrix';
     var rows=(state.filteredRows||[]).filter(function(r){return norm28(r.distributionType||'')===activeArea28();});
     var count=document.getElementById('recordCounter');if(count)count.textContent=fmt28(rows.length)+' record';
@@ -17712,7 +17764,8 @@
   }
 
   // No Detail/Product mode anymore. Any legacy call simply returns to the complete matrix view.
-  window.setTableMode=function(){
+  window.setTableMode=function(mode){
+    if(mode==='matrix' && window.productReviewWorkbenchV58_) window.productReviewWorkbenchV58_.openMatrix();
     state.tableMode='matrix';
     renderReviewDashboardV28_();
   };
@@ -22575,7 +22628,6 @@
 
   var reviewBoardService = window.productReviewBoardV57_;
   var reviewSearchTimer = null;
-  var reviewTargetPollTimer = null;
 
   if (!reviewBoardService) return;
 
@@ -23581,42 +23633,723 @@
     return '<div class="rw58 pr89-shell">'+legacyLiteNote+header+layout+'</div>';
   }
 
+  // The workspace stores UI state only. The review board owns records and totals.
+  var adjustmentUi;
+  const adjustmentPageSizes = {product:12, store:100, impact:25};
+  const adjustmentFields = [
+    'nAdjusted', 'nAfterReview', 'nFinal', 'adjustment',
+    'adjustmentReason', 'status', 'reviewStatus'
+  ];
+  const adjustmentCollator = new Intl.Collator(undefined, {numeric:true, sensitivity:'base'});
+
+  function adjustmentWorkspaceState(){
+    if(!adjustmentUi || adjustmentUi.rows !== state.rows ||
+      adjustmentUi.project !== state.currentProjectId){
+      adjustmentUi = {
+        rows:state.rows, project:state.currentProjectId,
+        products:new Set(), selected:new Map(), productPage:0, storePage:0,
+        productSort:['plu',1], storeSort:['final',-1],
+        search:'', band:'', filters:{scope:'', branch:'', range:'', operator:'', qty:'', warning:'', store:''}
+      };
+    }
+    return adjustmentUi;
+  }
+
+  function adjustmentProductRows(summary, ui){
+    const search = ui.search.trim().toLowerCase();
+    const [key, direction] = ui.productSort;
+    return summary.products.filter(product =>
+      (!search || (product.plu + ' ' + product.product).toLowerCase().includes(search)) &&
+      (!ui.band || (ui.band === 'WARNING' ? product.pendingCount : product.band === ui.band))
+    ).sort((a,b) => adjustmentCompare(a[key], b[key], direction));
+  }
+
+  function adjustmentCompare(a, b, direction){
+    if(a == null) return b == null ? 0 : 1;
+    if(b == null) return -1;
+    return direction * (typeof a === 'number' && typeof b === 'number'
+      ? a - b : adjustmentCollator.compare(a,b));
+  }
+
+  const adjustmentStoreColumns = [
+    ['plu','PLU',r=>r.plu], ['product','Product',r=>r.desc || r.product],
+    ['branch','Branch',r=>r.branchCode || r.branch],
+    ['store','Store Code',r=>(r.base||{}).kdStore || r.kdStore],
+    ['spd','SPD',r=>nullableReviewNumber((r.base||{}).spd),true],
+    ['range','Range Sales',r=>String((r.base||{}).rangeSales || r.rangeSales || '').toUpperCase().replace(/^MIDDLE$/,'MID')],
+    ['c2','C2',(r,p)=>adjustmentRecordC2(r,p),true],
+    ['initial','N+ Initial',r=>r.nCalculated,true],
+    ['final','N+ Final',r=>getEffectiveReviewQuantity(r),true]
+  ];
+  const adjustmentQuantityTests = {
+    gt:(a,b)=>a>b, ge:(a,b)=>a>=b, lt:(a,b)=>a<b, le:(a,b)=>a<=b, eq:(a,b)=>a===b
+  };
+
+  function adjustmentRecordC2(row, product){
+    return product.hasTargetC2 ? nullableReviewNumber(product.c2) :
+      nullableReviewNumber(row.c2);
+  }
+
+  function adjustmentMatchingRows(summary, ui){
+    const cached = ui.matching;
+    if(cached && cached.revision === summary.revision && cached.length === summary.length) return cached;
+    const {scope, branch, range, operator, qty, warning, store} = ui.filters;
+    const threshold = nullableReviewNumber(qty);
+    const storeSearch = store.trim().toLowerCase();
+    const branches = new Set();
+    const matches = [];
+    const keys = [];
+    for(const plu of ui.products){
+      if(scope && scope!==plu) continue;
+      const product = summary.byPlu[plu];
+      if(!product) continue;
+      const warnings = warning && new Set(product[warning] || []);
+      for(const index of product.rowIndexes){
+        const row = state.rows[index];
+        const rowBranch = adjustmentStoreColumns[2][2](row);
+        if(rowBranch) branches.add(rowBranch);
+        if(branch && branch !== rowBranch) continue;
+        if(range && range !== adjustmentStoreColumns[5][2](row)) continue;
+        if(warnings && !warnings.has(index)) continue;
+        if(storeSearch && !String(adjustmentStoreColumns[3][2](row)||'').toLowerCase().includes(storeSearch)) continue;
+        if(operator && (threshold === null || !adjustmentQuantityTests[operator](getEffectiveReviewQuantity(row),threshold))) continue;
+        matches.push(index);
+      }
+    }
+    const [key, direction] = ui.storeSort;
+    const value = adjustmentStoreColumns.find(column=>column[0] === key)[2];
+    const order = {HIGH:1, MID:2, LOW:3};
+    const sortValue = key === 'range' ? row => order[value(row)] || 4 :
+      row => value(row,summary.byPlu[String(row.plu).trim()]);
+    for(const index of matches) keys[index] = sortValue(state.rows[index]);
+    matches.sort((a,b)=>adjustmentCompare(keys[a],keys[b],direction) || a-b);
+    return ui.matching = {revision:summary.revision, length:summary.length, matches, branches};
+  }
+
+  function adjustmentButton(label, action, disabled, primary){
+    return '<button type="button" class="app-btn '+(primary?'btn-blue':'btn-outline-app')+
+      '" data-review-action="'+action+'"'+(disabled?' disabled':'')+'>'+label+'</button>';
+  }
+
+  function adjustmentSelect(label, key, choices, value){
+    return '<label>'+label+'<select data-review-filter="'+key+'">'+choices.map(([id,name])=>
+      '<option value="'+escapeReviewText(id)+'"'+(id===value?' selected':'')+'>'+
+        escapeReviewText(name)+'</option>').join('')+'</select></label>';
+  }
+
+  function adjustmentHeader(label, key, sort, kind, numeric){
+    const active = sort[0] === key;
+    return '<th scope="col"'+(numeric?' class="ra-num"':'')+
+      (active?' aria-sort="'+(sort[1]>0?'ascending':'descending')+'"':'')+
+      '>'+adjustmentButton(label+(active?(sort[1]>0?' ↑':' ↓'):''),kind+'Sort:'+key)+'</th>';
+  }
+
+  function adjustmentTable(headers, body, empty, kind){
+    return '<div class="ra-table-wrap '+(kind?'ra-'+kind:'')+'"'+
+      (kind==='stores'?' tabindex="0" aria-label="Store records table"':'')+'><table aria-label="'+
+      (kind==='stores'?'Store records':kind==='products'?'Product overview':'Product impact')+
+      '"><thead><tr>'+headers+'</tr></thead><tbody>'+
+      (body || '<tr><td colspan="20" class="ra-empty">'+empty+'</td></tr>')+
+      '</tbody></table></div>';
+  }
+
+  function adjustmentPage(ui, kind, count){
+    const key = kind+'Page';
+    const pages = Math.max(1,Math.ceil(count/adjustmentPageSizes[kind]));
+    ui[key] = Math.min(ui[key],pages-1);
+    return '<div class="ra-bar ra-pagination">'+
+      adjustmentButton('Previous',kind+'Page:-1',ui[key]===0)+
+      '<span>Page '+formatNumber(ui[key]+1)+' / '+formatNumber(pages)+'</span>'+
+      adjustmentButton('Next',kind+'Page:1',ui[key]+1>=pages)+'</div>';
+  }
+
+  function adjustmentCheck(action, value, checked, label){
+    return '<input type="checkbox" data-review-action="'+action+'" data-value="'+
+      escapeReviewText(value)+'" aria-label="'+escapeReviewText(label)+'"'+(checked?' checked':'')+'>';
+  }
+
+  function adjustmentProductTable(summary, ui){
+    const products = adjustmentProductRows(summary,ui);
+    const pager = adjustmentPage(ui,'product',products.length);
+    const headers = '<th scope="col">Select</th>'+[
+      ['plu','PLU'], ['product','Product Description'], ['target','Target OGM',true],
+      ['currentTotal','N+ Final',true], ['gap','Gap',true], ['deviation','Deviation (%)',true]
+    ].map(([key,label,numeric])=>adjustmentHeader(label,key,ui.productSort,'product',numeric)).join('')+
+      '<th scope="col">Warnings</th><th scope="col">Review Status</th>';
+    const body = products.slice(ui.productPage*adjustmentPageSizes.product, (ui.productPage+1)*adjustmentPageSizes.product)
+      .map(product=>'<tr><td>'+adjustmentCheck('product',product.plu,ui.products.has(product.plu),'Pilih PLU '+product.plu)+
+        '</td><td>'+escapeReviewText(product.plu)+'</td><td>'+escapeReviewText(product.product)+
+        '</td><td class="ra-num">'+adjustmentFormat(product.target)+'</td><td class="ra-num">'+
+        formatNumber(product.currentTotal)+'</td><td class="ra-num">'+formatSignedReviewQuantity(product.gap)+
+        '</td><td class="ra-num ra-'+getReviewBandClass(product)+'">'+formatReviewPercentage(product.deviation)+
+        '<small>'+escapeReviewText(getReviewBandLabel(product))+'</small></td><td>'+
+        (product.pendingCount?'<span class="ra-warning">'+formatNumber(product.pendingCount)+' pending</span>':'—')+
+        '</td><td>'+escapeReviewText(product.reviewState)+'</td></tr>').join('');
+    return '<div class="ra-bar">'+adjustmentButton('Select all filtered products','allProducts',ui.loading || !products.length)+
+      adjustmentButton('Clear products','clearProducts',ui.loading || !ui.products.size)+
+      '<span>'+formatNumber(products.length)+' matching products · '+formatNumber(ui.products.size)+' selected</span></div>'+
+      adjustmentTable(headers,body,'Tidak ada produk yang cocok.','products')+pager;
+  }
+
+  function adjustmentFormat(value){
+    return value == null || value === '' ? '—' : formatNumber(value);
+  }
+
+  function adjustmentFlags(row){
+    const flags = window.reviewSharedV1_.flags(row);
+    if(!/(^|; )TAG:/.test(row.ruleMatched || '') || flags.some(flag=>flag.code==='TAG_NOT_SET')) return flags;
+    return [...flags,{code:'TAG_NOT_SET'}];
+  }
+
+  function adjustmentHasExclusion(row){
+    return (row.ruleBounds && row.ruleBounds.buyerWarningApplied) ||
+      adjustmentFlags(row).some(flag=>['TAG_NOT_SET','BUYER_CONFIRMATION','CATEGORY_NOT_SET'].includes(flag.code));
+  }
+
+  function adjustmentStoreWarnings(row, product){
+    if(row.isWhAllocation) return 'Alokasi WH';
+    const flags = adjustmentFlags(row).slice();
+    const c2Mismatch = reviewBoardService.c2Mismatch(row);
+    if(c2Mismatch && !flags.some(flag=>flag.code==='C2_PATTERN_MISMATCH')){
+      flags.push({code:'C2_PATTERN_MISMATCH',label:'Pola C2'});
+    }
+    const labels = {UPPER_LIMIT_EXCEEDED:'Batas Atas', C2_PATTERN_MISMATCH:'Pola C2',
+      TAG_NOT_SET:'TAG tidak disetting N+', BUYER_CONFIRMATION:'Konfirmasi Buyer', CATEGORY_NOT_SET:'Kategori tidak disetting N+'};
+    const description = flags.length ? flags.map(flag=>labels[flag.code] || flag.label || flag.code).join(' · ') :
+      row.anomaly || (reviewBoardService.pendingReview(row)?'Validasi lain':'');
+    const details = flags.map(flag=>{
+      // Display stored warning evidence, with the live value for a live C2 mismatch.
+      if(flag.code==='C2_PATTERN_MISMATCH' && c2Mismatch && flag.actual===undefined){
+        return warningDetailForUser({...flag,actual:getEffectiveReviewQuantity(row),c2:adjustmentRecordC2(row,product)},row);
+      }
+      return warningDetailForUser(flag,row);
+    }).join(' ');
+    return description ? '<span class="ra-warning" title="'+escapeReviewText(details||describeReviewReason(row))+'">'+
+      escapeReviewText(description)+'</span>'+(isReviewRowResolvedV91_(row)?'<small>Reviewed</small>':'') : '—';
+  }
+
+  function adjustmentStoreTable(summary, ui, matches){
+    const pager = adjustmentPage(ui,'store',matches.length);
+    const headers = '<th scope="col">Select</th>'+adjustmentStoreColumns.map(([key,label,,numeric])=>
+      adjustmentHeader(label,key,ui.storeSort,'store',numeric)).join('')+'<th scope="col">Validation / Warning</th>';
+    const body = matches.slice(ui.storePage*adjustmentPageSizes.store, (ui.storePage+1)*adjustmentPageSizes.store)
+      .map(index=>{
+        const row = state.rows[index];
+        const product = summary.byPlu[String(row.plu).trim()];
+        const id = getReviewRowKey(row,index);
+        const cells = adjustmentStoreColumns.map(([key,,read,numeric])=>{
+          const raw = read(row,product);
+          const value = numeric ? adjustmentFormat(raw) : escapeReviewText(raw || '—');
+          if(key==='final'){
+            const modified = getEffectiveReviewQuantity(row) !== nullableReviewNumber(row.nCalculated);
+            return '<td class="ra-num'+(modified?' ra-modified':'')+'">'+
+              (row.isWhAllocation?'—':row.id?'<button type="button" class="ra-edit" data-review-action="edit" data-value="'+
+                index+'" title="Edit N+ Final · lihat ASQ, Target Qty, Buyer, dan Tag">'+value+'</button>':value)+'</td>';
+          }
+          return '<td'+(numeric?' class="ra-num"':'')+'>'+value+'</td>';
+        }).join('');
+        return '<tr><td>'+adjustmentCheck('record',index,ui.selected.has(id),'Pilih '+row.plu+' / '+adjustmentStoreColumns[3][2](row))+
+          '</td>'+cells+'<td>'+adjustmentStoreWarnings(row,product)+'</td></tr>';
+      }).join('');
+    return adjustmentTable(headers,body,ui.loading?'Memuat detail produk…':
+      ui.products.size?'Tidak ada record yang cocok.':'Pilih produk pada Product Overview untuk menampilkan store.','stores')+pager;
+  }
+
+  function adjustmentClearRecords(ui){
+    ui.selected.clear();
+    ui.anchor = null;
+    ui.matching = null;
+    ui.storePage = 0;
+  }
+
+  function adjustmentSnapshot(ui){
+    return {rows:ui.rows, project:ui.project, revision:state.saveRevisionV71,
+      saved:state.lastUpdated, audit:state.auditLog, auditLength:(state.auditLog||[]).length};
+  }
+
+  function adjustmentSnapshotValid(snapshot, ui){
+    return snapshot && snapshot.rows===ui.rows && snapshot.project===ui.project &&
+      snapshot.rows===state.rows && snapshot.project===state.currentProjectId &&
+      snapshot.revision===state.saveRevisionV71 && snapshot.saved===state.lastUpdated &&
+      snapshot.audit===state.auditLog && snapshot.auditLength===(state.auditLog||[]).length &&
+      !state.saveInProgress && !state.reviewAcceptBusyV78;
+  }
+
+  function adjustmentPreview(summary, selection, method, rawValue, direction){
+    const displayValue = nullableReviewNumber(rawValue);
+    const valid = displayValue!==null && displayValue>=0;
+    const value = valid ? displayValue : 0;
+    const preview = {valid, changes:[], products:new Map(), delta:0, wh:0, c2:0, excluded:0, negative:0, direction:0};
+    if(!valid) return preview;
+    for(const [id,index] of selection){
+      const row = state.rows[index];
+      if(!row || getReviewRowKey(row,index)!==id) continue;
+      if(row.isWhAllocation){ preview.wh++; continue; }
+      const plu = String(row.plu).trim();
+      const product = summary.byPlu[plu];
+      if(!product) continue;
+      const current = getEffectiveReviewQuantity(row);
+      let next = value;
+      if(method==='c2'){
+        const c2 = adjustmentRecordC2(row,product);
+        if(c2===null || c2<=0){ preview.c2++; continue; }
+        next = value*c2;
+      } else if(method==='delta'){
+        next = current + (direction==='reduce'?-value:value);
+      }
+      if(next<0 || !Number.isSafeInteger(roundReviewQuantity(next)) || !Number.isFinite(next)){
+        preview.negative++;
+        continue;
+      }
+      next = roundReviewQuantity(next);
+      if((direction==='reduce' && next>current) || (direction==='increase' && next<current)){
+        preview.direction++;
+        continue;
+      }
+      if(next===roundReviewQuantity(current)) continue;
+      const delta = next-current;
+      const entry = preview.products.get(plu) || {product, delta:0, count:0};
+      entry.delta += delta;
+      entry.count++;
+      preview.products.set(plu,entry);
+      preview.delta += delta;
+      if(adjustmentHasExclusion(row)) preview.excluded++;
+      preview.changes.push({id,index,next});
+    }
+    return preview;
+  }
+
+  function adjustmentApply(ui, preview){
+    const changes = preview.changes.map(change=>{
+      const row = state.rows[change.index];
+      return {...change,before:adjustmentFields.map(key=>row[key])};
+    });
+    const groups = new Map();
+    for(const {index,next} of changes){
+      if(!groups.has(next)) groups.set(next,[]);
+      groups.get(next).push(index);
+    }
+    const auditStart = (state.auditLog||[]).length;
+    for(const [next,indexes] of groups){
+      reviewBoardService.setRows(indexes,next,'Bulk Adjustment Review Data','PRODUCT_REVIEW_ADJUSTMENT');
+    }
+    for(const change of changes){
+      change.after = adjustmentFields.map(key=>state.rows[change.index][key]);
+    }
+    markProjectDirty(formatNumber(changes.length)+' record diperbarui. Klik Save project untuk menyimpan.');
+    ui.undo = {changes,auditStart,snapshot:adjustmentSnapshot(ui)};
+    ui.matching = null;
+    window.refreshReviewMutationV44_();
+  }
+
+  function adjustmentUndo(ui){
+    const undo = ui.undo;
+    ui.undo = null;
+    if(!undo || !adjustmentSnapshotValid(undo.snapshot,ui) ||
+      !undo.changes.every(({id,index,after})=>{
+        const row = state.rows[index];
+        return row && getReviewRowKey(row,index)===id &&
+          adjustmentFields.every((key,i)=>Object.is(row[key],after[i]));
+      })){
+      showStatus('Undo sudah tidak tersedia untuk adjustment ini.','warning');
+      return;
+    }
+    for(const {index,before} of undo.changes){
+      const row = state.rows[index];
+      adjustmentFields.forEach((key,i)=>{
+        if(before[i]===undefined) delete row[key];
+        else row[key] = before[i];
+      });
+    }
+    state.auditLog.length = undo.auditStart;
+    ui.matching = null;
+    commitReviewUiMutation(formatNumber(undo.changes.length)+' record dikembalikan.');
+  }
+
+  function adjustmentRender(container, ui){
+    const summary = buildReviewWorkbenchSummary();
+    const matching = adjustmentMatchingRows(summary,ui);
+    if(ui.lastMatching!==matching){
+      if(ui.selected.size){
+        const visible = new Set(matching.matches);
+        for(const [id,index] of ui.selected){
+          if(!visible.has(index) || getReviewRowKey(state.rows[index],index)!==id) ui.selected.delete(id);
+        }
+      }
+      ui.anchor = null;
+      ui.lastMatching = matching;
+    }
+    const counts = summary.counts;
+    const countLabels = [['Total Products',counts.total],['Above Target',counts.above],
+      ['Below Target',counts.below],['Within Target',counts.within],
+      ['Reviewed',formatNumber(counts.reviewed)+' / '+formatNumber(counts.total)]];
+    const status = !counts.total?'Data produk akan tampil setelah kalkulasi atau saat project dibuka.':
+      counts.above || counts.below?'Pilih produk untuk mulai menyesuaikan N+ Final.':
+      counts.missing?'Periksa produk dengan Target OGM yang belum tersedia atau tidak valid.':
+      'Semua produk berada dalam toleransi. Lanjutkan review atau accept warning.';
+    const busy = ui.loading || state.saveInProgress || state.reviewAcceptBusyV78;
+    container.querySelector('.ra-summary').innerHTML = '<div class="ra-bar ra-top"><h2>Review &amp; Adjustment</h2>'+
+      adjustmentButton(ui.matrix?'Hide Matrix':'Open Matrix','matrix',ui.loading)+'</div>'+
+      '<div class="ra-metrics">'+countLabels.map(([label,value])=>'<div><span>'+label+'</span><strong>'+
+        (typeof value==='number'?formatNumber(value):value)+'</strong></div>').join('')+'</div>'+
+      '<div class="ra-bar"><span>'+status+'</span>'+
+      adjustmentButton('Kurangi N+','guide:ABOVE',busy || !counts.above)+
+      adjustmentButton('Tambah N+','guide:BELOW',busy || !counts.below)+
+      adjustmentButton('Review Warning','guide:WARNING',busy || !counts.pending)+'</div>'+
+      (state.historicalLightweightSnapshotV63 && state.historicalReviewContextAvailableV63===false?
+        '<p class="ra-warning">Detail warning pada project historis ini belum lengkap.</p>':'');
+    container.querySelector('.ra-product-results').innerHTML = ui.collapsed ? '' : adjustmentProductTable(summary,ui);
+    container.querySelector('.ra-product-controls').hidden = !!ui.collapsed;
+    container.querySelector('[data-review-action="collapse"]').textContent = ui.collapsed?'Expand':'Collapse';
+    container.querySelector('[data-review-action="collapse"]').setAttribute('aria-expanded',String(!ui.collapsed));
+    container.querySelector('[data-review-filter="search"]').value = ui.search;
+    container.querySelector('[data-review-filter="band"]').value = ui.band;
+    const filters = container.querySelector('.ra-store-filters');
+    const scope = filters.querySelector('[data-review-filter="scope"]');
+    scope.innerHTML = '<option value="">All selected products</option>'+[...ui.products]
+      .sort(adjustmentCollator.compare).map(plu=>'<option value="'+escapeReviewText(plu)+'">'+
+        escapeReviewText(plu+' · '+(summary.byPlu[plu]?.product || ''))+'</option>').join('');
+    const branch = filters.querySelector('[data-review-filter="branch"]');
+    const branches = [...matching.branches].sort(adjustmentCollator.compare);
+    if(ui.filters.branch && !matching.branches.has(ui.filters.branch)) branches.unshift(ui.filters.branch);
+    branch.innerHTML = '<option value="">All branches</option>'+branches.map(name=>
+      '<option value="'+escapeReviewText(name)+'">'+escapeReviewText(name)+'</option>').join('');
+    for(const [key,value] of Object.entries(ui.filters)){
+      filters.querySelector('[data-review-filter="'+key+'"]').value = value;
+    }
+    filters.querySelector('[data-review-filter="qty"]').disabled = !ui.filters.operator;
+    const storeResults = container.querySelector('.ra-store-results');
+    const previousTable = storeResults.querySelector('.ra-table-wrap');
+    const previousTop = previousTable?.scrollTop || 0;
+    const previousLeft = previousTable?.scrollLeft || 0;
+    storeResults.innerHTML = adjustmentStoreTable(summary,ui,matching.matches);
+    if(ui.renderedPage===ui.storePage && ui.renderedMatching===matching){
+      const nextTable = storeResults.querySelector('.ra-table-wrap');
+      nextTable.scrollTop = previousTop;
+      nextTable.scrollLeft = previousLeft;
+    }
+    ui.renderedPage = ui.storePage;
+    ui.renderedMatching = matching;
+    adjustmentRenderActions(container,ui,matching.matches.length,counts.pending);
+  }
+
+  function adjustmentRenderActions(container, ui, matchingCount, pendingProducts){
+    const selected = ui.selected;
+    let eligible = false, pending = false;
+    for(const index of selected.values()){
+      if(!state.rows[index].isWhAllocation) eligible = true;
+      if(!isReviewRowResolvedV91_(state.rows[index])) pending = true;
+      if(eligible && pending) break;
+    }
+    const busy = ui.loading || state.saveInProgress || state.reviewAcceptBusyV78;
+    container.querySelector('.ra-actions').innerHTML =
+      adjustmentButton('Select all filtered records','allRecords',busy || !matchingCount)+
+      adjustmentButton('Clear records','clearRecords',!selected.size)+
+      adjustmentButton('Reset filters','reset',busy)+
+      '<span role="status">'+formatNumber(matchingCount)+' matching records · '+
+      formatNumber(selected.size)+' selected records · '+formatNumber(ui.products.size)+' selected products'+
+      (ui.loading?' · Memuat produk…':'')+'</span>'+
+      adjustmentButton('Bulk Adjust Selected','bulk',busy || !eligible,true);
+    container.querySelector('.ra-footer').innerHTML =
+      adjustmentButton('Undo Last Adjustment','undo',busy || !ui.undo || !adjustmentSnapshotValid(ui.undo.snapshot,ui))+
+      adjustmentButton('Accept selected unchanged','accept',busy || !pending)+
+      adjustmentButton('Accept remaining','acceptAll',busy || !pendingProducts);
+  }
+
+  function adjustmentModalPreview(container, ui, message){
+    const dialog = container.querySelector('.ra-dialog');
+    const method = dialog.querySelector('[name="method"]').value;
+    const direction = dialog.querySelector('[name="direction"]').value;
+    const rawValue = dialog.querySelector('[name="value"]').value;
+    const summary = buildReviewWorkbenchSummary();
+    const preview = adjustmentPreview(summary,ui.selected,method,rawValue,direction);
+    ui.preview = {preview,snapshot:adjustmentSnapshot(ui),summaryRevision:summary.revision};
+    const selectedProducts = new Set([...ui.selected.values()].map(index=>state.rows[index].plu));
+    dialog.querySelector('.ra-dialog-count').textContent = formatNumber(ui.selected.size)+
+      ' selected records · '+formatNumber(selectedProducts.size)+' selected products';
+    const labels = [['Product'],['Target OGM',true],['Current N+',true],['Projected N+',true],
+      ['Qty Change',true],['Current Deviation',true],['Projected Deviation',true],['Affected Records',true]];
+    const headers = labels.map(([label,numeric])=>'<th scope="col"'+(numeric?' class="ra-num"':'')+'>'+label+'</th>').join('');
+    const page = adjustmentPage(ui,'impact',preview.products.size);
+    const body = [...preview.products.values()].slice(ui.impactPage*adjustmentPageSizes.impact, (ui.impactPage+1)*adjustmentPageSizes.impact)
+      .map(({product,delta,count})=>{
+        const impact = reviewBoardService.impact(product,delta);
+        const projected = {band:impact.bandAfter};
+        const crossed = (product.band==='ABOVE' && projected.band==='BELOW') ||
+          (product.band==='BELOW' && projected.band==='ABOVE');
+        const numeric = [adjustmentFormat(product.target),formatNumber(impact.before),formatNumber(impact.after),
+          formatSignedReviewQuantity(delta),formatReviewPercentage(impact.deviationBefore)]
+          .map(value=>'<td class="ra-num">'+value+'</td>').join('');
+        return '<tr><td>'+escapeReviewText(product.plu+' · '+product.product)+'</td>'+numeric+
+          '<td class="ra-num ra-'+getReviewBandClass(projected)+'">'+formatReviewPercentage(impact.deviationAfter)+
+          '<small>'+escapeReviewText(getReviewBandLabel(projected))+(crossed?' · Berpindah sisi target':'')+
+          '</small></td><td class="ra-num">'+formatNumber(count)+'</td></tr>';
+      }).join('');
+    const notes = [
+      [preview.wh,'Alokasi WH dilewati'],
+      [preview.c2,'record dilewati karena C2 kosong, nol, atau tidak valid'],
+      [preview.negative,'record dilewati karena hasil kuantitas tidak valid'],
+      [preview.direction,'record dilewati karena arah adjustment'],
+      [preview.excluded,'record terdampak memiliki rule TAG, kategori, atau konfirmasi Buyer']
+    ].filter(([count])=>count).map(([count,label])=>'<li>'+formatNumber(count)+' '+label+'</li>').join('');
+    dialog.querySelector('.ra-preview').innerHTML =
+      (message?'<p class="ra-warning">'+escapeReviewText(message)+'</p>':'')+
+      '<p><strong>'+formatNumber(preview.changes.length)+' affected records · '+
+      formatSignedReviewQuantity(preview.delta)+' pcs</strong></p>'+
+      (notes?'<ul class="ra-warning">'+notes+'</ul>':'')+
+      (preview.changes.length?'<p>Apply menandai warning pada record yang berubah sebagai Reviewed.</p>':'')+
+      adjustmentTable(headers,body,preview.valid?'Tidak ada nilai yang akan berubah.':'Masukkan angka 0 atau lebih.')+
+      (preview.products.size>adjustmentPageSizes.impact?page:'');
+    dialog.querySelector('[data-review-action="apply"]').disabled = !preview.changes.length ||
+      !adjustmentSnapshotValid(ui.preview.snapshot,ui);
+  }
+
+  async function adjustmentSelectProducts(container, ui, products, checked){
+    if(ui.loading) return;
+    const lazy = window.reviewSharedV1_.activeHistoricalLazy(state);
+    adjustmentClearRecords(ui);
+    if(checked && lazy && products.some(plu=>!lazy.loadedPlus[plu])){
+      ui.loading = true;
+      adjustmentRender(container,ui);
+    }
+    try{
+      if(checked && lazy && products.length>1){
+        await window.historicalMatrixV98_.ensureProducts(products);
+        if(adjustmentWorkspaceState()!==ui) return;
+      }
+      for(const plu of products){
+        if(adjustmentWorkspaceState()!==ui) return;
+        if(checked && lazy && !lazy.loadedPlus[plu]){
+          await window.historicalLoadV88_.ensureProduct(plu);
+          if(adjustmentWorkspaceState()!==ui) return;
+        }
+        if(checked) ui.products.add(plu);
+        else ui.products.delete(plu);
+      }
+    }catch(error){
+      if(adjustmentWorkspaceState()===ui){
+        if(lazy) products.filter(plu=>lazy.loadedPlus[plu]).forEach(plu=>ui.products.add(plu));
+        showStatus('Pemuatan produk terhenti. Produk yang berhasil dimuat tetap terpilih. '+error.message,'warning');
+      }
+    }finally{
+      ui.loading = false;
+      if(!ui.products.has(ui.filters.scope)) ui.filters.scope = '';
+      ui.matching = null;
+      if(adjustmentWorkspaceState()===ui){
+        adjustmentRender(container,ui);
+        if(products.length===1){
+          const checkboxes = container.querySelectorAll('[data-review-action="product"]');
+          [...checkboxes].find(checkbox=>checkbox.dataset.value===products[0])?.focus({preventScroll:true});
+        }
+      }
+    }
+  }
+
+  async function adjustmentAcceptSelected(container, ui){
+    if(state.reviewAcceptBusyV78 || state.saveInProgress) return;
+    const indexes = [...ui.selected.values()].filter(index=>!isReviewRowResolvedV91_(state.rows[index]));
+    if(!indexes.length) return;
+    const snapshot = adjustmentSnapshot(ui);
+    const ok = await appConfirmV2_('Accept Without Adjustment',
+      'Terima '+formatNumber(indexes.length)+' record tanpa mengubah N+?',
+      'Seluruh warning pada record terpilih akan diterima.','Accept');
+    if(!ok || !adjustmentSnapshotValid(snapshot,ui)) return;
+    try{
+      state.reviewAcceptBusyV78 = true;
+      adjustmentRender(container,ui);
+      const count = await window.acceptReviewBatchV78_(indexes,'Warning diterima tanpa perubahan N+.');
+      commitReviewUiMutation(formatNumber(count)+' record diterima tanpa perubahan N+.');
+    }catch(error){
+      showStatus(error.message || String(error),'danger');
+    }finally{
+      state.reviewAcceptBusyV78 = false;
+      if(adjustmentWorkspaceState()===ui) adjustmentRender(container,ui);
+    }
+  }
+
+  function adjustmentAction(container, event){
+    const control = event.target.closest('[data-review-action]');
+    if(!control || control.disabled) return;
+    const [action,value] = control.dataset.reviewAction.split(':');
+    const ui = adjustmentWorkspaceState();
+    const summary = buildReviewWorkbenchSummary();
+    const dialog = container.querySelector('.ra-dialog');
+    if(dialog.open && ui.dialogOwner!==ui){
+      dialog.close();
+      adjustmentRender(container,ui);
+      return;
+    }
+    if(action==='product' || action==='allProducts' || action==='clearProducts'){
+      const products = action==='product'?[control.dataset.value]:
+        action==='allProducts'?adjustmentProductRows(summary,ui).map(product=>product.plu):[...ui.products];
+      adjustmentSelectProducts(container,ui,products,action==='allProducts' || (action==='product' && control.checked));
+      return;
+    }
+    if(action==='record' || action==='allRecords'){
+      const {matches} = adjustmentMatchingRows(summary,ui);
+      const index = Number(control.dataset.value);
+      let range = [index];
+      if(action==='allRecords'){
+        range = matches;
+      }else if(event.shiftKey && ui.anchor!=null){
+        const from = matches.indexOf(ui.anchor), to = matches.indexOf(index);
+        if(from>=0 && to>=0) range = matches.slice(Math.min(from,to),Math.max(from,to)+1);
+      }
+      for(const i of range){
+        const id = getReviewRowKey(state.rows[i],i);
+        if(action==='allRecords' || control.checked) ui.selected.set(id,i);
+        else ui.selected.delete(id);
+      }
+      ui.anchor = action==='record'?index:null;
+    }else if(action==='clearRecords'){
+      ui.selected.clear();
+      ui.anchor = null;
+    }else if(action==='reset'){
+      for(const key of Object.keys(ui.filters)) ui.filters[key] = '';
+      adjustmentClearRecords(ui);
+    }else if(action==='guide'){
+      ui.band = value;
+      ui.collapsed = false;
+      ui.productPage = 0;
+      ui.products.clear();
+      ui.filters.scope = '';
+      ui.filters.warning = value==='WARNING'?'pendingIndexes':'';
+      adjustmentClearRecords(ui);
+    }else if(action==='collapse'){
+      ui.collapsed = !ui.collapsed;
+    }else if(action==='productSort' || action==='storeSort'){
+      const [key,direction] = ui[action];
+      ui[action] = [value,key===value?-direction:1];
+      if(action==='storeSort'){
+        ui.matching = null;
+        ui.storePage = 0;
+      }else ui.productPage = 0;
+    }else if(action==='productPage' || action==='storePage'){
+      ui[action] += Number(value);
+    }else if(action==='matrix'){
+      ui.matrix = !ui.matrix;
+      document.getElementById('view-review')?.classList.toggle('ra-matrix-closed',!ui.matrix);
+      if(ui.matrix){
+        window.applyFilters();
+        document.getElementById('reviewDataHeadV28')?.scrollIntoView({block:'start'});
+        return;
+      }
+    }else if(action==='edit'){
+      openEditModal(state.rows[Number(control.dataset.value)].id);
+      return;
+    }else if(action==='bulk'){
+      ui.dialogOwner = ui;
+      ui.impactPage = 0;
+      dialog.querySelector('form').reset();
+      adjustmentModalPreview(container,ui);
+      dialog.showModal();
+      return;
+    }else if(action==='cancel'){
+      dialog.close();
+      return;
+    }else if(action==='impactPage'){
+      ui.impactPage += Number(value);
+      adjustmentModalPreview(container,ui);
+      return;
+    }else if(action==='apply'){
+      const shown = ui.preview;
+      if(!shown || !shown.preview.changes.length) return;
+      if(!adjustmentSnapshotValid(shown.snapshot,ui) || shown.summaryRevision!==summary.revision){
+        adjustmentRender(container,ui);
+        adjustmentModalPreview(container,ui,'Data berubah. Periksa preview terbaru sebelum Apply.');
+        return;
+      }
+      dialog.close();
+      adjustmentApply(ui,shown.preview);
+      return;
+    }else if(action==='undo'){
+      adjustmentUndo(ui);
+    }else if(action==='accept'){
+      adjustmentAcceptSelected(container,ui);
+      return;
+    }else if(action==='acceptAll'){
+      window.confirmAllRemainingProjectV38_();
+      return;
+    }
+    if(action==='record' || action==='allRecords' || action==='clearRecords'){
+      for(const checkbox of container.querySelectorAll('[data-review-action="record"]')){
+        const index = Number(checkbox.dataset.value);
+        checkbox.checked = ui.selected.has(getReviewRowKey(state.rows[index],index));
+      }
+      adjustmentRenderActions(container,ui,adjustmentMatchingRows(summary,ui).matches.length,summary.counts.pending);
+    }else{
+      adjustmentRender(container,ui);
+    }
+    if(!control.isConnected){
+      const candidates = container.querySelectorAll('[data-review-action="'+control.dataset.reviewAction+'"]');
+      const replacement = [...candidates].find(candidate=>candidate.dataset.value===control.dataset.value);
+      replacement?.focus({preventScroll:true});
+    }
+  }
+
+  function mountAdjustmentWorkspace(container){
+    container.innerHTML = '<div class="ra-workspace"><div class="ra-summary"></div>'+
+      '<section aria-labelledby="ra-products-title"><div class="ra-bar ra-top">'+
+      '<h3 id="ra-products-title">Product Overview</h3>'+
+      '<button class="app-btn btn-outline-app" type="button" data-review-action="collapse" aria-controls="ra-product-results">Collapse</button></div>'+
+      '<div class="ra-bar ra-product-controls"><label>Cari produk<input type="search" data-review-filter="search" placeholder="PLU atau nama produk"></label>'+
+      adjustmentSelect('Target status','band',[['','All statuses'],['ABOVE','Above Target'],['BELOW','Below Target'],
+        ['WITHIN','Within Target'],['WARNING','Pending warning']],'')+'</div>'+
+      '<div class="ra-product-results" id="ra-product-results"></div></section>'+
+      '<section aria-labelledby="ra-stores-title"><h3 id="ra-stores-title">Store Data Workspace</h3>'+
+      '<div class="ra-bar ra-store-filters">'+adjustmentSelect('Selected Products','scope',[['','All selected products']],'')+
+      adjustmentSelect('Branch','branch',[['','All branches']],'')+
+      adjustmentSelect('Range Sales','range',[['','All'],['HIGH','HIGH'],['MID','MID'],['LOW','LOW']],'')+
+      adjustmentSelect('N+ Final condition','operator',[['','Any quantity'],['gt','>'],['ge','≥'],
+        ['lt','<'],['le','≤'],['eq','=']],'')+
+      '<label>Threshold<input type="number" step="any" data-review-filter="qty" placeholder="pcs"></label>'+
+      adjustmentSelect('Validation / Warning','warning',[['','All records'],['pendingIndexes','All pending warnings'],
+        ['upperIndexes','Batas Atas'],['c2Indexes','Pola C2'],['otherIndexes','Validasi Lain']],'')+
+      '<label>Store Code<input type="search" data-review-filter="store" placeholder="Cari kode toko"></label></div>'+
+      '<div class="ra-bar ra-actions"></div><div class="ra-store-results"></div><div class="ra-bar ra-footer"></div></section>'+
+      '<dialog class="ra-dialog" aria-labelledby="ra-dialog-title"><form><h3 id="ra-dialog-title">Bulk Adjustment</h3>'+
+      '<p class="ra-dialog-count"></p><div class="ra-bar"><label>Adjustment Method<select name="method">'+
+      '<option value="fixed">Set Fixed Quantity</option><option value="c2">Set C2 Multiplier</option>'+
+      '<option value="delta">Increase / Decrease Quantity</option></select></label>'+
+      '<label>Value<input name="value" type="number" min="0" step="any" required></label>'+
+      '<label>Direction<select name="direction"><option value="reduce">Reduce Only</option>'+
+      '<option value="increase">Increase Only</option></select></label></div>'+
+      '<h4>Product Impact Preview</h4><div class="ra-preview" aria-live="polite"></div>'+
+      '<div class="ra-bar ra-dialog-footer">'+adjustmentButton('Cancel','cancel')+
+      adjustmentButton('Apply Adjustment','apply',true,true)+'</div></form></dialog></div>';
+    const root = container.firstElementChild;
+    root.addEventListener('click',event=>adjustmentAction(container,event));
+    root.addEventListener('submit',event=>event.preventDefault());
+    root.addEventListener('input',event=>{
+      const ui = adjustmentWorkspaceState();
+      if(event.target.closest('.ra-dialog')){
+        ui.impactPage = 0;
+        adjustmentModalPreview(container,ui);
+        return;
+      }
+      const key = event.target.dataset.reviewFilter;
+      if(!key) return;
+      if(key==='search' || key==='band'){
+        ui[key] = event.target.value;
+        ui.productPage = 0;
+        container.querySelector('.ra-product-results').innerHTML = adjustmentProductTable(buildReviewWorkbenchSummary(),ui);
+        return;
+      }
+      ui.filters[key] = event.target.value;
+      adjustmentClearRecords(ui);
+      adjustmentRender(container,ui);
+    });
+  }
+
   function renderReviewWorkbench(){
-    var container = document.getElementById('productReviewContainerV16');
-    if (!container) return;
-    installReviewWorkbenchStyles();
-    var oldList = container.querySelector('.rw58-list');
-    var listScroll = oldList ? oldList.scrollTop : 0;
-    var oldBody = container.querySelector('.rw58-detail-scroll');
-    var bodyScroll = oldBody ? oldBody.scrollTop : 0;
-    var summary = buildReviewWorkbenchSummary();
-    container.innerHTML = buildReviewWorkbenchHtml(summary);
-    var nextList = container.querySelector('.rw58-list');
-    if (nextList) nextList.scrollTop = listScroll;
-    var nextBody = container.querySelector('.rw58-detail-scroll');
-    if (nextBody) nextBody.scrollTop = bodyScroll;
-
-    var title = document.querySelector(
-      '#productReviewSectionV28 .review-section-title-v28'
-    );
-    if (title) title.textContent = 'Review Data';
-    var subtitle = document.querySelector(
-      '#productReviewSectionV28 .review-section-sub-v28'
-    );
-    if (subtitle){
-      subtitle.textContent =
-        'Review berdasarkan deviasi target. Anomaly dan C2 dipakai ' +
-        'untuk menentukan record yang perlu di-adjust.';
-    }
-
-    var master = state.reviewTargetMasterV36;
-    if (master && master.loading && !reviewTargetPollTimer){
-      reviewTargetPollTimer = setTimeout(function(){
-        reviewTargetPollTimer = null;
-        if (reviewBoardService.invalidate) reviewBoardService.invalidate();
-        renderReviewWorkbench();
-      }, 150);
-    }
+    const container = document.getElementById('productReviewContainerV16');
+    if(!container) return;
+    if(!container.querySelector('.ra-workspace')) mountAdjustmentWorkspace(container);
+    const ui = adjustmentWorkspaceState();
+    document.getElementById('view-review')?.classList.toggle('ra-matrix-closed',!ui.matrix);
+    const dialog = container.querySelector('.ra-dialog');
+    if(dialog.open && ui.dialogOwner!==ui) dialog.close();
+    adjustmentRender(container,ui);
   }
 
   function commitReviewUiMutation(message){
@@ -24073,6 +24806,8 @@
 
   window.productReviewWorkbenchV58_ = {
     render: renderReviewWorkbench,
+    matrixOpen: function(){return !!adjustmentWorkspaceState().matrix;},
+    openMatrix: function(){adjustmentWorkspaceState().matrix = true;},
     renderHtml: buildReviewWorkbenchHtml,
     summary: buildReviewWorkbenchSummary,
     filtered: filterReviewWorkbenchProducts
@@ -25355,6 +26090,8 @@
       try{
         var result=await callServerV88_('loadProjectHistoricalProductV88',[lazy.projectId,plu],60000);
         if(!result||!result.success)throw new Error(result&&result.message||'Gagal memuat detail product.');
+        if(lazyV88_()!==lazy)throw new Error('Project aktif berubah saat detail produk dimuat.');
+        if(lazy.loadedPlus[plu])return true;
         var records=result.records||[];
         for(var i=0;i<records.length;i++){
           var rec=records[i],row=mapServerRecordToClientRow(rec);
@@ -25518,6 +26255,7 @@
     var lazy=lazyV88_();
     if(!lazy)return window.saveProjectSimpleV70_.apply(this,arguments);
     if(state.saveInProgress)return;
+    if(state.reviewAcceptBusyV78){showStatus('Tunggu proses accept review selesai sebelum Save.','warning');return;}
     var changes=historicalLazyChangesV88_();
     if(!changes.length){
       state.isDirty=false;state.savedAuditLength=(state.auditLog||[]).length;updateSaveButtonUI();setSaveStatus('saved');
@@ -25923,8 +26661,39 @@
     });
   }
 
+  async function loadHistoricalProductsV98_(lazy,batch,cacheForLater){
+    if(activeLazyV98_()!==lazy) throw new Error('Project aktif berubah saat data review dimuat.');
+    var projectId=String(lazy.projectId||''), timer;
+    var result;
+    try{
+      result=await Promise.race([
+        callServer('loadProjectHistoricalProductsV98',[projectId,batch,cacheForLater]),
+        new Promise(function(_,reject){
+          timer=setTimeout(function(){reject(new Error('Pemuatan data review belum selesai setelah 120 detik.'));},120000);
+        })
+      ]);
+    }finally{
+      clearTimeout(timer);
+    }
+    if(activeLazyV98_()!==lazy) throw new Error('Project aktif berubah saat data review dimuat.');
+    if(!result||!result.success) throw new Error(result&&result.message||'Gagal memuat data review.');
+    addHistoricalRecordsV98_(result.records||[],lazy);
+    batch.forEach(function(plu){lazy.loadedPlus[plu]=true;});
+    if(window.productReviewBoardV57_) window.productReviewBoardV57_.invalidate();
+    return result;
+  }
+
   var matrixPromiseV98_=null;
   window.historicalMatrixV98_={
+    ensureProducts:async function(plus){
+      var lazy=activeLazyV98_();
+      if(!lazy)return;
+      var missing=plus.filter(function(plu){return !lazy.loadedPlus[plu];}), batchSize=8;
+      for(var start=0;start<missing.length;start+=batchSize){
+        var batch=missing.slice(start,start+batchSize).filter(function(plu){return !lazy.loadedPlus[plu];});
+        if(batch.length)await loadHistoricalProductsV98_(lazy,batch,start+batchSize<missing.length);
+      }
+    },
     ready:function(){
       var lazy=activeLazyV98_();
       if(!lazy)return true;
@@ -25950,11 +26719,7 @@
             if(!activeLazyV98_()||String(state.currentProjectId||'')!==projectId)throw new Error('Project aktif berubah saat Matrix dimuat.');
             var batch=missing.slice(start,start+batchSize),progress=self.progress();
             showStatus('Menyiapkan Matrix: '+formatNumber(progress.loaded)+' / '+formatNumber(progress.total)+' produk...','info');
-            var result=await Promise.race([
-              callServer('loadProjectHistoricalProductsV98',[projectId,batch,start+batchSize<missing.length]),
-              new Promise(function(_,reject){setTimeout(function(){reject(new Error('Pemuatan Matrix belum selesai setelah 120 detik.'));},120000);})
-            ]);
-            if(!result||!result.success)throw new Error(result&&result.message||'Gagal memuat data Matrix.');
+            var result=await loadHistoricalProductsV98_(lazy,batch,start+batchSize<missing.length);
             console.info('[HIST MATRIX V98]',{
               projectId:projectId,
               products:batch.length,
@@ -25962,9 +26727,6 @@
               cacheHit:!!result.matrixCacheHit,
               timingMs:Number(result.timingMs)||0
             });
-            addHistoricalRecordsV98_(result.records||[],lazy);
-            batch.forEach(function(plu){lazy.loadedPlus[plu]=true;});
-            if(window.productReviewBoardV57_&&window.productReviewBoardV57_.invalidate)window.productReviewBoardV57_.invalidate();
             var c=document.getElementById('matrixTableContainer'),p=self.progress();
             if(c)c.innerHTML='<div class="v98-matrix-loading"><span class="loader"></span><div><strong>Menyiapkan Data Review Matrix...</strong><span>Memuat '+formatNumber(p.loaded)+' dari '+formatNumber(p.total)+' produk.</span></div></div>';
             await new Promise(function(resolve){setTimeout(resolve,0);});
