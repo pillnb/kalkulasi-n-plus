@@ -9,6 +9,7 @@ function expose(html) {
   assert.ok(close > 0);
   const injection = `
   var testMatrixContextV45_=null;
+  window.__testMatrixScopeV28_=matrixScopeV28_;
   window.__testPrepareMatrixWindowV45_=function(rows){
     testMatrixContextV45_=prepareReviewMatrixContextV44_(rows);
   };
@@ -54,14 +55,14 @@ context.__testPrepareMatrixWindowV45_(rows);
 
 const initial = context.__testRenderVirtualWorkbookV45_(rows, 'COMPARE');
 assert.match(initial, /data-matrix-virtual-v45="COMPARE"/);
-assert.equal((initial.match(/data-matrix-store-v45=/g) || []).length, 120);
-assert.ok((initial.match(/<tr/g) || []).length <= 124, 'large Matrix should keep at most 120 data rows plus headers/spacers');
+assert.equal((initial.match(/data-matrix-store-v45=/g) || []).length, 96);
+assert.ok((initial.match(/<tr/g) || []).length <= 100, 'large Matrix should keep at most 96 data rows plus headers/spacers');
 
 const seen = new Set();
-for (let start = 0; start < 1500; start += 120) {
+for (let start = 0; start < 1500; start += 96) {
   const out = context.__testMatrixWindowV45_('COMPARE', start);
   assert.equal(out.total, 1500);
-  assert.ok((out.html.match(/data-matrix-store-v45=/g) || []).length <= 120);
+  assert.ok((out.html.match(/data-matrix-store-v45=/g) || []).length <= 96);
   for (const match of out.html.matchAll(/data-matrix-store-v45="([^"]+)"/g)) seen.add(match[1]);
 }
 assert.equal(seen.size, 1500, 'Compare windows must expose every store');
@@ -69,7 +70,23 @@ assert.equal(seen.size, 1500, 'Compare windows must expose every store');
 for (const mode of ['BEFORE', 'AFTER']) for (const start of [0, 720, 1440]) {
   const out = context.__testMatrixWindowV45_(mode, start);
   assert.equal(out.total, 1500);
-  assert.ok((out.html.match(/data-matrix-store-v45=/g) || []).length <= 120);
+  assert.ok((out.html.match(/data-matrix-store-v45=/g) || []).length <= 96);
 }
 
-console.log('15,000-record Matrix renders 120 store rows at once; all 1,500 stores remain reachable in Compare and Split modes.');
+const products = Array.from({length:36},(_,index)=>({plu:String(index+100)}));
+const selection = {page:0,selection:null};
+const scope = (jump=null)=>context.__testMatrixScopeV28_(selection,products,jump);
+const visible = result=>Array.from(result.visible,product=>product.plu);
+assert.deepEqual(visible(scope()),['100','101','102']);
+context.productReviewWorkbenchV58_.matrixProducts = () => ['105'];
+assert.deepEqual(visible(scope()),['105']);
+selection.selection = 'all';
+assert.equal(scope().pages,6);
+selection.page = 4;
+assert.deepEqual(visible(scope()),['124','125','126','127','128','129']);
+assert.deepEqual(visible(scope({plu:'113'})),['112','113','114','115','116','117']);
+selection.selection = new Set(['107']);
+assert.deepEqual(visible(scope({plu:'135'})),['107','135']);
+console.log('PASS: Matrix uses Review selections or three defaults, pages all products, and includes a hidden jump target.');
+
+console.log('15,000-record Matrix renders 96 store rows at once; all 1,500 stores remain reachable in Compare and Split modes.');

@@ -5504,6 +5504,20 @@
   .ra-workspace .ra-bar {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
   .ra-workspace .ra-bar[hidden] {display:none}
   .ra-workspace .ra-top {justify-content:space-between;margin:0 0 10px}
+  #view-review .matrix-v28-controls {display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:8px 0;font-size:11px}
+  #view-review .matrix-v28-controls .app-btn {padding:4px 8px}
+  #view-review .matrix-v28-controls summary {cursor:pointer;font-weight:700}
+  #view-review .matrix-v28-controls details {position:relative}
+  #view-review .matrix-v28-store-nav {display:flex;gap:4px;margin-left:auto}
+  #view-review .matrix-v28-store-nav[hidden] {display:none}
+  #view-review .matrix-v28-options {position:absolute;z-index:60;max-height:220px;overflow:auto;min-width:230px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:6px}
+  #view-review .matrix-v28-options label {display:block;padding:4px;white-space:nowrap}
+  #view-review .matrix-v28-snapshot {text-align:left;line-height:1.7}
+  #view-review .review-matrix-table-v28 tbody tr[data-matrix-store-v45] td:nth-child(8),
+  #view-review .review-matrix-table-v28 thead .review-columns-row-v28 th:nth-child(8) {position:sticky;left:0;min-width:64px;max-width:64px;width:64px}
+  #view-review .review-matrix-table-v28 tbody tr[data-matrix-store-v45] td:nth-child(9),
+  #view-review .review-matrix-table-v28 thead .review-columns-row-v28 th:nth-child(9) {position:sticky;left:64px;min-width:64px}
+  #view-review .review-matrix-table-v28 tbody tr[data-matrix-store-v45] td:is(:nth-child(8),:nth-child(9)) {z-index:2;background:#f8fafc}
   .ra-workspace .ra-guidance {margin:10px 0 0;color:var(--muted)}
   .ra-workspace .ra-guidance > span {flex:1 1 230px;line-height:1.45}
   .ra-workspace .ra-metrics {
@@ -5604,7 +5618,7 @@
   #productReviewSectionV28:has(.ra-workspace) .product-review-body-v28 {padding:0}
   #view-review:has(.ra-workspace) .review-head {display:none}
   #productReviewSectionV28:has(.ra-workspace) > .product-review-section-head-v28 {display:none}
-  #view-review.ra-matrix-closed :is(#reviewDataHeadV28,#matrixTableContainer,#reviewMatrixLegend,#reviewFilterShellV28,#reviewMatrixFilterToggleV57,#reviewAdvancedShellV57,#reviewAreaTabs,.ra-matrix-area) {display:none!important}
+  #view-review.ra-matrix-closed :is(#reviewDataHeadV28,#matrixScopeV28,#matrixTableContainer,#reviewMatrixLegend,#reviewFilterShellV28,#reviewMatrixFilterToggleV57,#reviewAdvancedShellV57,#reviewAreaTabs,.ra-matrix-area) {display:none!important}
   @media (max-width:1200px) {
     .ra-workspace .ra-store-filters {grid-template-columns:repeat(4,minmax(0,1fr))}
   }
@@ -17207,6 +17221,9 @@
       head.appendChild(controls);
     }
     matrix.parentNode.insertBefore(head,matrix);
+    const scope=document.createElement('div');
+    scope.id='matrixScopeV28';
+    matrix.parentNode.insertBefore(scope,matrix);
 
     var legend=document.getElementById('reviewMatrixLegend');
     if(legend){
@@ -17312,30 +17329,78 @@
   }
 
   var reviewMatrixRenderContextV44_=null;
-  var REVIEW_MATRIX_VIRTUAL_THRESHOLD_V45_=150;
-  var REVIEW_MATRIX_WINDOW_ROWS_V45_=120;
+  var REVIEW_MATRIX_VIRTUAL_THRESHOLD_V45_=96;
+  var REVIEW_MATRIX_WINDOW_ROWS_V45_=96;
   var REVIEW_MATRIX_ROW_HEIGHT_V45_=32;
 
-  function prepareReviewMatrixContextV44_(rows){
-    var items=itemsV28_(rows),groups={},storesMap=storeMapV28_(rows),summaryRowsByPlu={};
-    items.forEach(function(it){groups[it.plu]=[];});
-    (rows||[]).forEach(function(r){
-      var plu=String(r.plu||'');
-      if(groups[plu])groups[plu].push(r);
-    });
+  let matrixView;
+  const matrixColumnCount = 6;
+  const matrixPluSort = new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
 
-    var branch=(document.getElementById('filterBranch')||{}).value||'';
-    (state.rows||[]).forEach(function(r){
-      if(branch&&String(r.branchCode||'')!==String(branch))return;
-      var plu=String(r.plu||'');
-      if(!summaryRowsByPlu[plu])summaryRowsByPlu[plu]=[];
-      summaryRowsByPlu[plu].push(r);
-    });
+  function matrixViewV28_(){
+    if(!matrixView || matrixView.rows!==state.rows || matrixView.project!==state.currentProjectId){
+      matrixView = {rows:state.rows,project:state.currentProjectId,selection:null,page:0};
+    }
+    if(!matrixView.index || matrixView.length!==state.rows.length){
+      const byPlu = new Map();
+      for(const row of state.rows){
+        const plu = String(row.plu||'');
+        if(!plu) continue;
+        if(!byPlu.has(plu)) byPlu.set(plu,[]);
+        byPlu.get(plu).push(row);
+      }
+      matrixView.index = byPlu;
+      matrixView.length = state.rows.length;
+    }
+    return matrixView;
+  }
 
-    return {
-      rows:rows,items:items,groups:groups,storesMap:storesMap,summaryRowsByPlu:summaryRowsByPlu,
-      sortedStores:{},windowStarts:{COMPARE:0,BEFORE:0,AFTER:0},virtualActive:false
-    };
+  function matrixProductsV28_(view){
+    const lazy = window.reviewSharedV1_.activeHistoricalLazy(state);
+    const products = new Map((lazy?.products||[]).map(product=>[String(product.plu),product]));
+    for(const [plu,rows] of view.index){
+      if(!products.has(plu)) products.set(plu,{plu,product:rows[0].desc||rows[0].product||''});
+    }
+    return [...products.values()].sort((a,b)=>matrixPluSort.compare(a.plu,b.plu));
+  }
+
+  function matrixScopeV28_(view,products,jump){
+    const selected = new Set(window.productReviewWorkbenchV58_?.matrixProducts() || []);
+    let scope = products.filter(product=>view.selection==='all' ||
+      (view.selection ? view.selection.has(String(product.plu)) : selected.has(String(product.plu))));
+    if(!scope.length && !view.selection) scope = products.slice(0,3);
+    const signature = JSON.stringify(scope.map(product=>product.plu));
+    if(view.signature!==signature){view.page=0;view.signature=signature;}
+    if(jump){
+      let position = scope.findIndex(product=>String(product.plu)===jump.plu);
+      if(position<0){
+        const product = products.find(item=>String(item.plu)===jump.plu);
+        if(product){
+          view.selection = new Set([...scope,product].map(item=>String(item.plu)));
+          scope = products.filter(item=>view.selection.has(String(item.plu)));
+          view.signature = JSON.stringify(scope.map(item=>item.plu));
+          position = scope.findIndex(item=>String(item.plu)===jump.plu);
+        }
+      }
+      if(position>=0) view.page = Math.floor(position/matrixColumnCount);
+    }
+    const pages = Math.max(1,Math.ceil(scope.length/matrixColumnCount));
+    view.page = Math.min(view.page,pages-1);
+    return {scope,pages,visible:scope.slice(view.page*matrixColumnCount,(view.page+1)*matrixColumnCount)};
+  }
+
+  function prepareReviewMatrixContextV44_(rows, visible){
+    const items = visible || itemsV28_(rows);
+    const storesMap = storeMapV28_(rows);
+    const summaryRowsByPlu = Object.create(null);
+    const index = matrixViewV28_().index;
+    const branch = (document.getElementById('filterBranch')||{}).value||'';
+    for(const item of items){
+      const productRows = index.get(item.plu)||[];
+      summaryRowsByPlu[item.plu] = branch ? productRows.filter(row=>String(row.branchCode||'')===String(branch)) : productRows;
+    }
+    return {rows,items,storesMap,summaryRowsByPlu,business:Object.create(null),branch,
+      sortedStores:{},windowStarts:{COMPARE:0,BEFORE:0,AFTER:0},virtualActive:false};
   }
 
   async function ensureReviewTargetMasterV36_(){
@@ -17499,7 +17564,8 @@
 
 
   function productHeaderV28_(it,rows,mode){
-    var s=reviewBusinessSummaryV31_(it.plu);
+    var cache=reviewMatrixRenderContextV44_?.business;
+    var s=cache ? (cache[it.plu] ||= reviewBusinessSummaryV31_(it.plu)) : reviewBusinessSummaryV31_(it.plu);
     var desc=it.desc||'-';
 
     function pct(v){
@@ -17722,7 +17788,7 @@
   function reviewMatrixWindowHtmlV45_(context,mode,start,rowHeight){
     var stores=sortedReviewStoresV45_(context,mode),items=context.items;
     if(stores.length<=REVIEW_MATRIX_VIRTUAL_THRESHOLD_V45_){
-      return reviewMatrixStoreRowsHtmlV45_(stores,items,mode,false);
+      return reviewMatrixStoreRowsHtmlV45_(stores,items,mode,true);
     }
     var size=Math.min(REVIEW_MATRIX_WINDOW_ROWS_V45_,stores.length);
     start=Math.max(0,Math.min(Number(start)||0,stores.length-size));
@@ -17739,7 +17805,7 @@
     var context=reviewMatrixRenderContextV44_&&reviewMatrixRenderContextV44_.rows===rows
       ?reviewMatrixRenderContextV44_
       :prepareReviewMatrixContextV44_(rows);
-    var items=context.items,groups=context.groups;
+    var items=context.items;
     var stores=sortedReviewStoresV45_(context,mode);
     var virtual=stores.length>REVIEW_MATRIX_VIRTUAL_THRESHOLD_V45_;
     if(virtual)context.virtualActive=true;
@@ -17751,7 +17817,7 @@
       '<small>'+esc28(mode==='COMPARE'?'N+ Final menampilkan Before → After dalam satu cell.':'Tabel '+mode+' menggunakan struktur yang sama agar mudah dibandingkan.')+'</small></th>';
 
     items.forEach(function(it){
-      html+='<th class="review-product-head-v28" colspan="4">'+productHeaderV28_(it,groups[it.plu]||[],mode)+'</th>';
+      html+='<th class="review-product-head-v28" colspan="4" data-matrix-plu="'+esc28(it.plu)+'">'+matrixProductHeaderV28_(it,mode)+'</th>';
     });
 
     html+='</tr><tr class="review-columns-row-v28">'+
@@ -17776,8 +17842,21 @@
     html+='</tr></thead><tbody'+(virtual?' data-matrix-body-v45="'+mode+'"':'')+'>'+
       reviewMatrixWindowHtmlV45_(context,mode,context.windowStarts[mode],REVIEW_MATRIX_ROW_HEIGHT_V45_);
 
+    if(!stores.length)html+='<tr><td colspan="'+(11+items.length*4)+'" class="identity">'+
+      (items.some(item=>item.pending)?'Menunggu data produk terpilih.':'Tidak ada store yang cocok dengan filter.')+'</td></tr>';
     html+='</tbody></table></div>';
     return html;
+  }
+
+  function matrixProductHeaderV28_(item,mode){
+    if(!item.pending) return productHeaderV28_(item,[],mode);
+    const total = item.currentTotal;
+    return '<div class="review-product-title-v28"><span class="plu">'+esc28(item.plu)+'</span><span class="desc">'+esc28(item.desc)+'</span></div>'+
+      '<div class="matrix-v28-snapshot">'+
+      (item.target!=null?'Target OGM <b>'+fmt28(item.target)+'</b><br>':'')+
+      (total!=null?'N+ tersimpan <b>'+fmt28(total)+'</b><br>':'')+
+      (item.gap!=null?'Gap tersimpan <b>'+fmt28(item.gap)+'</b><br>':'')+
+      (item.deviation!=null?'Deviasi tersimpan <b>'+fmt28(item.deviation*100,2)+'%</b>':'')+'</div>';
   }
 
   function bindMatrixClicksV28_(){
@@ -17849,15 +17928,16 @@
     var stores=sortedReviewStoresV45_(context,finalMode);
     var index=stores.findIndex(function(store){return store.rows[jump.plu]?.id===jump.id;});
     if(index<0)return false;
+    var cellSelector='[data-matrix-final][data-record-id="'+CSS.escape(jump.id)+'"]';
     var body=scroll.querySelector('[data-matrix-body-v45]');
-    if(body){
+    if(body && !scroll.querySelector(cellSelector)){
       var sample=body.querySelector('[data-matrix-store-v45]');
       var height=sample?.getBoundingClientRect().height||REVIEW_MATRIX_ROW_HEIGHT_V45_;
       var start=Math.max(0,Math.floor(index/20)*20-20);
       body.innerHTML=reviewMatrixWindowHtmlV45_(context,finalMode,start,height);
       scroll.scrollTop=index*height;
     }
-    var cell=scroll.querySelector('[data-matrix-final][data-record-id="'+CSS.escape(jump.id)+'"]');
+    var cell=scroll.querySelector(cellSelector);
     if(!cell)return false;
     var frame=scroll.getBoundingClientRect(), rect=cell.getBoundingClientRect();
     var headers=scroll.querySelector('thead');
@@ -17866,6 +17946,95 @@
     markMatrixJumpFocusV45_(cell);
     document.getElementById('reviewDataHeadV28')?.scrollIntoView({block:'start'});
     return true;
+  }
+
+  function renderMatrixScopeV28_(view, products, scope, missing, key){
+    const controls = document.getElementById('matrixScopeV28');
+    if(!controls)return;
+    const open = controls.querySelector('details')?.open;
+    const focusedProduct = controls.contains(document.activeElement) ? document.activeElement?.dataset.matrixProduct : null;
+    const checked = new Set(scope.scope.map(product=>String(product.plu)));
+    const failed = view.failed===key && missing.length;
+    controls.innerHTML = '<div class="matrix-v28-controls"><details><summary>Pilih produk · '+fmt28(checked.size)+'</summary>'+
+      '<div class="matrix-v28-options">'+products.map(product=>'<label><input type="checkbox" data-matrix-product="'+
+        esc28(product.plu)+'"'+(checked.has(String(product.plu))?' checked':'')+'> '+
+        esc28(product.plu+' · '+(product.product||product.desc||''))+'</label>').join('')+'</div></details>'+
+      '<button type="button" class="app-btn btn-outline-app" data-matrix-action="auto">Pilihan Review</button>'+
+      '<button type="button" class="app-btn btn-outline-app" data-matrix-action="all">Semua produk</button>'+
+      (scope.pages>1?'<button type="button" class="app-btn btn-outline-app" data-matrix-action="previous" aria-label="Kolom sebelumnya"'+
+        (view.page===0?' disabled':'')+'>‹</button><span>Kolom '+(view.page+1)+' / '+scope.pages+'</span>'+
+        '<button type="button" class="app-btn btn-outline-app" data-matrix-action="next" aria-label="Kolom berikutnya"'+
+        (view.page+1>=scope.pages?' disabled':'')+'>›</button>':'')+
+      '<span class="matrix-v28-store-nav"><button type="button" class="app-btn btn-outline-app" data-matrix-action="storePrevious">Store sebelumnya</button>'+
+      '<button type="button" class="app-btn btn-outline-app" data-matrix-action="storeNext">Store berikutnya</button></span>'+
+      (failed?'<span role="status">'+esc28(view.error)+'</span><button type="button" class="app-btn btn-outline-app" data-matrix-action="retry">Coba lagi</button>':
+        missing.length?'<span role="status">Memuat data '+fmt28(missing.length)+' produk terpilih…</span>':'')+'</div>';
+    if(open) controls.querySelector('details').open = true;
+    if(focusedProduct) controls.querySelector('[data-matrix-product="'+CSS.escape(focusedProduct)+'"]')?.focus({preventScroll:true});
+    controls.onchange = event=>{
+      if(!event.target.matches('[data-matrix-product]'))return;
+      view.selection = new Set([...controls.querySelectorAll('[data-matrix-product]:checked')].map(input=>input.dataset.matrixProduct));
+      view.failed = null;
+      renderMatrixV28_();
+    };
+    controls.onclick = event=>{
+      const action = event.target.closest('[data-matrix-action]')?.dataset.matrixAction;
+      if(!action)return;
+      if(action==='storePrevious' || action==='storeNext'){
+        const wrapper = document.querySelector('#matrixTableContainer .review-matrix-scroll-v28');
+        const row = wrapper?.querySelector('[data-matrix-store-v45]');
+        if(row) wrapper.scrollTop += row.getBoundingClientRect().height*REVIEW_MATRIX_WINDOW_ROWS_V45_*(action==='storeNext'?1:-1);
+        return;
+      }
+      if(action==='auto' || action==='all'){
+        view.selection = action==='all'?'all':null;
+        view.page = 0;
+      }
+      if(action==='previous' || action==='next') view.page += action==='next'?1:-1;
+      if(action==='retry') view.failed = null;
+      renderMatrixV28_();
+      controls.querySelector('[data-matrix-action="'+action+'"]')?.focus({preventScroll:true});
+    };
+  }
+
+  function patchRecentMatrixV28_(container, context, mode, previous, recent){
+    const ids = new Set();
+    for(const batch of [previous,recent]){
+      if(batch) for(const id of batch.entries.keys()) ids.add(String(id));
+    }
+    const rows = new Map();
+    const affectedPlu = new Set();
+    const affectedStores = new Set();
+    for(const row of context.rows){
+      if(!ids.has(String(row.id)))continue;
+      rows.set(String(row.id),row);
+      affectedPlu.add(String(row.plu));
+      affectedStores.add(String(row.branchCode||'')+'||'+String(row.base?.kdStore||''));
+    }
+    for(const batch of [previous,recent]){
+      if(batch) for(const entry of batch.entries.values()) affectedPlu.add(String(entry.plu));
+    }
+    for(const plu of affectedPlu) delete context.business[plu];
+    for(const wrapper of container.querySelectorAll('.review-matrix-scroll-v28')){
+      const panelMode = mode==='SPLIT' ? (wrapper.closest('.before')?'BEFORE':'AFTER') : 'COMPARE';
+      for(const header of wrapper.querySelectorAll('[data-matrix-plu]')){
+        const plu = header.dataset.matrixPlu;
+        if(!affectedPlu.has(plu))continue;
+        header.innerHTML = matrixProductHeaderV28_(context.items.find(item=>item.plu===plu),panelMode);
+      }
+      for(const cell of wrapper.querySelectorAll('[data-matrix-final]')){
+        const row = rows.get(cell.dataset.recordId);
+        if(!row)continue;
+        for(let sibling=cell.previousElementSibling; sibling?.dataset.recordId===cell.dataset.recordId; sibling=sibling.previousElementSibling){
+          sibling.classList.toggle('review-cell-anomaly-v28',pending28(row));
+        }
+        cell.outerHTML = panelMode==='COMPARE'?compareCell28(row):singleFinalCell28(row,panelMode);
+      }
+      for(const tr of wrapper.querySelectorAll('[data-matrix-store-v45]')){
+        const key = tr.dataset.matrixStoreV45;
+        if(affectedStores.has(key)) tr.querySelector('.status-cell-v28').innerHTML = statusBadge28(storeStatus28_(context.storesMap[key]));
+      }
+    }
   }
 
   function renderMatrixV28_(){
@@ -17893,6 +18062,7 @@
       });
     }
     if(window.productReviewWorkbenchV58_ && !window.productReviewWorkbenchV58_.matrixOpen()){
+      if(matrixView && (matrixView.rows!==state.rows || matrixView.project!==state.currentProjectId)) matrixView=null;
       if(reviewMatrixRenderContextV44_ || c.querySelector?.('.review-matrix-scroll-v28')){
         reviewMatrixRenderContextV44_=null;
         c.replaceChildren();
@@ -17900,24 +18070,50 @@
       return;
     }
 
-    // V98: Historical Product Review remains lazy, but Matrix is a complete
-    // cross-product view. Load any unopened PLUs only when Matrix is needed.
-    var historicalLazyV98=state.historicalLazyV88&&state.historicalLazyV88.active&&
-      String(state.historicalLazyV88.projectId||'')===String(state.currentProjectId||'');
-    if(historicalLazyV98&&window.historicalMatrixV98_&&!window.historicalMatrixV98_.ready()){
-      var progressV98=window.historicalMatrixV98_.progress();
-      c.innerHTML='<div class="v98-matrix-loading"><span class="loader"></span><div><strong>Menyiapkan Data Review Matrix...</strong><span>Memuat '+formatNumber(progressV98.loaded)+' dari '+formatNumber(progressV98.total)+' produk. Product Review tetap dapat digunakan secara bertahap.</span></div></div>';
-      window.historicalMatrixV98_.ensureAll().then(function(){
-        if(typeof window.applyFilters==='function')window.applyFilters();
-      }).catch(function(error){
-        c.innerHTML=typeof emptyState==='function'?emptyState('Matrix gagal dimuat',error.message||String(error)):'Matrix gagal dimuat.';
-      });
-      return;
-    }
-
     state.tableMode='matrix';
-    var rows=(state.filteredRows||[]).filter(function(r){return norm28(r.distributionType||'')===activeArea28();});
+    const view = matrixViewV28_();
+    const products = matrixProductsV28_(view);
+    const target = window.productReviewWorkbenchV58_?.matrixJump();
+    const scope = matrixScopeV28_(view,products,target);
+    const lazy = window.reviewSharedV1_.activeHistoricalLazy(state);
+    const items = scope.visible.map(product=>({
+      plu:String(product.plu),desc:product.product||product.desc||'',target:product.target,
+      currentTotal:product.currentTotal,deviation:product.deviation,gap:product.gap,
+      pending:!!lazy&&!lazy.loadedPlus[String(product.plu)]
+    }));
+    const missing = items.filter(item=>item.pending).map(item=>item.plu);
+    const missingKey = JSON.stringify(missing);
+    renderMatrixScopeV28_(view,products,scope,missing,missingKey);
+    if(missing.length && !view.loading && view.failed!==missingKey){
+      view.loading = true;
+      window.historicalMatrixV98_.ensureProducts(missing).then(()=>{
+        view.loading = false;
+        if(view!==matrixView || view.rows!==state.rows || view.project!==state.currentProjectId ||
+          !window.productReviewWorkbenchV58_?.matrixOpen()) return;
+        const matrixFilters = ['filterBranch','filterPlu','filterRangeSales','filterJenis','filterType','filterStatus'];
+        const filterValues = matrixFilters.map(id=>document.getElementById(id)?.value);
+        if(typeof buildBranchSelector==='function')buildBranchSelector();
+        if(typeof buildFilters==='function')buildFilters();
+        matrixFilters.forEach((id,i)=>{const control=document.getElementById(id);if(control && filterValues[i]!=null) control.value=filterValues[i];});
+        window.applyFilters();
+      }).catch(error=>{
+        view.loading = false;
+        view.error = error.message||String(error);
+        view.failed = missingKey;
+        if(view===matrixView && window.productReviewWorkbenchV58_?.matrixOpen()) renderMatrixV28_();
+      });
+    }
+    const area = activeArea28();
+    const scopeKey = JSON.stringify([area,items.map(item=>item.plu)]);
+    if(view.filteredSource!==state.filteredRows || view.scopeKey!==scopeKey){
+      const visible = new Set(items.map(item=>item.plu));
+      view.filteredSource = state.filteredRows;
+      view.scopeKey = scopeKey;
+      view.filtered = (state.filteredRows||[]).filter(row=>visible.has(String(row.plu)) && norm28(row.distributionType||'')===area);
+    }
+    const rows = view.filtered;
     var jump=window.productReviewWorkbenchV58_?.matrixJump();
+    if(jump && missing.includes(jump.plu)) jump=null;
     if(jump && !rows.some(function(row){return row.id===jump.id;})){
       if(!jump.filtersReset && typeof window.clearFilters==='function'){
         jump.filtersReset=true;
@@ -17929,14 +18125,42 @@
       showStatus('Record terakhir tidak tersedia di Comparison Matrix.','warning');
     }
     var count=document.getElementById('recordCounter');if(count)count.textContent=fmt28(rows.length)+' record';
-    if(!rows.length){
+    if(!items.length){
       reviewMatrixRenderContextV44_=null;
       c.innerHTML=typeof emptyState==='function'?emptyState('Tidak ada data '+activeArea28(),'Ubah filter atau jalankan Consolidation.'):'Tidak ada data.';
       return;
     }
 
     var mode=state.reviewMatrixModeV28||'COMPARE';
-    reviewMatrixRenderContextV44_=prepareReviewMatrixContextV44_(rows);
+    const branch = (document.getElementById('filterBranch')||{}).value||'';
+    const sort = state.reviewMatrixV28Sort || {};
+    const layout = JSON.stringify([area,mode,branch,sort.key,sort.direction,sort.plu,items.map(item=>[item.plu,item.pending])]);
+    const recent = window.productReviewWorkbenchV58_?.matrixRecent();
+    const prior = view.rendered;
+    const context = reviewMatrixRenderContextV44_;
+    const revision = state.reviewBoardRevisionV57;
+    const targetLoaded = !!state.reviewTargetMasterV36?.loaded;
+    const unchangedLayout = c.querySelector?.('.review-matrix-scroll-v28') && context && prior &&
+      prior.layout===layout && prior.target===state.reviewTargetMasterV36 && prior.targetLoaded===targetLoaded &&
+      context.rows.length===rows.length &&
+      context.rows.every((row,index)=>row===rows[index]);
+    const storeNav = document.querySelector('#matrixScopeV28 .matrix-v28-store-nav');
+    if(storeNav) storeNav.hidden = (unchangedLayout?Object.keys(context.storesMap).length:0)<=REVIEW_MATRIX_WINDOW_ROWS_V45_;
+    if(unchangedLayout && prior.revision===revision && !jump)return;
+    if(unchangedLayout && (recent || prior.recent) && recent!==prior.recent && !['final','status'].includes(sort.key)){
+      patchRecentMatrixV28_(c,context,mode,prior.recent,recent);
+      view.rendered = {...prior,revision,recent};
+      if(jump){
+        window.productReviewWorkbenchV58_.finishMatrixJump();
+        focusRecentMatrixCellV45_(c,context,jump,mode);
+      }
+      return;
+    }
+    const scrolls = unchangedLayout ? [...c.querySelectorAll('.review-matrix-scroll-v28')].map(el=>[el.scrollLeft,el.scrollTop]) : [];
+    reviewMatrixRenderContextV44_=prepareReviewMatrixContextV44_(rows,items);
+    if(storeNav) storeNav.hidden = Object.keys(reviewMatrixRenderContextV44_.storesMap).length<=REVIEW_MATRIX_WINDOW_ROWS_V45_;
+    if(unchangedLayout) reviewMatrixRenderContextV44_.windowStarts = {...context.windowStarts};
+    view.rendered = {layout,revision,recent,target:state.reviewTargetMasterV36,targetLoaded};
     if(mode==='SPLIT'){
       c.innerHTML='<div class="review-split-grid-v28">'+
         '<section class="review-split-panel-v28 before"><div class="review-split-title-v28"><strong>BEFORE ADJUST</strong><span>Hasil rumus awal</span></div>'+renderWorkbookV28_(rows,'BEFORE',true)+'</section>'+
@@ -17947,11 +18171,13 @@
       c.innerHTML=renderWorkbookV28_(rows,'COMPARE',false);
     }
     bindMatrixVirtualScrollV45_();
+    if(scrolls.length) [...c.querySelectorAll('.review-matrix-scroll-v28')].forEach((el,index)=>{
+      [el.scrollLeft,el.scrollTop]=scrolls[index];
+    });
     if(jump){
       window.productReviewWorkbenchV58_.finishMatrixJump();
       if(!focusRecentMatrixCellV45_(c,reviewMatrixRenderContextV44_,jump,mode)) showStatus('Sel terakhir tidak tersedia di Comparison Matrix.','warning');
     }
-    if(!reviewMatrixRenderContextV44_.virtualActive)reviewMatrixRenderContextV44_=null;
     bindMatrixClicksV28_();
   }
 
@@ -24531,7 +24757,8 @@
       if(!ui.products.has(ui.filters.scope)) ui.filters.scope = '';
       ui.matching = null;
       if(adjustmentWorkspaceState()===ui){
-        adjustmentRender(container,ui);
+        if(ui.matrix) window.applyFilters();
+        else adjustmentRender(container,ui);
         if(products.length===1){
           const checkboxes = container.querySelectorAll('[data-review-action="product"]');
           [...checkboxes].find(checkbox=>checkbox.dataset.value===products[0])?.focus({preventScroll:true});
@@ -25269,6 +25496,8 @@
       adjustmentRecordRecent(changes,impacts);
       if(workspace.matrix) workspace.jump = workspace.recent.first;
     },
+    matrixProducts: function(){return [...adjustmentActiveState().products];},
+    matrixRecent: function(){return adjustmentWorkspaceState().recent;},
     matrixOpen: function(){return !!adjustmentWorkspaceState().matrix;},
     openMatrix: function(){adjustmentWorkspaceState().matrix = true;},
     renderHtml: buildReviewWorkbenchHtml,
