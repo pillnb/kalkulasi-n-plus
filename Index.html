@@ -5446,9 +5446,51 @@
     border-radius:12px;
     background:var(--surface);
   }
-  .ra-workspace .ra-summary {box-shadow:var(--shadow)}
+  .ra-workspace .ra-summary {display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:9px 12px}
+  .ra-workspace .ra-summary h2 {font-size:16px;letter-spacing:-.01em}
+  .ra-workspace .ra-summary > p {margin:0;flex-basis:100%}
+  .ra-workspace .ra-status-strip {display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+  .ra-workspace .ra-status-strip b {font-variant-numeric:tabular-nums}
+  .ra-workspace .ra-status-strip button,.ra-workspace .ra-warning-tabs button {
+    color:inherit;background:transparent;border:1px solid transparent;border-radius:5px;
+    padding:5px 7px;font-size:11px;cursor:pointer;
+  }
+  .ra-workspace .ra-status-strip button {color:var(--ra-status-ink,var(--ink))}
+  .ra-workspace .ra-status-strip button[aria-pressed=true] {background:var(--ra-status-fill,var(--alf-blue-soft));border-color:var(--line)}
+  .ra-workspace .ra-status-strip > span {padding:5px 7px;color:var(--muted)}
+  .ra-workspace .ra-product-link {padding:0;border:0;background:transparent;text-align:left;color:var(--alf-blue-dark);font-weight:700;cursor:pointer}
+  .ra-workspace .ra-product-link:hover {text-decoration:underline}
+  .ra-workspace .ra-required-action {max-width:none;white-space:nowrap;font-size:11px;font-weight:700}
+  .ra-workspace .ra-product-above .ra-required-action {color:var(--danger)}
+  .ra-workspace .ra-product-below .ra-required-action {color:#744700}
+  .ra-workspace .ra-product-within .ra-required-action {color:var(--success)}
+  .ra-workspace .ra-product-detail {padding:9px 12px}
+  .ra-workspace .ra-context-main {display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}
+  .ra-workspace .ra-context-main p {margin:4px 0 0;color:var(--muted)}
+  .ra-workspace .ra-context-target {text-align:left;font-size:13px}
+  .ra-workspace .ra-context-target small {color:var(--muted)}
+  .ra-workspace .ra-shortcuts {margin:7px 0 0}
+  #view-review:not(.ra-matrix-closed) .ra-workspace .ra-shortcuts {display:none}
+  .ra-workspace .ra-modes,.ra-workspace .ra-warning-tabs {display:flex;align-items:center;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+  .ra-workspace .ra-modes .app-btn {border:0;border-radius:5px 5px 0;background:transparent;border-bottom:2px solid transparent;color:var(--muted)}
+  .ra-workspace .ra-modes .app-btn[aria-pressed=true] {border-bottom-color:var(--alf-blue);color:var(--alf-blue-dark);background:var(--alf-blue-soft)}
+  .ra-workspace .ra-warning-tabs {margin:0 0 7px}
+  .ra-workspace .ra-warning-tabs [aria-pressed=true] {color:var(--alf-blue-dark);background:var(--alf-blue-soft);font-weight:800}
+  .ra-workspace .ra-warning-tabs small {display:inline;margin-left:4px;color:var(--muted)}
+  .ra-workspace .ra-past-feedback > summary {font-size:11px;color:var(--muted);cursor:pointer}
+  .ra-workspace .ra-past-feedback[open] > summary {margin-bottom:6px}
+  .ra-workspace .ra-store-workspace {padding:9px 12px}
+  .ra-workspace .ra-store-filters {grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}
+  .ra-dialog.ra-single-impact {width:min(590px,calc(100vw - 24px))}
+  .ra-dialog .ra-impact-single {border:1px solid var(--line);border-radius:7px;padding:10px}
+  .ra-dialog .ra-impact-single dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px;margin:7px 0 0}
+  .ra-dialog .ra-impact-single dt {font-size:10px;color:var(--muted)}
+  .ra-dialog .ra-impact-single dd {margin:2px 0;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+  .ra-dialog .ra-impact-single p {margin:6px 0 0}
+  .ra-dialog .ra-impact-note,.ra-dialog .ra-c2-helper {font-size:11px;color:var(--muted)}
+  .ra-dialog .ra-preview table {white-space:normal}
+  .ra-dialog .ra-preview td:first-child {overflow-wrap:anywhere}
   .ra-workspace [hidden] {display:none!important}
-  .ra-workspace .ra-modes {padding:7px;border:1px solid var(--line);border-radius:9px;background:var(--surface);margin:0}
   .ra-workspace .ra-recent-feedback:empty,.ra-workspace .ra-c2-helper:empty {display:none}
   .ra-workspace .ra-feedback {margin:0;padding:8px 12px;border:1px solid var(--ra-blue-line);border-radius:8px;background:var(--alf-blue-soft);color:var(--alf-blue-dark)}
   .ra-workspace .ra-feedback > span {flex:1 1 230px}
@@ -5456,8 +5498,6 @@
   .ra-workspace .ra-product-below {--ra-row-tone:#fff9e9;--ra-row-edge:#d89a00}
   .ra-workspace .ra-products tbody tr:is(.ra-product-above,.ra-product-below):not(:hover,:has(input:checked)) {background:var(--ra-row-tone)}
   .ra-workspace .ra-products tbody tr:is(.ra-product-above,.ra-product-below) td:first-child {border-left:3px solid var(--ra-row-edge)}
-  .ra-workspace .ra-required-action {max-width:200px;white-space:normal}
-  .ra-workspace .ra-product-detail .ra-metrics {margin-top:9px}
   #view-review :is(.ra-workspace,.review-matrix-table-v28) td.ra-recent-cell {background:#e1f0ff!important;box-shadow:inset 0 -2px #5997d4;color:#063e75}
   #view-review .ra-recent-cell small {display:block;color:#0c518f;font-size:10px;white-space:nowrap}
   #view-review .ra-jump-focus {outline:2px solid var(--alf-blue);outline-offset:-3px}
@@ -5481,7 +5521,6 @@
   .ra-workspace .ra-bar label {display:grid;align-content:start;gap:4px;min-width:0;color:#445164;font-size:11px;font-weight:700}
   .ra-workspace .ra-store-filters {
     display:grid;
-    grid-template-columns:minmax(125px,1.3fr) minmax(100px,1fr) minmax(86px,.8fr) minmax(105px,.9fr) minmax(72px,.5fr) minmax(143px,1.15fr) minmax(105px,1fr);
   }
   .ra-workspace select,.ra-workspace input:not([type=checkbox]) {
     min-width:0;
@@ -23825,7 +23864,7 @@
       adjustmentUi = {
         rows:state.rows, project:state.currentProjectId,
         products:new Set(), selected:new Map(), productPage:0, storePage:0,
-        productSort:['plu',1], storeSort:['final',-1],
+        productSort:['attention',1], storeSort:['final',-1],
         search:'', band:'', filters:{scope:'', branch:'', range:'', operator:'', qty:'', warning:'', store:''}
       };
     }
@@ -23851,29 +23890,37 @@
     return lower<=upper ? formatNumber(lower)+'–'+formatNumber(upper)+' pcs' : 'Tidak ada nilai bulat';
   }
 
+  function adjustmentRequiredAction(product){
+    const qty = getReviewTargetAdjustment(product);
+    if(qty===null) return 'Target belum tersedia';
+    if(product.band==='ABOVE') return 'Kurangi minimal '+formatNumber(qty)+' pcs';
+    if(product.band==='BELOW') return 'Tambah minimal '+formatNumber(qty)+' pcs';
+    return 'Dalam toleransi';
+  }
+
   function adjustmentProductDetail(product){
-    if(!product) return '<p>Pilih produk melalui tombol Review di Product Overview.</p>';
-    const metrics = [['Target OGM',adjustmentFormat(product.target)],
-      ['N+ Final',formatNumber(product.currentTotal)],['Gap',formatSignedReviewQuantity(product.gap)],
-      ['Deviation',formatReviewPercentage(product.deviation)],['Target band',getReviewBandLabel(product)]];
     const guidance = adjustmentGuidanceAvailable();
-    return '<h3>'+escapeReviewText(product.plu+' · '+product.product)+'</h3>'+
-      '<div class="ra-metrics">'+metrics.map(([label,value])=>'<div><span>'+label+'</span><strong>'+escapeReviewText(value)+'</strong></div>').join('')+'</div>'+
-      (guidance?'<p>'+escapeReviewText(describeReviewTargetAdjustment(product))+' · Rentang target '+adjustmentTargetRange(product)+'</p>':'')+
-      '<div class="ra-bar">'+[['upperIndexes','Batas Atas'],['c2Indexes','Pola C2'],['otherIndexes','Validasi Lain'],['all','All Stores']]
-        .map(([key,label])=>adjustmentButton(label+' ('+formatNumber(key==='all'?product.recordCount:product[key]?.length||0)+')','detailWarning:'+key)).join('')+'</div>'+
-      (guidance && product.band==='ABOVE'?'<div class="ra-bar">'+adjustmentButton('N+ Final terbesar','shortcut:largest')+adjustmentButton('Low Sales','shortcut:LOW')+'</div>':
-        guidance && product.band==='BELOW'?'<div class="ra-bar">'+adjustmentButton('High Sales','shortcut:HIGH')+adjustmentButton('Record yang dapat di-adjust','shortcut:eligible')+'</div>':'');
+    const tone = getReviewBandClass(product);
+    return '<div class="ra-context-main"><div><h3>'+escapeReviewText(product.product || product.plu)+'</h3>'+
+      '<p>'+escapeReviewText(product.plu)+' · Target OGM <b>'+adjustmentFormat(product.target)+'</b> · N+ <b>'+
+      formatNumber(product.currentTotal)+'</b> · Gap <b>'+formatSignedReviewQuantity(product.gap)+'</b> · Deviasi <b>'+
+      formatReviewPercentage(product.deviation)+'</b></p></div>'+
+      (guidance?'<div class="ra-context-target ra-'+tone+'"><strong>'+adjustmentRequiredAction(product)+'</strong>'+
+      '<small>Rentang target '+adjustmentTargetRange(product)+'</small></div>':'')+'</div>'+
+      (guidance && product.band==='ABOVE'?'<div class="ra-bar ra-shortcuts">'+adjustmentButton('N+ terbesar','shortcut:largest')+adjustmentButton('Low Sales','shortcut:LOW')+'</div>':
+        guidance && product.band==='BELOW'?'<div class="ra-bar ra-shortcuts">'+adjustmentButton('High Sales','shortcut:HIGH')+adjustmentButton('Record yang dapat di-adjust','shortcut:eligible')+'</div>':'');
   }
 
   async function adjustmentOpenProduct(container, plu){
     const workspace = adjustmentWorkspaceState();
-    const detail = {
+    const detail = workspace.detail?.products.has(plu) ? workspace.detail : {
       rows:workspace.rows, project:workspace.project, products:new Set([plu]), selected:new Map(),
       storePage:0, storeSort:['final',-1], filters:{scope:plu,branch:'',range:'',operator:'',qty:'',warning:'',store:''}
     };
     workspace.detail = detail;
     workspace.mode = 'product';
+    workspace.matrix = false;
+    window.releaseReviewMatrixV28_?.();
     const lazy = window.reviewSharedV1_.activeHistoricalLazy(state);
     if(lazy && !lazy.loadedPlus[plu]){
       detail.loading = true;
@@ -23891,7 +23938,9 @@
     return summary.products.filter(product =>
       (!search || (product.plu + ' ' + product.product).toLowerCase().includes(search)) &&
       (!ui.band || (ui.band === 'WARNING' ? product.pendingCount : product.band === ui.band))
-    ).sort((a,b) => adjustmentCompare(a[key], b[key], direction));
+    ).sort((a,b) => key==='attention' ?
+      ((b.band==='ABOVE'||b.band==='BELOW')-(a.band==='ABOVE'||a.band==='BELOW')) || adjustmentCompare(a.plu,b.plu,1) :
+      adjustmentCompare(a[key], b[key], direction));
   }
 
   function adjustmentCompare(a, b, direction){
@@ -24008,21 +24057,23 @@
       ['currentTotal','N+ Final',true], ['gap','Gap',true], ['deviation','Deviation (%)',true]
     ].map(([key,label,numeric])=>adjustmentHeader(label,key,ui.productSort,'product',numeric)).join('')+
       (guidance?'<th scope="col">Required Action</th>':'')+
-      '<th scope="col">Warnings</th><th scope="col">Review Status</th><th scope="col">Review</th>';
+      '<th scope="col">Warnings</th><th scope="col">Review Status</th>';
     const body = products.slice(ui.productPage*adjustmentPageSizes.product, (ui.productPage+1)*adjustmentPageSizes.product)
       .map(product=>'<tr class="ra-product-'+getReviewBandClass(product)+'"><td>'+adjustmentCheck('product',product.plu,ui.products.has(product.plu),'Pilih PLU '+product.plu)+
-        '</td><td>'+escapeReviewText(product.plu)+'</td><td>'+escapeReviewText(product.product)+
+        '</td><td>'+escapeReviewText(product.plu)+'</td><td>'+
+        '<button type="button" class="ra-product-link" data-review-action="openProduct" data-value="'+escapeReviewText(product.plu)+'">'+
+        escapeReviewText(product.product || product.plu)+'</button>'+
         '</td><td class="ra-num">'+adjustmentFormat(product.target)+'</td><td class="ra-num">'+
         formatNumber(product.currentTotal)+'</td><td class="ra-num">'+formatSignedReviewQuantity(product.gap)+
         '</td><td class="ra-num ra-'+getReviewBandClass(product)+'">'+formatReviewPercentage(product.deviation)+
         '<small>'+escapeReviewText(getReviewBandLabel(product))+'</small></td>'+
-        (guidance?'<td class="ra-required-action">'+escapeReviewText(product.band==='WITHIN'?'No Target Adjustment Needed':describeReviewTargetAdjustment(product))+'</td>':'')+'<td>'+
+        (guidance?'<td class="ra-required-action">'+adjustmentRequiredAction(product)+'</td>':'')+'<td>'+
         (product.pendingCount?'<span class="ra-warning">'+formatNumber(product.pendingCount)+' pending</span>':'—')+
         '</td><td><span class="ra-review-status ra-'+(product.reviewState==='REVIEWED'?'reviewed':product.reviewState==='PENDING'?'warning':'neutral')+'">'+
-        escapeReviewText(product.reviewState)+'</span></td><td>'+
-        '<button type="button" class="app-btn btn-outline-app" data-review-action="openProduct" data-value="'+escapeReviewText(product.plu)+'">Review</button></td></tr>').join('');
+        escapeReviewText(product.reviewState)+'</span></td></tr>').join('');
     return '<div class="ra-bar">'+adjustmentButton('Select all filtered products','allProducts',ui.loading || !products.length)+
       adjustmentButton('Clear products','clearProducts',ui.loading || !ui.products.size)+
+      adjustmentButton('Prioritas target','productSort:attention',ui.productSort[0]==='attention')+
       '<span>'+formatNumber(products.length)+' matching products · '+formatNumber(ui.products.size)+' selected</span></div>'+
       adjustmentTable(headers,body,'Tidak ada produk yang cocok.','products')+pager;
   }
@@ -24241,7 +24292,7 @@
     workspace.recent = {entries,first:entries.values().next().value,delta,impacts,productCount:affectedPlus.size};
   }
 
-  function adjustmentFeedback(workspace){
+  function adjustmentFeedback(workspace, ui=workspace){
     const recent = workspace.recent;
     if(!recent) return '';
     const single = recent.impacts.length===1 ? recent.impacts[0] : null;
@@ -24251,37 +24302,61 @@
         ' → '+formatReviewPercentage(single.impact.deviationAfter)+' · '+escapeReviewText(getReviewBandLabel({band:single.impact.bandAfter})):
         formatNumber(recent.impacts.filter(({product,impact})=>product.band!=='WITHIN'&&impact.bandAfter==='WITHIN').length)+' produk masuk toleransi';
     }
-    return '<div class="ra-bar ra-feedback"><span role="status"><strong>'+formatNumber(recent.entries.size)+' records updated · '+
+    const contextual = ui.products.size===1 && single && ui.products.has(single.product.plu);
+    const feedback = '<div class="ra-bar ra-feedback"><span role="status"><strong>'+formatNumber(recent.entries.size)+' records updated · '+
       formatSignedReviewQuantity(recent.delta)+' pcs · '+formatNumber(recent.productCount)+' produk</strong>'+
       (detail?'<small>'+detail+'</small>':'')+'</span>'+adjustmentButton('Lihat di Matrix','jump')+
       adjustmentButton('Undo','undo',!adjustmentSnapshotValid(workspace.undo?.snapshot,workspace))+'</div>';
+    return contextual ? feedback : '<details class="ra-past-feedback"><summary>Perubahan terakhir</summary>'+feedback+'</details>';
   }
 
   function adjustmentRender(container, ui){
     const workspace = adjustmentWorkspaceState();
-    const mode = workspace.matrix ? 'matrix' : workspace.mode || 'bulk';
-    const previousMode = workspace.renderedMode;
-    workspace.renderedMode = mode;
-    container.querySelector('.ra-modes').innerHTML = [['product','Product Review'],['bulk','Bulk Adjustment'],['matrix','Comparison Matrix']]
-      .map(([key,label])=>adjustmentButton(label,'mode:'+key,false,mode===key).replace('data-review-action=','aria-pressed="'+(mode===key)+'" data-review-action=')).join('');
-    container.querySelector('.ra-recent-feedback').innerHTML = adjustmentFeedback(workspace);
-    container.querySelector('.ra-overview').hidden = mode!=='bulk';
-    container.querySelector('.ra-summary').hidden = mode!=='bulk';
-    container.querySelector('.ra-product-detail').hidden = mode!=='product';
-    container.querySelector('.ra-store-workspace').hidden = mode==='matrix' || (mode==='product' && !workspace.detail);
-    if(mode==='matrix'){
-      if(previousMode!=='matrix'){
-        container.querySelector('.ra-product-results').replaceChildren();
-        container.querySelector('.ra-store-results').replaceChildren();
-      }
+    const summary = buildReviewWorkbenchSummary();
+    const counts = summary.counts;
+    const product = ui.products.size===1 ? summary.byPlu[ui.products.values().next().value] : null;
+    const guidance = adjustmentGuidanceAvailable();
+    const strip = [['', 'Produk',counts.total,'neutral'],['ABOVE',guidance?'Perlu dikurangi':'Di atas target',counts.above,'above'],
+      ['BELOW',guidance?'Perlu ditambah':'Di bawah target',counts.below,'below'],['WITHIN','Dalam toleransi',counts.within,'within'],['WARNING','Ada warning',counts.pending,'warning']];
+    container.querySelector('.ra-summary').innerHTML = '<h2>Review Studio</h2><div class="ra-status-strip" aria-label="Status target">'+
+      strip.map(([band,label,count,tone])=>'<button type="button" class="ra-'+tone+'" data-review-action="status:'+band+
+        '" aria-pressed="'+(workspace.band===band)+'"><b>'+formatNumber(count)+'</b> '+label+'</button>').join('')+
+      '<span><b>'+formatNumber(counts.reviewed)+'</b> Reviewed</span></div>'+
+      (state.historicalLightweightSnapshotV63 && state.historicalReviewContextAvailableV63===false?
+        '<p class="ra-warning">Detail warning pada project historis ini belum lengkap.</p>':'');
+    container.querySelector('.ra-product-results').innerHTML = workspace.collapsed ? '' : adjustmentProductTable(summary,workspace);
+    container.querySelector('.ra-product-controls').hidden = !!workspace.collapsed;
+    const collapse = container.querySelector('[data-review-action="collapse"]');
+    collapse.textContent = workspace.collapsed?'Tampilkan':'Ringkas';
+    collapse.setAttribute('aria-expanded',String(!workspace.collapsed));
+    container.querySelector('[data-review-filter="search"]').value = workspace.search;
+    container.querySelector('.ra-product-detail').hidden = !ui.products.size;
+    const multi = ui.products.size>1 && guidance ? [...ui.products].reduce((count,plu)=>
+      count+(['ABOVE','BELOW'].includes(summary.byPlu[plu]?.band)?1:0),0) : 0;
+    container.querySelector('.ra-product-detail').innerHTML = (product ? adjustmentProductDetail(product) :
+      '<strong>'+formatNumber(ui.products.size)+' produk dipilih</strong>'+
+      (guidance?' · '+formatNumber(multi)+' di luar toleransi':''))+
+      (workspace.mode==='product'?adjustmentButton('Kembali ke seleksi', 'closeProduct'):'');
+    const feedback = container.querySelector('.ra-recent-feedback');
+    const open = feedback.querySelector('details')?.open;
+    feedback.innerHTML = adjustmentFeedback(workspace,ui);
+    if(open && feedback.querySelector('details')) feedback.querySelector('details').open = true;
+    const views = container.querySelector('.ra-modes');
+    for(const button of views.querySelectorAll('button')){
+      button.setAttribute('aria-pressed',String((button.dataset.reviewAction==='view:matrix')===!!workspace.matrix));
+    }
+    container.querySelector('.ra-store-workspace').hidden = !!workspace.matrix;
+    if(workspace.matrix){
+      if(workspace.renderedMode!=='matrix') container.querySelector('.ra-store-results').replaceChildren();
+      workspace.renderedMode = 'matrix';
       return;
     }
-    const summary = buildReviewWorkbenchSummary();
-    if(mode==='product'){
-      container.querySelector('.ra-product-detail').innerHTML = adjustmentProductDetail(workspace.detail && summary.byPlu[[...ui.products][0]])+
-        adjustmentButton('Kembali ke Bulk Adjustment','mode:bulk');
-      if(!workspace.detail) return;
-    }
+    workspace.renderedMode = 'store';
+    container.querySelector('.ra-warning-tabs').innerHTML = [['','All Stores'],['upperIndexes','Batas Atas'],
+      ['c2Indexes','Pola C2'],['otherIndexes','Validasi Lain'],['pendingIndexes','Semua warning']]
+      .map(([key,label])=>'<button type="button" data-review-action="detailWarning:'+(key||'all')+
+        '" aria-pressed="'+(ui.filters.warning===key)+'">'+label+
+        (product?'<small>'+formatNumber(key?product[key]?.length||0:product.recordCount)+'</small>':'')+'</button>').join('');
     const matching = adjustmentMatchingRows(summary,ui);
     if(ui.lastMatching!==matching){
       if(ui.selected.size){
@@ -24293,36 +24368,9 @@
       ui.anchor = null;
       ui.lastMatching = matching;
     }
-    const counts = summary.counts;
-    const countLabels = [['Total Products',counts.total,'neutral'],['Above Target',counts.above,'above'],
-      ['Below Target',counts.below,'below'],['Within Target',counts.within,'within'],
-      ['Reviewed',formatNumber(counts.reviewed)+' / '+formatNumber(counts.total),counts.reviewed?'reviewed':'neutral']];
-    const status = !counts.total?'Data produk akan tampil setelah kalkulasi atau saat project dibuka.':
-      counts.above || counts.below?'Pilih produk untuk mulai menyesuaikan N+ Final.':
-      counts.missing?'Periksa produk dengan Target OGM yang belum tersedia atau tidak valid.':
-      'Semua produk berada dalam toleransi. Lanjutkan review atau accept warning.';
-    const busy = ui.loading || state.saveInProgress || state.reviewAcceptBusyV78;
-    if(mode==='bulk'){
-      container.querySelector('.ra-summary').innerHTML = '<div class="ra-bar ra-top"><h2>Review &amp; Adjustment</h2>'+
-        '</div>'+
-        '<div class="ra-metrics">'+countLabels.map(([label,value,tone])=>'<div class="ra-'+tone+'"><span>'+label+'</span><strong>'+
-          (typeof value==='number'?formatNumber(value):value)+'</strong></div>').join('')+'</div>'+
-        '<div class="ra-bar ra-guidance"><span>'+(adjustmentGuidanceAvailable()?status:'Periksa status produk dan warning.')+'</span>'+
-        (adjustmentGuidanceAvailable()?adjustmentButton('Kurangi N+','guide:ABOVE',busy || !counts.above)+
-          adjustmentButton('Tambah N+','guide:BELOW',busy || !counts.below):'')+
-        adjustmentButton('Review Warning','guide:WARNING',busy || !counts.pending)+'</div>'+
-        (state.historicalLightweightSnapshotV63 && state.historicalReviewContextAvailableV63===false?
-          '<p class="ra-warning">Detail warning pada project historis ini belum lengkap.</p>':'');
-      container.querySelector('.ra-product-results').innerHTML = ui.collapsed ? '' : adjustmentProductTable(summary,ui);
-      container.querySelector('.ra-product-controls').hidden = !!ui.collapsed;
-      container.querySelector('[data-review-action="collapse"]').textContent = ui.collapsed?'Expand':'Collapse';
-      container.querySelector('[data-review-action="collapse"]').setAttribute('aria-expanded',String(!ui.collapsed));
-      container.querySelector('[data-review-filter="search"]').value = ui.search;
-      container.querySelector('[data-review-filter="band"]').value = ui.band;
-    }
     const filters = container.querySelector('.ra-store-filters');
     const scope = filters.querySelector('[data-review-filter="scope"]');
-    scope.closest('label').hidden = mode==='product';
+    scope.closest('label').hidden = ui.products.size<2;
     scope.innerHTML = '<option value="">All selected products</option>'+[...ui.products]
       .sort(adjustmentCollator.compare).map(plu=>'<option value="'+escapeReviewText(plu)+'">'+
         escapeReviewText(plu+' · '+(summary.byPlu[plu]?.product || ''))+'</option>').join('');
@@ -24332,7 +24380,8 @@
     branch.innerHTML = '<option value="">All branches</option>'+branches.map(name=>
       '<option value="'+escapeReviewText(name)+'">'+escapeReviewText(name)+'</option>').join('');
     for(const [key,value] of Object.entries(ui.filters)){
-      filters.querySelector('[data-review-filter="'+key+'"]').value = value;
+      const control = filters.querySelector('[data-review-filter="'+key+'"]');
+      if(control) control.value = value;
     }
     filters.querySelector('[data-review-filter="qty"]').disabled = !ui.filters.operator;
     const storeResults = container.querySelector('.ra-store-results');
@@ -24367,7 +24416,7 @@
       '<span role="status">'+(ui.eligibleOnly?'Record eligible saja · ':'')+formatNumber(matchingCount)+' matching records · '+
       '<strong>'+formatNumber(selected.size)+' selected records</strong> · '+formatNumber(ui.products.size)+' selected products'+
       (ui.loading?' · Memuat produk…':'')+'</span>'+
-      adjustmentButton('Bulk Adjust Selected','bulk',busy || !eligible,true);
+      adjustmentButton('Sesuaikan pilihan','bulk',busy || !eligible,true);
     container.querySelector('.ra-footer').innerHTML =
       adjustmentButton('Undo Last Adjustment','undo',busy || !workspace.undo || !adjustmentSnapshotValid(workspace.undo.snapshot,workspace))+
       adjustmentButton('Accept selected unchanged','accept',busy || !pending)+
@@ -24385,51 +24434,67 @@
     const guidance = adjustmentGuidanceAvailable();
     const first = preview.selectedProducts.values().next().value;
     const value = nullableReviewNumber(rawValue);
-    dialog.querySelector('.ra-value-label').textContent = method==='c2'?'Jumlah Karton':'Jumlah Pcs';
-    dialog.querySelector('.ra-c2-helper').textContent = method!=='c2'?'':preview.selectedProducts.size>1?
-      'Hasil menggunakan C2 masing-masing produk.':
+    const reducing = direction==='reduce';
+    dialog.querySelector('.ra-value-label').textContent = {
+      fixed:'Nilai N+ baru per store (pcs)', c2:'Jumlah karton', delta:'Jumlah pcs yang ditambah/dikurangi'
+    }[method];
+    dialog.querySelector('.ra-c2-helper').textContent = method==='fixed' ?
+      'Hanya nilai '+(reducing?'di atas angka ini yang diturunkan':'di bawah angka ini yang dinaikkan')+'.':
+      method==='delta'?'Jumlah pcs ini akan '+(reducing?'dikurangi dari':'ditambahkan ke')+' N+ setiap store terpilih.':
+      preview.selectedProducts.size>1?'Hasil menggunakan C2 masing-masing produk.':
       first?.c2>0 && value!==null && value>=0 ?
         formatNumber(value,Number.isInteger(value)?0:2)+' karton × '+formatNumber(first.c2)+' pcs = '+formatNumber(roundReviewQuantity(value*first.c2))+' pcs.':
-        'Kuantitas dihitung menggunakan C2 pada record terpilih.';
+        'N+ baru dihitung dari jumlah karton × isi C2.';
     dialog.querySelector('.ra-dialog-count').textContent = formatNumber(ui.selected.size)+
-      ' selected records · '+formatNumber(preview.selectedProducts.size)+' selected products · '+formatNumber(preview.selectedTotal)+' pcs saat ini';
-    const labels = [['Product'],['Target OGM',true],['Current N+',true],['Projected N+',true],
-      ['Qty Change',true],['Current Deviation',true],['Projected Deviation',true],['Affected Records',true]];
-    if(guidance) labels.push(['Rentang Target'],['Minimum Saat Ini'],['Sisa Setelah Preview']);
-    const headers = labels.map(([label,numeric])=>'<th scope="col"'+(numeric?' class="ra-num"':'')+'>'+label+'</th>').join('');
+      ' record dipilih · '+formatNumber(preview.selectedProducts.size)+' produk · '+formatNumber(preview.selectedTotal)+' pcs saat ini';
+    dialog.classList.toggle('ra-single-impact',preview.selectedProducts.size===1);
     const page = adjustmentPage(ui,'impact',preview.selectedProducts.size);
-    const body = [...preview.selectedProducts.values()].slice(ui.impactPage*adjustmentPageSizes.impact, (ui.impactPage+1)*adjustmentPageSizes.impact)
+    const impacts = [...preview.selectedProducts.values()].slice(ui.impactPage*adjustmentPageSizes.impact, (ui.impactPage+1)*adjustmentPageSizes.impact)
       .map(({product})=>{
         const {delta,count} = preview.products.get(product.plu) || {delta:0,count:0};
         const impact = reviewBoardService.impact(product,delta);
-        const projected = {band:impact.bandAfter};
-        const crossed = (product.band==='ABOVE' && projected.band==='BELOW') ||
-          (product.band==='BELOW' && projected.band==='ABOVE');
-        const numeric = [adjustmentFormat(product.target),formatNumber(impact.before),formatNumber(impact.after),
-          formatSignedReviewQuantity(delta),formatReviewPercentage(impact.deviationBefore)]
-          .map(value=>'<td class="ra-num">'+value+'</td>').join('');
-        return '<tr><td>'+escapeReviewText(product.plu+' · '+product.product)+'</td>'+numeric+
-          '<td class="ra-num ra-'+getReviewBandClass(projected)+'">'+formatReviewPercentage(impact.deviationAfter)+
-          '<small>'+escapeReviewText(getReviewBandLabel(projected))+(crossed?' · Berpindah sisi target':'')+
-          '</small></td><td class="ra-num">'+formatNumber(count)+'</td>'+
-          (guidance?'<td>'+adjustmentTargetRange(product)+'</td><td>'+escapeReviewText(describeReviewTargetAdjustment(product))+'</td><td>'+
-            escapeReviewText(describeReviewTargetAdjustment({...product,band:impact.bandAfter,currentTotal:impact.after}))+'</td>':'')+'</tr>';
-      }).join('');
-    const notes = [
-      [preview.wh,'Alokasi WH dilewati'],
-      [preview.c2,'record dilewati karena C2 kosong, nol, atau tidak valid'],
-      [preview.negative,'record dilewati karena hasil kuantitas tidak valid'],
-      [preview.direction,'record dilewati karena arah adjustment'],
+        const projected = {...product,band:impact.bandAfter,currentTotal:impact.after};
+        return {product,impact,projected,count};
+      });
+    const result = ({projected})=>'<span class="ra-'+getReviewBandClass(projected)+'">'+
+      escapeReviewText(guidance?adjustmentRequiredAction(projected):getReviewBandLabel(projected))+'</span>';
+    const single = preview.selectedProducts.size===1 && impacts[0];
+    let impactHtml = '';
+    if(single){
+      const {product,impact,count} = single;
+      const metrics = [['N+ saat ini',formatNumber(impact.before)],['Target OGM',adjustmentFormat(product.target)],
+        ['N+ proyeksi',formatNumber(impact.after)],['Deviasi proyeksi',formatReviewPercentage(impact.deviationAfter)],
+        ['Record terdampak',formatNumber(count)]];
+      impactHtml = '<div class="ra-impact-single"><strong>'+escapeReviewText(product.product || product.plu)+'</strong>'+
+        '<dl>'+metrics.map(([label,number])=>'<div><dt>'+label+'</dt><dd>'+escapeReviewText(number)+'</dd></div>').join('')+'</dl>'+
+        (guidance?'<p>Saat ini: <b>'+adjustmentRequiredAction(product)+'</b> · Rentang '+adjustmentTargetRange(product)+
+          '</p><p>Setelah penyesuaian: <b>'+result(single)+'</b></p>':'')+'</div>';
+    }else if(impacts.length){
+      const headers = ['Produk','N+ saat ini','N+ proyeksi','Deviasi','Hasil'].map(label=>'<th scope="col">'+label+'</th>').join('');
+      const rows = impacts.map(item=>'<tr><td>'+escapeReviewText(item.product.product||item.product.plu)+'</td>'+
+        '<td class="ra-num">'+formatNumber(item.impact.before)+'</td><td class="ra-num">'+formatNumber(item.impact.after)+
+        '</td><td class="ra-num">'+formatReviewPercentage(item.impact.deviationAfter)+'</td><td>'+result(item)+'</td></tr>').join('');
+      impactHtml = adjustmentTable(headers,rows,'')+(preview.selectedProducts.size>adjustmentPageSizes.impact?page:'');
+    }
+    const warnings = [
+      [preview.wh,'alokasi WH tidak bisa disesuaikan'],
+      [preview.c2,'record dengan C2 kosong, nol, atau tidak valid dilewati'],
+      [preview.negative,'record dengan hasil kuantitas tidak valid dilewati'],
       [preview.excluded,'record terdampak memiliki rule TAG, kategori, atau konfirmasi Buyer']
     ].filter(([count])=>count).map(([count,label])=>'<li>'+formatNumber(count)+' '+label+'</li>').join('');
+    const unchanged = Math.max(0,ui.selected.size-preview.changes.length-preview.direction-preview.wh-preview.c2-preview.negative);
+    const information = [
+      preview.direction?formatNumber(preview.direction)+' record dilewati karena arah adjustment':'',
+      preview.valid && unchanged?formatNumber(unchanged)+' record tidak berubah':''
+    ].filter(Boolean).join(' · ');
     dialog.querySelector('.ra-preview').innerHTML =
       (message?'<p class="ra-warning">'+escapeReviewText(message)+'</p>':'')+
-      '<p class="ra-impact-count"><strong>'+formatNumber(preview.changes.length)+' affected records · '+
-      formatSignedReviewQuantity(preview.delta)+' pcs</strong></p>'+
-      (notes?'<ul class="ra-warning">'+notes+'</ul>':'')+
-      (preview.changes.length?'<p>Apply menandai warning pada record yang berubah sebagai Reviewed.</p>':'')+
-      adjustmentTable(headers,body,preview.valid?'Tidak ada nilai yang akan berubah.':'Masukkan angka 0 atau lebih.')+
-      (preview.selectedProducts.size>adjustmentPageSizes.impact?page:'');
+      '<p class="ra-impact-count"><strong>'+formatNumber(preview.changes.length)+' record terdampak · '+
+      formatSignedReviewQuantity(preview.delta)+' pcs</strong></p>'+impactHtml+
+      (information?'<p class="ra-impact-note">'+information+'</p>':'')+
+      (warnings?'<ul class="ra-warning">'+warnings+'</ul>':'')+
+      (preview.changes.length?'<p class="ra-impact-note">Record yang berubah akan ditandai Reviewed.</p>':'')+
+      (preview.valid?'':'<p class="ra-impact-note">Masukkan angka 0 atau lebih untuk melihat dampak.</p>');
     dialog.querySelector('[data-review-action="apply"]').disabled = !preview.changes.length ||
       !adjustmentSnapshotValid(ui.preview.snapshot,ui);
   }
@@ -24514,9 +24579,21 @@
       adjustmentOpenProduct(container,control.dataset.value);
       return;
     }
-    if(action==='jump' || action==='mode'){
+    if(action==='closeProduct'){
+      workspace.mode = 'bulk';
+      renderReviewWorkbench();
+      return;
+    }
+    if(action==='status'){
+      workspace.band = value || '';
+      workspace.collapsed = false;
+      workspace.productPage = 0;
+      adjustmentRender(container,ui);
+      container.querySelector('[data-review-action="status:'+workspace.band+'"]')?.focus({preventScroll:true});
+      return;
+    }
+    if(action==='jump' || action==='view'){
       workspace.matrix = action==='jump' || value==='matrix';
-      workspace.mode = workspace.matrix?'matrix':value;
       if(action!=='jump') workspace.jump = null;
       if(action==='jump' && workspace.recent){
         workspace.jump = workspace.recent.first;
@@ -24527,7 +24604,7 @@
       renderReviewWorkbench();
       if(workspace.matrix) window.applyFilters();
       else window.releaseReviewMatrixV28_?.();
-      if(action==='mode') container.querySelector('[data-review-action="mode:'+value+'"]')?.focus({preventScroll:true});
+      if(action==='view') container.querySelector('[data-review-action="view:'+value+'"]')?.focus({preventScroll:true});
       return;
     }
     if(action==='detailWarning' || action==='shortcut'){
@@ -24539,9 +24616,10 @@
       else adjustmentClearRecords(ui);
     }
     if(action==='product' || action==='allProducts' || action==='clearProducts'){
+      workspace.mode = 'bulk';
       const products = action==='product'?[control.dataset.value]:
-        action==='allProducts'?adjustmentProductRows(summary,ui).map(product=>product.plu):[...ui.products];
-      adjustmentSelectProducts(container,ui,products,action==='allProducts' || (action==='product' && control.checked));
+        action==='allProducts'?adjustmentProductRows(summary,workspace).map(product=>product.plu):[...workspace.products];
+      adjustmentSelectProducts(container,workspace,products,action==='allProducts' || (action==='product' && control.checked));
       return;
     }
     if(action==='record' || action==='allRecords'){
@@ -24567,25 +24645,20 @@
       for(const key of Object.keys(ui.filters)) ui.filters[key] = '';
       ui.eligibleOnly = false;
       adjustmentClearRecords(ui);
-    }else if(action==='guide'){
-      ui.band = value;
-      ui.collapsed = false;
-      ui.productPage = 0;
-      ui.products.clear();
-      ui.filters.scope = '';
-      ui.filters.warning = value==='WARNING'?'pendingIndexes':'';
-      adjustmentClearRecords(ui);
     }else if(action==='collapse'){
-      ui.collapsed = !ui.collapsed;
+      workspace.collapsed = !workspace.collapsed;
     }else if(action==='productSort' || action==='storeSort'){
-      const [key,direction] = ui[action];
-      ui[action] = [value,key===value?-direction:1];
+      const sortState = action==='productSort'?workspace:ui;
+      const [key,direction] = sortState[action];
+      sortState[action] = [value,key===value?-direction:1];
       if(action==='storeSort'){
         ui.matching = null;
         ui.storePage = 0;
-      }else ui.productPage = 0;
-    }else if(action==='productPage' || action==='storePage'){
-      ui[action] += Number(value);
+      }else workspace.productPage = 0;
+    }else if(action==='productPage'){
+      workspace.productPage += Number(value);
+    }else if(action==='storePage'){
+      ui.storePage += Number(value);
     }else if(action==='edit'){
       openEditModal(state.rows[Number(control.dataset.value)].id);
       return;
@@ -24593,6 +24666,15 @@
       ui.dialogOwner = ui;
       ui.impactPage = 0;
       dialog.querySelector('form').reset();
+      if(adjustmentGuidanceAvailable() && ui.selected.size){
+        let increase = true;
+        for(const index of ui.selected.values()){
+          if(summary.byPlu[String(state.rows[index].plu).trim()]?.band!=='BELOW'){increase = false;break;}
+        }
+        if(increase){
+          dialog.querySelector('[name="direction"]').value = 'increase';
+        }
+      }
       adjustmentModalPreview(container,ui);
       dialog.showModal();
       return;
@@ -24640,37 +24722,35 @@
   }
 
   function mountAdjustmentWorkspace(container){
-    container.innerHTML = '<div class="ra-workspace"><nav class="ra-bar ra-modes" aria-label="Review Data modes"></nav>'+
-      '<div class="ra-recent-feedback"></div><div class="ra-summary"></div>'+
+    container.innerHTML = '<div class="ra-workspace"><div class="ra-summary"></div>'+
       '<section class="ra-overview" aria-labelledby="ra-products-title"><div class="ra-bar ra-top">'+
       '<h3 id="ra-products-title">Product Overview</h3>'+
       '<button class="app-btn btn-outline-app" type="button" data-review-action="collapse" aria-controls="ra-product-results">Collapse</button></div>'+
       '<div class="ra-bar ra-product-controls"><label>Cari produk<input type="search" data-review-filter="search" placeholder="PLU atau nama produk"></label>'+
-      adjustmentSelect('Target status','band',[['','All statuses'],['ABOVE','Above Target'],['BELOW','Below Target'],
-        ['WITHIN','Within Target'],['WARNING','Pending warning']],'')+'</div>'+
+      '</div>'+
       '<div class="ra-product-results" id="ra-product-results"></div></section>'+
       '<section class="ra-product-detail" aria-label="Product Review" hidden></section>'+
-      '<section class="ra-store-workspace" aria-labelledby="ra-stores-title"><h3 id="ra-stores-title">Store Data Workspace</h3>'+
+      '<div class="ra-recent-feedback"></div><nav class="ra-modes" aria-label="Tampilan data">'+
+      adjustmentButton('Store Records','view:store')+adjustmentButton('Comparison Matrix','view:matrix')+'</nav>'+
+      '<section class="ra-store-workspace" aria-label="Store Records">'+
       '<div class="ra-bar ra-store-filters">'+adjustmentSelect('Selected Products','scope',[['','All selected products']],'')+
       adjustmentSelect('Branch','branch',[['','All branches']],'')+
       adjustmentSelect('Range Sales','range',[['','All'],['HIGH','HIGH'],['MID','MID'],['LOW','LOW']],'')+
       adjustmentSelect('N+ Final condition','operator',[['','Any quantity'],['gt','>'],['ge','≥'],
         ['lt','<'],['le','≤'],['eq','=']],'')+
       '<label>Threshold<input type="number" step="any" data-review-filter="qty" placeholder="pcs"></label>'+
-      adjustmentSelect('Validation / Warning','warning',[['','All records'],['pendingIndexes','All pending warnings'],
-        ['upperIndexes','Batas Atas'],['c2Indexes','Pola C2'],['otherIndexes','Validasi Lain']],'')+
       '<label>Store Code<input type="search" data-review-filter="store" placeholder="Cari kode toko"></label></div>'+
-      '<div class="ra-bar ra-actions"></div><div class="ra-store-results"></div><div class="ra-bar ra-footer"></div></section>'+
+      '<div class="ra-bar ra-actions"></div><nav class="ra-warning-tabs" aria-label="Filter validasi"></nav><div class="ra-store-results"></div><div class="ra-bar ra-footer"></div></section>'+
       '<dialog class="ra-dialog" aria-labelledby="ra-dialog-title"><form><h3 id="ra-dialog-title">Bulk Adjustment</h3>'+
-      '<p class="ra-dialog-count"></p><div class="ra-bar ra-config"><label>Adjustment Method<select name="method">'+
+      '<p class="ra-dialog-count"></p><div class="ra-bar ra-config"><label>Metode<select name="method">'+
       '<option value="fixed">Set Jumlah Pcs</option><option value="c2">Set Jumlah Karton (C2)</option>'+
-      '<option value="delta">Increase / Decrease Quantity</option></select></label>'+
+      '<option value="delta">Tambah atau kurangi pcs</option></select></label>'+
       '<label><span class="ra-value-label">Jumlah Pcs</span><input name="value" type="number" min="0" step="any" required></label>'+
-      '<label>Direction<select name="direction"><option value="reduce">Hanya Kurangi</option>'+
+      '<label>Arah<select name="direction"><option value="reduce">Hanya Kurangi</option>'+
       '<option value="increase">Hanya Tambah</option></select></label></div>'+
-      '<p class="ra-c2-helper"></p><h4>Product Impact Preview</h4><div class="ra-preview" aria-live="polite"></div>'+
-      '<div class="ra-bar ra-dialog-footer">'+adjustmentButton('Cancel','cancel')+
-      adjustmentButton('Apply Adjustment','apply',true,true)+'</div></form></dialog></div>';
+      '<p class="ra-c2-helper"></p><h4>Proyeksi hasil</h4><div class="ra-preview" aria-live="polite"></div>'+
+      '<div class="ra-bar ra-dialog-footer">'+adjustmentButton('Batal','cancel')+
+      adjustmentButton('Terapkan adjustment','apply',true,true)+'</div></form></dialog></div>';
     const root = container.firstElementChild;
     root.addEventListener('click',event=>adjustmentAction(container,event));
     root.addEventListener('submit',event=>event.preventDefault());
@@ -24683,10 +24763,11 @@
       }
       const key = event.target.dataset.reviewFilter;
       if(!key) return;
-      if(key==='search' || key==='band'){
-        ui[key] = event.target.value;
-        ui.productPage = 0;
-        container.querySelector('.ra-product-results').innerHTML = adjustmentProductTable(buildReviewWorkbenchSummary(),ui);
+      if(key==='search'){
+        const workspace = adjustmentWorkspaceState();
+        workspace.search = event.target.value;
+        workspace.productPage = 0;
+        container.querySelector('.ra-product-results').innerHTML = adjustmentProductTable(buildReviewWorkbenchSummary(),workspace);
         return;
       }
       ui.filters[key] = event.target.value;
