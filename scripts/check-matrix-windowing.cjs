@@ -1,11 +1,11 @@
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { current, loadFrontend } = require('./check-refactor.cjs');
+const fs = require('node:fs');
+const { loadFrontend } = require('./lib/load-frontend.cjs');
+const current = fs.readFileSync('Index.html','utf8');
 
 function expose(html) {
-  const comment = html.indexOf('<!-- V28: Review Data simplified');
-  assert.ok(comment > 0);
-  const close = html.lastIndexOf('})();', comment);
+  const close = html.indexOf('  function renderMatrixV28_(){');
   assert.ok(close > 0);
   const injection = `
   var testMatrixContextV45_=null;

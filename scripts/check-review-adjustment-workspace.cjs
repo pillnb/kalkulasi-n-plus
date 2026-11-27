@@ -8,7 +8,7 @@ const html = fs.readFileSync('Index.html','utf8');
 const context = loadFrontend(html.replace('  window.productReviewWorkbenchV58_ = {',
   `  window.adjustmentTest = {adjustmentWorkspaceState, adjustmentMatchingRows,
     adjustmentProductRows, adjustmentStoreTable, adjustmentPreview, adjustmentApply,
-    adjustmentUndo, adjustmentClearRecords};
+    adjustmentUndo, adjustmentClearRecords, adjustmentProductTable, adjustmentProductDetail, adjustmentTargetRange, adjustmentFeedback};
   window.productReviewWorkbenchV58_ = {`));
 const app = vm.runInContext('state',context);
 const api = context.adjustmentTest;
@@ -70,6 +70,19 @@ assert.deepEqual(matching({operator:'le',qty:'40',scope:'B'}),[]);
 assert.deepEqual(matching({operator:'eq',qty:'65'}),[3]);
 assert.deepEqual(matching({warning:'upperIndexes'}),[0]);
 
+ui.band = '';
+assert.equal(api.adjustmentTargetRange(summary.byPlu.A),'147–153 pcs');
+const overview = api.adjustmentProductTable(summary,ui);
+assert.match(overview,/Required Action/);
+assert.match(overview,/Kurangi minimal 37 pcs/);
+assert.match(overview,/Tambah minimal 14 pcs/);
+assert.match(overview,/No Target Adjustment Needed/);
+assert.match(api.adjustmentProductDetail(summary.byPlu.A),/Batas Atas \(1\)/);
+app.currentProjectMeta = {sndStatus:'PROCESSED'};
+assert.doesNotMatch(api.adjustmentProductTable(summary,ui),/Required Action/);
+assert.doesNotMatch(api.adjustmentProductDetail(summary.byPlu.A),/Kurangi minimal/);
+app.currentProjectMeta = {};
+
 const original = JSON.stringify(rows);
 const preview = api.adjustmentPreview(summary,select(ui,[0,3,4,5]),'c2','2','reduce');
 assert.deepEqual(Array.from(preview.changes,change=>change.next),[24,20]);
@@ -77,6 +90,8 @@ assert.equal(preview.products.get('A').delta,-46);
 assert.equal(review.impact(summary.byPlu.A,-46).after,144,'Includes the two unselected A stores');
 assert.equal(review.impact(summary.byPlu.A,-46).bandAfter,'BELOW','Crosses above to below');
 assert.equal(preview.excluded,1);
+assert.equal(preview.selectedTotal,195);
+assert.equal(preview.selectedProducts.get('A').count,2);
 assert.equal(preview.c2,1);
 assert.equal(preview.wh,1);
 assert.equal(JSON.stringify(rows),original,'Preview is read-only');
@@ -100,11 +115,14 @@ assert.equal(rows[0].reviewStatus,'RESOLVED');
 assert.equal(rows[0].nCalculated,70);
 assert.equal(review.buildSummary().byPlu.A.currentTotal,144);
 assert.equal(app.auditLog.length,2);
+assert.match(api.adjustmentFeedback(ui),/2 records updated/);
+assert.match(context.productReviewWorkbenchV58_.recentCell('S01'),/70 → 24/);
 api.adjustmentUndo(ui);
 assert.equal(refreshes,2);
 assert.equal(review.buildSummary().byPlu.A.currentTotal,190);
 assert.equal(JSON.stringify(rows),original);
 assert.equal(app.auditLog.length,0);
+assert.equal(context.productReviewWorkbenchV58_.recentCell('S01'),'');
 
 summary = review.buildSummary();
 const fixed = api.adjustmentPreview(summary,select(ui,[0]),'fixed','50','reduce');

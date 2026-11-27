@@ -5447,6 +5447,20 @@
     background:var(--surface);
   }
   .ra-workspace .ra-summary {box-shadow:var(--shadow)}
+  .ra-workspace [hidden] {display:none!important}
+  .ra-workspace .ra-modes {padding:7px;border:1px solid var(--line);border-radius:9px;background:var(--surface);margin:0}
+  .ra-workspace .ra-recent-feedback:empty,.ra-workspace .ra-c2-helper:empty {display:none}
+  .ra-workspace .ra-feedback {margin:0;padding:8px 12px;border:1px solid var(--ra-blue-line);border-radius:8px;background:var(--alf-blue-soft);color:var(--alf-blue-dark)}
+  .ra-workspace .ra-feedback > span {flex:1 1 230px}
+  .ra-workspace .ra-product-above {--ra-row-tone:#fff5f5;--ra-row-edge:#d73749}
+  .ra-workspace .ra-product-below {--ra-row-tone:#fff9e9;--ra-row-edge:#d89a00}
+  .ra-workspace .ra-products tbody tr:is(.ra-product-above,.ra-product-below):not(:hover,:has(input:checked)) {background:var(--ra-row-tone)}
+  .ra-workspace .ra-products tbody tr:is(.ra-product-above,.ra-product-below) td:first-child {border-left:3px solid var(--ra-row-edge)}
+  .ra-workspace .ra-required-action {max-width:200px;white-space:normal}
+  .ra-workspace .ra-product-detail .ra-metrics {margin-top:9px}
+  #view-review :is(.ra-workspace,.review-matrix-table-v28) td.ra-recent-cell {background:#e1f0ff!important;box-shadow:inset 0 -2px #5997d4;color:#063e75}
+  #view-review .ra-recent-cell small {display:block;color:#0c518f;font-size:10px;white-space:nowrap}
+  #view-review .ra-jump-focus {outline:2px solid var(--alf-blue);outline-offset:-3px}
   .ra-workspace .ra-bar {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
   .ra-workspace .ra-bar[hidden] {display:none}
   .ra-workspace .ra-top {justify-content:space-between;margin:0 0 10px}
@@ -5524,6 +5538,7 @@
   }
   .ra-workspace td:is(.ra-above,.ra-below,.ra-within) > small {display:table;margin-left:auto}
   .ra-workspace .ra-review-status.ra-neutral {background:#edf1f6;color:#445164}
+  .ra-workspace .ra-review-status.ra-reviewed,.ra-workspace .ra-metrics > .ra-reviewed {background:var(--alf-blue-soft);color:var(--alf-blue-dark)}
   .ra-workspace .ra-modified {background:#d8ebff;font-weight:800}
   .ra-workspace .ra-edit {border:0;background:none;color:var(--alf-blue-dark);text-decoration:underline;text-underline-offset:2px;cursor:pointer;padding:2px;font:inherit}
   .ra-workspace .ra-empty {padding:22px 12px;color:var(--muted);white-space:normal;text-align:center}
@@ -14883,10 +14898,12 @@
     var oldValue=Number(row.nFinal)||0;
     if(newValue!==oldValue&&!reason){showEditValidation('Adjustment Reason wajib diisi ketika N+ berubah.','danger');return;}
     if(newValue===oldValue){row.reviewStatus='RESOLVED';closeEditModal();refreshReviewMutationV44_();return;}
+    var beforeReview=window.productReviewWorkbenchV58_?.summary().byPlu[String(row.plu).trim()];
     var previousStatus=row.status;
     row.nAdjusted=newValue; row.nAfterReview=newValue; row.nFinal=newValue; row.adjustment=newValue-(Number(row.nCalculated)||0); row.adjustmentReason=reason; row.reviewStatus='RESOLVED'; row.status='ADJUSTED';
     state.auditLog.push({timestamp:new Date().toISOString(),action:'MANUAL_ADJUSTMENT',user:'Dashboard User',recordId:row.id,branchCode:row.branchCode,kdStore:row.base.kdStore,namaStore:row.base.namaStore,plu:row.plu,product:row.desc,oldValue:oldValue,newValue:newValue,adjustment:row.adjustment,previousStatus:previousStatus,newStatus:'ADJUSTED',reason:reason});
     markProjectDirty('Adjustment '+row.branchCode+'/'+row.base.kdStore+'/'+row.plu+' belum disimpan.');
+    window.productReviewWorkbenchV58_?.recordManual(row,oldValue,newValue,beforeReview);
     closeEditModal(); refreshReviewMutationV44_();
   };
 
@@ -16299,7 +16316,8 @@
 
   window.applyBulkPreviewV15_=function(){
     var p=state.bulkPreview;if(!p||!p.items||!p.items.length){showStatus('Preview bulk sudah tidak tersedia. Jalankan Preview Impact lagi.','warning');return;}if(bulkLockedV15_()){showStatus('Project sudah dikunci.','warning');return;}
-    var now=new Date().toISOString(),changed=0,confirmed=0;
+    var now=new Date().toISOString(),changed=0,confirmed=0,recent=[];
+    var reviewBefore=p.action!=='CONFIRM'?window.productReviewWorkbenchV58_?.summary():null;
     p.items.forEach(function(x){var row=x.row;if(!row)return;var prevStatus=row.status||'NORMAL';
       if(p.action==='CONFIRM'){
         if(String(row.status||'')==='FINALIZED'&&String(row.reviewStatus||'').toUpperCase()==='CONFIRMED')return;
@@ -16307,12 +16325,14 @@
         state.auditLog.push({timestamp:now,action:'BULK_CONFIRM',user:'Dashboard User',recordId:row.id,branchCode:row.branchCode,kdStore:row.base.kdStore,namaStore:row.base.namaStore,plu:row.plu,product:row.desc,oldValue:x.oldValue,newValue:x.oldValue,adjustment:row.adjustment||0,previousStatus:prevStatus,newStatus:'FINALIZED',reason:'['+p.batchId+'] '+p.reason+' | Scope: '+p.filterSummary});
       }else{
         var next=v15Round_(x.newValue),old=v15Round_(x.oldValue);if(next===old)return;row.nAdjusted=next;row.nAfterReview=next;row.nFinal=next;row.adjustment=next-v15Round_(row.nCalculated);row.adjustmentReason='['+p.batchId+'] '+p.reason;row.reviewStatus='RESOLVED';row.status='ADJUSTED';changed++;
+        if(reviewBefore)recent.push({id:String(row.id),row,previous:old,next});
         state.auditLog.push({timestamp:now,action:'BULK_ADJUSTMENT',user:'Dashboard User',recordId:row.id,branchCode:row.branchCode,kdStore:row.base.kdStore,namaStore:row.base.namaStore,plu:row.plu,product:row.desc,oldValue:old,newValue:next,adjustment:next-old,previousStatus:prevStatus,newStatus:'ADJUSTED',reason:'['+p.batchId+'] '+p.reason+' | '+bulkActionLabelV15_(p.action,p.value)+' | Scope: '+p.filterSummary});
       }
     });
     var count=p.action==='CONFIRM'?confirmed:changed;if(!count){window.closeBulkPreviewV15_();showStatus('Tidak ada perubahan yang diterapkan.','info');return;}
     markProjectDirty((p.action==='CONFIRM'?'Bulk confirm: ':'Bulk adjustment: ')+count+' record belum disimpan.');
     state.bulkPreview=null;var m=document.getElementById('bulkPreviewModalV15');if(m){m.classList.remove('show');m.setAttribute('aria-hidden','true');}document.body.classList.remove('modal-open-app');
+    if(recent.length)window.productReviewWorkbenchV58_.recordExternal(recent,reviewBefore.byPlu);
     refreshReviewMutationV44_();window.updateBulkToolbarV15_();showStatus((p.action==='CONFIRM'?'Bulk confirm':'Bulk adjustment')+' berhasil diterapkan ke '+v15Fmt_(count)+' record. Klik Save untuk menyimpan.','success');
   };
 
@@ -17592,22 +17612,24 @@
   function compareCell28(r){
     if(!r)return'<td>-</td>';
     var b=before28(r),a=after28(r),d=a-b,changed=Math.abs(d)>1e-9;
+    var recent=window.productReviewWorkbenchV58_?.recentCell(r.id)||'';
     var cls='review-click-v28'+(changed?' review-cell-adjusted-v28':(pending28(r)?' review-cell-anomaly-v28':''));
     var deltaCls=d>0?'up':(d<0?'down':'');
-    return '<td class="'+cls+'" data-record-id="'+esc28(r.id)+'">'+
+    return '<td class="'+cls+(recent?' ra-recent-cell':'')+'" data-matrix-final="1" data-record-id="'+esc28(r.id)+'">'+
       '<div class="review-nplus-compare-v28">'+
         '<span class="review-nplus-before-v28">'+fmt28(b)+'</span>'+
         '<span class="review-nplus-arrow-v28">→</span>'+
         '<span class="review-nplus-after-v28">'+finalCellTextV79_(r)+'</span>'+
         (changed?'<span class="review-nplus-delta-v28 '+deltaCls+'">'+(d>0?'+':'')+fmt28(d)+'</span>':'')+
-      '</div></td>';
+      '</div>'+recent+'</td>';
   }
 
   function singleFinalCell28(r,mode){
     if(!r)return'<td>-</td>';
     var v=mode==='BEFORE'?before28(r):after28(r),changed=Math.abs(after28(r)-before28(r))>1e-9;
     var cls='review-click-v28'+(mode==='AFTER'&&changed?' review-cell-adjusted-v28':(pending28(r)?' review-cell-anomaly-v28':''));
-    return '<td class="'+cls+'" data-record-id="'+esc28(r.id)+'"><strong>'+(mode==='BEFORE'?fmt28(v):finalCellTextV79_(r))+'</strong></td>';
+    var recent=mode==='AFTER'?(window.productReviewWorkbenchV58_?.recentCell(r.id)||''):'';
+    return '<td class="'+cls+(recent?' ra-recent-cell':'')+'" data-matrix-final="1" data-record-id="'+esc28(r.id)+'"><strong>'+(mode==='BEFORE'?fmt28(v):finalCellTextV79_(r))+'</strong>'+recent+'</td>';
   }
 
   function sortedReviewStoresV45_(context,mode){
@@ -17763,7 +17785,10 @@
           var first=Math.floor(wrapper.scrollTop/rowHeight);
           var start=Math.max(0,Math.min(Math.floor(first/20)*20-20,stores.length-size));
           if(start===context.windowStarts[mode])return;
+          var focused=document.activeElement;
+          var jumpId=body.contains(focused)&&focused.classList.contains('ra-jump-focus')?focused.dataset.recordId:null;
           body.innerHTML=reviewMatrixWindowHtmlV45_(context,mode,start,rowHeight);
+          if(jumpId) markMatrixJumpFocusV45_(body.querySelector('[data-matrix-final][data-record-id="'+CSS.escape(jumpId)+'"]'));
         });
       },{passive:true});
     });
@@ -17771,15 +17796,50 @@
 
 
 
+  function markMatrixJumpFocusV45_(cell){
+    if(!cell)return;
+    cell.tabIndex=-1;
+    cell.classList.add('ra-jump-focus');
+    cell.focus({preventScroll:true});
+  }
+
+  function focusRecentMatrixCellV45_(container,context,jump,mode){
+    var finalMode=mode==='SPLIT'?'AFTER':'COMPARE';
+    var scroll=container.querySelector(mode==='SPLIT'?'.review-split-panel-v28.after .review-matrix-scroll-v28':'.review-matrix-scroll-v28');
+    if(!scroll)return false;
+    var stores=sortedReviewStoresV45_(context,finalMode);
+    var index=stores.findIndex(function(store){return store.rows[jump.plu]?.id===jump.id;});
+    if(index<0)return false;
+    var body=scroll.querySelector('[data-matrix-body-v45]');
+    if(body){
+      var sample=body.querySelector('[data-matrix-store-v45]');
+      var height=sample?.getBoundingClientRect().height||REVIEW_MATRIX_ROW_HEIGHT_V45_;
+      var start=Math.max(0,Math.floor(index/20)*20-20);
+      body.innerHTML=reviewMatrixWindowHtmlV45_(context,finalMode,start,height);
+      scroll.scrollTop=index*height;
+    }
+    var cell=scroll.querySelector('[data-matrix-final][data-record-id="'+CSS.escape(jump.id)+'"]');
+    if(!cell)return false;
+    var frame=scroll.getBoundingClientRect(), rect=cell.getBoundingClientRect();
+    var headers=scroll.querySelector('thead');
+    scroll.scrollLeft+=rect.left-frame.left-(scroll.clientWidth-cell.offsetWidth)/2;
+    scroll.scrollTop+=rect.top-frame.top-(headers?.offsetHeight||0)-8;
+    markMatrixJumpFocusV45_(cell);
+    document.getElementById('reviewDataHeadV28')?.scrollIntoView({block:'start'});
+    return true;
+  }
+
   function renderMatrixV28_(){
     ensureLayoutV28_();
     var c=document.getElementById('matrixTableContainer');if(!c)return;
 
     // Load Target OGM asynchronously, then refresh both review surfaces.
+    var previousMaster=state.reviewTargetMasterV36;
+    var targetWasLoaded=!!previousMaster?.loaded;
     var targetPromiseV36=ensureReviewTargetMasterV36_();
     if(targetPromiseV36&&typeof targetPromiseV36.then==='function'){
       targetPromiseV36.then(function(master){
-        if(master&&master.loaded&&!state.reviewTargetRerenderGuardV36){
+        if(master&&master.loaded&&(!targetWasLoaded||master!==previousMaster)&&!state.reviewTargetRerenderGuardV36){
           state.reviewTargetRerenderGuardV36=true;
           try{
             renderMatrixV28_();
@@ -17793,7 +17853,13 @@
         }
       });
     }
-    if(window.productReviewWorkbenchV58_ && !window.productReviewWorkbenchV58_.matrixOpen()) return;
+    if(window.productReviewWorkbenchV58_ && !window.productReviewWorkbenchV58_.matrixOpen()){
+      if(reviewMatrixRenderContextV44_ || c.querySelector?.('.review-matrix-scroll-v28')){
+        reviewMatrixRenderContextV44_=null;
+        c.replaceChildren();
+      }
+      return;
+    }
 
     // V98: Historical Product Review remains lazy, but Matrix is a complete
     // cross-product view. Load any unopened PLUs only when Matrix is needed.
@@ -17812,6 +17878,17 @@
 
     state.tableMode='matrix';
     var rows=(state.filteredRows||[]).filter(function(r){return norm28(r.distributionType||'')===activeArea28();});
+    var jump=window.productReviewWorkbenchV58_?.matrixJump();
+    if(jump && !rows.some(function(row){return row.id===jump.id;})){
+      if(!jump.filtersReset && typeof window.clearFilters==='function'){
+        jump.filtersReset=true;
+        window.clearFilters();
+        return;
+      }
+      window.productReviewWorkbenchV58_.finishMatrixJump();
+      jump=null;
+      showStatus('Record terakhir tidak tersedia di Comparison Matrix.','warning');
+    }
     var count=document.getElementById('recordCounter');if(count)count.textContent=fmt28(rows.length)+' record';
     if(!rows.length){
       reviewMatrixRenderContextV44_=null;
@@ -17831,9 +17908,18 @@
       c.innerHTML=renderWorkbookV28_(rows,'COMPARE',false);
     }
     bindMatrixVirtualScrollV45_();
+    if(jump){
+      window.productReviewWorkbenchV58_.finishMatrixJump();
+      if(!focusRecentMatrixCellV45_(c,reviewMatrixRenderContextV44_,jump,mode)) showStatus('Sel terakhir tidak tersedia di Comparison Matrix.','warning');
+    }
     if(!reviewMatrixRenderContextV44_.virtualActive)reviewMatrixRenderContextV44_=null;
     bindMatrixClicksV28_();
   }
+
+  window.releaseReviewMatrixV28_=function(){
+    reviewMatrixRenderContextV44_=null;
+    document.getElementById('matrixTableContainer')?.replaceChildren();
+  };
 
   window.setReviewMatrixModeV28_=function(mode){
     state.reviewMatrixModeV28=String(mode||'COMPARE').toUpperCase()==='SPLIT'?'SPLIT':'COMPARE';
@@ -23746,6 +23832,59 @@
     return adjustmentUi;
   }
 
+  function adjustmentActiveState(){
+    const workspace = adjustmentWorkspaceState();
+    return workspace.mode === 'product' && workspace.detail ? workspace.detail : workspace;
+  }
+
+  function adjustmentGuidanceAvailable(){
+    const meta = state.currentProjectMeta || {};
+    const normalize = value => String(value || '').toUpperCase().replace(/ /g,'_');
+    return !['UPLOADED','MATCHED','PARTIAL','PARTIALLY_PROCESSED','PROCESSED','NOT_REQUIRED'].includes(normalize(meta.sndStatus)) &&
+      !['SND_PROCESSED','RESUME_READY','READY_TO_FINALIZE','FINALIZED','EXPORTED'].includes(normalize(meta.projectStage || meta.status)) &&
+      normalize(meta.finalStatus) !== 'LOCKED';
+  }
+
+  function adjustmentTargetRange(product){
+    if(getReviewTargetAdjustment(product)===null) return '—';
+    const lower = Math.ceil(product.lowerTolerance), upper = Math.floor(product.upperTolerance);
+    return lower<=upper ? formatNumber(lower)+'–'+formatNumber(upper)+' pcs' : 'Tidak ada nilai bulat';
+  }
+
+  function adjustmentProductDetail(product){
+    if(!product) return '<p>Pilih produk melalui tombol Review di Product Overview.</p>';
+    const metrics = [['Target OGM',adjustmentFormat(product.target)],
+      ['N+ Final',formatNumber(product.currentTotal)],['Gap',formatSignedReviewQuantity(product.gap)],
+      ['Deviation',formatReviewPercentage(product.deviation)],['Target band',getReviewBandLabel(product)]];
+    const guidance = adjustmentGuidanceAvailable();
+    return '<h3>'+escapeReviewText(product.plu+' · '+product.product)+'</h3>'+
+      '<div class="ra-metrics">'+metrics.map(([label,value])=>'<div><span>'+label+'</span><strong>'+escapeReviewText(value)+'</strong></div>').join('')+'</div>'+
+      (guidance?'<p>'+escapeReviewText(describeReviewTargetAdjustment(product))+' · Rentang target '+adjustmentTargetRange(product)+'</p>':'')+
+      '<div class="ra-bar">'+[['upperIndexes','Batas Atas'],['c2Indexes','Pola C2'],['otherIndexes','Validasi Lain'],['all','All Stores']]
+        .map(([key,label])=>adjustmentButton(label+' ('+formatNumber(key==='all'?product.recordCount:product[key]?.length||0)+')','detailWarning:'+key)).join('')+'</div>'+
+      (guidance && product.band==='ABOVE'?'<div class="ra-bar">'+adjustmentButton('N+ Final terbesar','shortcut:largest')+adjustmentButton('Low Sales','shortcut:LOW')+'</div>':
+        guidance && product.band==='BELOW'?'<div class="ra-bar">'+adjustmentButton('High Sales','shortcut:HIGH')+adjustmentButton('Record yang dapat di-adjust','shortcut:eligible')+'</div>':'');
+  }
+
+  async function adjustmentOpenProduct(container, plu){
+    const workspace = adjustmentWorkspaceState();
+    const detail = {
+      rows:workspace.rows, project:workspace.project, products:new Set([plu]), selected:new Map(),
+      storePage:0, storeSort:['final',-1], filters:{scope:plu,branch:'',range:'',operator:'',qty:'',warning:'',store:''}
+    };
+    workspace.detail = detail;
+    workspace.mode = 'product';
+    const lazy = window.reviewSharedV1_.activeHistoricalLazy(state);
+    if(lazy && !lazy.loadedPlus[plu]){
+      detail.loading = true;
+      renderReviewWorkbench();
+      try{await window.historicalLoadV88_.ensureProduct(plu);}
+      catch(error){if(adjustmentWorkspaceState()===workspace)showStatus(error.message,'warning');}
+      finally{detail.loading = false;}
+    }
+    if(adjustmentWorkspaceState()===workspace) renderReviewWorkbench();
+  }
+
   function adjustmentProductRows(summary, ui){
     const search = ui.search.trim().toLowerCase();
     const [key, direction] = ui.productSort;
@@ -23797,6 +23936,7 @@
       const warnings = warning && new Set(product[warning] || []);
       for(const index of product.rowIndexes){
         const row = state.rows[index];
+        if(ui.eligibleOnly && row.isWhAllocation) continue;
         const rowBranch = adjustmentStoreColumns[2][2](row);
         if(rowBranch) branches.add(rowBranch);
         if(branch && branch !== rowBranch) continue;
@@ -23862,21 +24002,25 @@
   function adjustmentProductTable(summary, ui){
     const products = adjustmentProductRows(summary,ui);
     const pager = adjustmentPage(ui,'product',products.length);
+    const guidance = adjustmentGuidanceAvailable();
     const headers = '<th scope="col">Select</th>'+[
       ['plu','PLU'], ['product','Product Description'], ['target','Target OGM',true],
       ['currentTotal','N+ Final',true], ['gap','Gap',true], ['deviation','Deviation (%)',true]
     ].map(([key,label,numeric])=>adjustmentHeader(label,key,ui.productSort,'product',numeric)).join('')+
-      '<th scope="col">Warnings</th><th scope="col">Review Status</th>';
+      (guidance?'<th scope="col">Required Action</th>':'')+
+      '<th scope="col">Warnings</th><th scope="col">Review Status</th><th scope="col">Review</th>';
     const body = products.slice(ui.productPage*adjustmentPageSizes.product, (ui.productPage+1)*adjustmentPageSizes.product)
-      .map(product=>'<tr><td>'+adjustmentCheck('product',product.plu,ui.products.has(product.plu),'Pilih PLU '+product.plu)+
+      .map(product=>'<tr class="ra-product-'+getReviewBandClass(product)+'"><td>'+adjustmentCheck('product',product.plu,ui.products.has(product.plu),'Pilih PLU '+product.plu)+
         '</td><td>'+escapeReviewText(product.plu)+'</td><td>'+escapeReviewText(product.product)+
         '</td><td class="ra-num">'+adjustmentFormat(product.target)+'</td><td class="ra-num">'+
         formatNumber(product.currentTotal)+'</td><td class="ra-num">'+formatSignedReviewQuantity(product.gap)+
         '</td><td class="ra-num ra-'+getReviewBandClass(product)+'">'+formatReviewPercentage(product.deviation)+
-        '<small>'+escapeReviewText(getReviewBandLabel(product))+'</small></td><td>'+
+        '<small>'+escapeReviewText(getReviewBandLabel(product))+'</small></td>'+
+        (guidance?'<td class="ra-required-action">'+escapeReviewText(product.band==='WITHIN'?'No Target Adjustment Needed':describeReviewTargetAdjustment(product))+'</td>':'')+'<td>'+
         (product.pendingCount?'<span class="ra-warning">'+formatNumber(product.pendingCount)+' pending</span>':'—')+
-        '</td><td><span class="ra-review-status ra-'+(product.reviewState==='REVIEWED'?'within':product.reviewState==='PENDING'?'warning':'neutral')+'">'+
-        escapeReviewText(product.reviewState)+'</span></td></tr>').join('');
+        '</td><td><span class="ra-review-status ra-'+(product.reviewState==='REVIEWED'?'reviewed':product.reviewState==='PENDING'?'warning':'neutral')+'">'+
+        escapeReviewText(product.reviewState)+'</span></td><td>'+
+        '<button type="button" class="app-btn btn-outline-app" data-review-action="openProduct" data-value="'+escapeReviewText(product.plu)+'">Review</button></td></tr>').join('');
     return '<div class="ra-bar">'+adjustmentButton('Select all filtered products','allProducts',ui.loading || !products.length)+
       adjustmentButton('Clear products','clearProducts',ui.loading || !ui.products.size)+
       '<span>'+formatNumber(products.length)+' matching products · '+formatNumber(ui.products.size)+' selected</span></div>'+
@@ -23934,9 +24078,10 @@
           const value = numeric ? adjustmentFormat(raw) : escapeReviewText(raw || '—');
           if(key==='final'){
             const modified = getEffectiveReviewQuantity(row) !== nullableReviewNumber(row.nCalculated);
-            return '<td class="ra-num'+(modified?' ra-modified':'')+'">'+
+            const recent = adjustmentWorkspaceState().recent?.entries.get(id);
+            return '<td class="ra-num'+(modified?' ra-modified':'')+(recent?' ra-recent-cell':'')+'">'+
               (row.isWhAllocation?'—':row.id?'<button type="button" class="ra-edit" data-review-action="edit" data-value="'+
-                index+'" title="Edit N+ Final · lihat ASQ, Target Qty, Buyer, dan Tag">'+value+'</button>':value)+'</td>';
+                index+'" title="Edit N+ Final · lihat ASQ, Target Qty, Buyer, dan Tag">'+value+'</button>':value)+(recent?adjustmentRecentText(recent):'')+'</td>';
           }
           return '<td'+(numeric?' class="ra-num"':'')+'>'+value+'</td>';
         }).join('');
@@ -23971,19 +24116,29 @@
     const displayValue = nullableReviewNumber(rawValue);
     const valid = displayValue!==null && displayValue>=0;
     const value = valid ? displayValue : 0;
-    const preview = {valid, changes:[], products:new Map(), delta:0, wh:0, c2:0, excluded:0, negative:0, direction:0};
-    if(!valid) return preview;
+    const preview = {valid, changes:[], products:new Map(), selectedProducts:new Map(), selectedTotal:0, delta:0, wh:0, c2:0, excluded:0, negative:0, direction:0};
     for(const [id,index] of selection){
       const row = state.rows[index];
       if(!row || getReviewRowKey(row,index)!==id) continue;
-      if(row.isWhAllocation){ preview.wh++; continue; }
       const plu = String(row.plu).trim();
       const product = summary.byPlu[plu];
       if(!product) continue;
       const current = getEffectiveReviewQuantity(row);
+      const recordC2 = method==='c2' ? adjustmentRecordC2(row,product) : null;
+      let selected = preview.selectedProducts.get(plu);
+      if(!selected){
+        selected = {product,count:0,c2:recordC2};
+        preview.selectedProducts.set(plu,selected);
+      }else if(selected.c2!==recordC2){
+        selected.c2 = null;
+      }
+      selected.count++;
+      preview.selectedTotal += current;
+      if(!valid) continue;
+      if(row.isWhAllocation){ preview.wh++; continue; }
       let next = value;
       if(method==='c2'){
-        const c2 = adjustmentRecordC2(row,product);
+        const c2 = recordC2;
         if(c2===null || c2<=0){ preview.c2++; continue; }
         next = value*c2;
       } else if(method==='delta'){
@@ -24006,7 +24161,7 @@
       preview.products.set(plu,entry);
       preview.delta += delta;
       if(adjustmentHasExclusion(row)) preview.excluded++;
-      preview.changes.push({id,index,next});
+      preview.changes.push({id,index,next,previous:current});
     }
     return preview;
   }
@@ -24029,7 +24184,10 @@
       change.after = adjustmentFields.map(key=>state.rows[change.index][key]);
     }
     markProjectDirty(formatNumber(changes.length)+' record diperbarui. Klik Save project untuk menyimpan.');
-    ui.undo = {changes,auditStart,snapshot:adjustmentSnapshot(ui)};
+    const workspace = adjustmentWorkspaceState();
+    workspace.undo = {changes,auditStart,snapshot:adjustmentSnapshot(ui)};
+    adjustmentRecordRecent(changes,preview.products);
+    if(workspace.matrix) workspace.jump = workspace.recent.first;
     ui.matching = null;
     window.refreshReviewMutationV44_();
   }
@@ -24054,12 +24212,76 @@
       });
     }
     state.auditLog.length = undo.auditStart;
+    ui.recent = null;
+    ui.jump = null;
     ui.matching = null;
     commitReviewUiMutation(formatNumber(undo.changes.length)+' record dikembalikan.');
   }
 
+  function adjustmentRecentText(change){
+    return '<small>Terakhir '+formatNumber(change.previous)+' → '+formatNumber(change.next)+
+      ' ('+formatSignedReviewQuantity(change.next-change.previous)+' pcs)</small>';
+  }
+
+  function adjustmentRecordRecent(changes, products){
+    const workspace = adjustmentWorkspaceState();
+    const entries = new Map();
+    const affectedPlus = new Set();
+    let delta = 0;
+    for(const {id,index,row:source,previous,next} of changes){
+      const row = source || state.rows[index];
+      entries.set(id,{id,plu:String(row.plu),store:row.base?.kdStore,branch:row.branchCode,
+        area:row.distributionType,previous,next});
+      affectedPlus.add(String(row.plu));
+      delta += next-previous;
+    }
+    const impacts = [...products.values()].map(({product,delta:change})=>({
+      product,impact:reviewBoardService.impact(product,change)
+    }));
+    workspace.recent = {entries,first:entries.values().next().value,delta,impacts,productCount:affectedPlus.size};
+  }
+
+  function adjustmentFeedback(workspace){
+    const recent = workspace.recent;
+    if(!recent) return '';
+    const single = recent.impacts.length===1 ? recent.impacts[0] : null;
+    let detail = '';
+    if(adjustmentGuidanceAvailable() && recent.impacts.length){
+      detail = single ? escapeReviewText(single.product.product)+' · '+formatReviewPercentage(single.impact.deviationBefore)+
+        ' → '+formatReviewPercentage(single.impact.deviationAfter)+' · '+escapeReviewText(getReviewBandLabel({band:single.impact.bandAfter})):
+        formatNumber(recent.impacts.filter(({product,impact})=>product.band!=='WITHIN'&&impact.bandAfter==='WITHIN').length)+' produk masuk toleransi';
+    }
+    return '<div class="ra-bar ra-feedback"><span role="status"><strong>'+formatNumber(recent.entries.size)+' records updated · '+
+      formatSignedReviewQuantity(recent.delta)+' pcs · '+formatNumber(recent.productCount)+' produk</strong>'+
+      (detail?'<small>'+detail+'</small>':'')+'</span>'+adjustmentButton('Lihat di Matrix','jump')+
+      adjustmentButton('Undo','undo',!adjustmentSnapshotValid(workspace.undo?.snapshot,workspace))+'</div>';
+  }
+
   function adjustmentRender(container, ui){
+    const workspace = adjustmentWorkspaceState();
+    const mode = workspace.matrix ? 'matrix' : workspace.mode || 'bulk';
+    const previousMode = workspace.renderedMode;
+    workspace.renderedMode = mode;
+    container.querySelector('.ra-modes').innerHTML = [['product','Product Review'],['bulk','Bulk Adjustment'],['matrix','Comparison Matrix']]
+      .map(([key,label])=>adjustmentButton(label,'mode:'+key,false,mode===key).replace('data-review-action=','aria-pressed="'+(mode===key)+'" data-review-action=')).join('');
+    container.querySelector('.ra-recent-feedback').innerHTML = adjustmentFeedback(workspace);
+    container.querySelector('.ra-overview').hidden = mode!=='bulk';
+    container.querySelector('.ra-summary').hidden = mode!=='bulk';
+    container.querySelector('.ra-product-detail').hidden = mode!=='product';
+    container.querySelector('.ra-store-workspace').hidden = mode==='matrix' || (mode==='product' && !workspace.detail);
+    if(mode==='matrix'){
+      if(previousMode!=='matrix'){
+        container.querySelector('.ra-product-results').replaceChildren();
+        container.querySelector('.ra-store-results').replaceChildren();
+      }
+      return;
+    }
     const summary = buildReviewWorkbenchSummary();
+    if(mode==='product'){
+      container.querySelector('.ra-product-detail').innerHTML = adjustmentProductDetail(workspace.detail && summary.byPlu[[...ui.products][0]])+
+        adjustmentButton('Kembali ke Bulk Adjustment','mode:bulk');
+      if(!workspace.detail) return;
+    }
     const matching = adjustmentMatchingRows(summary,ui);
     if(ui.lastMatching!==matching){
       if(ui.selected.size){
@@ -24074,30 +24296,33 @@
     const counts = summary.counts;
     const countLabels = [['Total Products',counts.total,'neutral'],['Above Target',counts.above,'above'],
       ['Below Target',counts.below,'below'],['Within Target',counts.within,'within'],
-      ['Reviewed',formatNumber(counts.reviewed)+' / '+formatNumber(counts.total),counts.reviewed?'within':'neutral']];
+      ['Reviewed',formatNumber(counts.reviewed)+' / '+formatNumber(counts.total),counts.reviewed?'reviewed':'neutral']];
     const status = !counts.total?'Data produk akan tampil setelah kalkulasi atau saat project dibuka.':
       counts.above || counts.below?'Pilih produk untuk mulai menyesuaikan N+ Final.':
       counts.missing?'Periksa produk dengan Target OGM yang belum tersedia atau tidak valid.':
       'Semua produk berada dalam toleransi. Lanjutkan review atau accept warning.';
     const busy = ui.loading || state.saveInProgress || state.reviewAcceptBusyV78;
-    container.querySelector('.ra-summary').innerHTML = '<div class="ra-bar ra-top"><h2>Review &amp; Adjustment</h2>'+
-      adjustmentButton(ui.matrix?'Hide Matrix':'Open Matrix','matrix',ui.loading)+'</div>'+
-      '<div class="ra-metrics">'+countLabels.map(([label,value,tone])=>'<div class="ra-'+tone+'"><span>'+label+'</span><strong>'+
-        (typeof value==='number'?formatNumber(value):value)+'</strong></div>').join('')+'</div>'+
-      '<div class="ra-bar ra-guidance"><span>'+status+'</span>'+
-      adjustmentButton('Kurangi N+','guide:ABOVE',busy || !counts.above)+
-      adjustmentButton('Tambah N+','guide:BELOW',busy || !counts.below)+
-      adjustmentButton('Review Warning','guide:WARNING',busy || !counts.pending)+'</div>'+
-      (state.historicalLightweightSnapshotV63 && state.historicalReviewContextAvailableV63===false?
-        '<p class="ra-warning">Detail warning pada project historis ini belum lengkap.</p>':'');
-    container.querySelector('.ra-product-results').innerHTML = ui.collapsed ? '' : adjustmentProductTable(summary,ui);
-    container.querySelector('.ra-product-controls').hidden = !!ui.collapsed;
-    container.querySelector('[data-review-action="collapse"]').textContent = ui.collapsed?'Expand':'Collapse';
-    container.querySelector('[data-review-action="collapse"]').setAttribute('aria-expanded',String(!ui.collapsed));
-    container.querySelector('[data-review-filter="search"]').value = ui.search;
-    container.querySelector('[data-review-filter="band"]').value = ui.band;
+    if(mode==='bulk'){
+      container.querySelector('.ra-summary').innerHTML = '<div class="ra-bar ra-top"><h2>Review &amp; Adjustment</h2>'+
+        '</div>'+
+        '<div class="ra-metrics">'+countLabels.map(([label,value,tone])=>'<div class="ra-'+tone+'"><span>'+label+'</span><strong>'+
+          (typeof value==='number'?formatNumber(value):value)+'</strong></div>').join('')+'</div>'+
+        '<div class="ra-bar ra-guidance"><span>'+(adjustmentGuidanceAvailable()?status:'Periksa status produk dan warning.')+'</span>'+
+        (adjustmentGuidanceAvailable()?adjustmentButton('Kurangi N+','guide:ABOVE',busy || !counts.above)+
+          adjustmentButton('Tambah N+','guide:BELOW',busy || !counts.below):'')+
+        adjustmentButton('Review Warning','guide:WARNING',busy || !counts.pending)+'</div>'+
+        (state.historicalLightweightSnapshotV63 && state.historicalReviewContextAvailableV63===false?
+          '<p class="ra-warning">Detail warning pada project historis ini belum lengkap.</p>':'');
+      container.querySelector('.ra-product-results').innerHTML = ui.collapsed ? '' : adjustmentProductTable(summary,ui);
+      container.querySelector('.ra-product-controls').hidden = !!ui.collapsed;
+      container.querySelector('[data-review-action="collapse"]').textContent = ui.collapsed?'Expand':'Collapse';
+      container.querySelector('[data-review-action="collapse"]').setAttribute('aria-expanded',String(!ui.collapsed));
+      container.querySelector('[data-review-filter="search"]').value = ui.search;
+      container.querySelector('[data-review-filter="band"]').value = ui.band;
+    }
     const filters = container.querySelector('.ra-store-filters');
     const scope = filters.querySelector('[data-review-filter="scope"]');
+    scope.closest('label').hidden = mode==='product';
     scope.innerHTML = '<option value="">All selected products</option>'+[...ui.products]
       .sort(adjustmentCollator.compare).map(plu=>'<option value="'+escapeReviewText(plu)+'">'+
         escapeReviewText(plu+' · '+(summary.byPlu[plu]?.product || ''))+'</option>').join('');
@@ -24126,6 +24351,7 @@
   }
 
   function adjustmentRenderActions(container, ui, matchingCount, pendingProducts){
+    const workspace = adjustmentWorkspaceState();
     const selected = ui.selected;
     let eligible = false, pending = false;
     for(const index of selected.values()){
@@ -24138,12 +24364,12 @@
       adjustmentButton('Select all filtered records','allRecords',busy || !matchingCount)+
       adjustmentButton('Clear records','clearRecords',!selected.size)+
       adjustmentButton('Reset filters','reset',busy)+
-      '<span role="status">'+formatNumber(matchingCount)+' matching records · '+
+      '<span role="status">'+(ui.eligibleOnly?'Record eligible saja · ':'')+formatNumber(matchingCount)+' matching records · '+
       '<strong>'+formatNumber(selected.size)+' selected records</strong> · '+formatNumber(ui.products.size)+' selected products'+
       (ui.loading?' · Memuat produk…':'')+'</span>'+
       adjustmentButton('Bulk Adjust Selected','bulk',busy || !eligible,true);
     container.querySelector('.ra-footer').innerHTML =
-      adjustmentButton('Undo Last Adjustment','undo',busy || !ui.undo || !adjustmentSnapshotValid(ui.undo.snapshot,ui))+
+      adjustmentButton('Undo Last Adjustment','undo',busy || !workspace.undo || !adjustmentSnapshotValid(workspace.undo.snapshot,workspace))+
       adjustmentButton('Accept selected unchanged','accept',busy || !pending)+
       adjustmentButton('Accept remaining','acceptAll',busy || !pendingProducts);
   }
@@ -24156,15 +24382,25 @@
     const summary = buildReviewWorkbenchSummary();
     const preview = adjustmentPreview(summary,ui.selected,method,rawValue,direction);
     ui.preview = {preview,snapshot:adjustmentSnapshot(ui),summaryRevision:summary.revision};
-    const selectedProducts = new Set([...ui.selected.values()].map(index=>state.rows[index].plu));
+    const guidance = adjustmentGuidanceAvailable();
+    const first = preview.selectedProducts.values().next().value;
+    const value = nullableReviewNumber(rawValue);
+    dialog.querySelector('.ra-value-label').textContent = method==='c2'?'Jumlah Karton':'Jumlah Pcs';
+    dialog.querySelector('.ra-c2-helper').textContent = method!=='c2'?'':preview.selectedProducts.size>1?
+      'Hasil menggunakan C2 masing-masing produk.':
+      first?.c2>0 && value!==null && value>=0 ?
+        formatNumber(value,Number.isInteger(value)?0:2)+' karton × '+formatNumber(first.c2)+' pcs = '+formatNumber(roundReviewQuantity(value*first.c2))+' pcs.':
+        'Kuantitas dihitung menggunakan C2 pada record terpilih.';
     dialog.querySelector('.ra-dialog-count').textContent = formatNumber(ui.selected.size)+
-      ' selected records · '+formatNumber(selectedProducts.size)+' selected products';
+      ' selected records · '+formatNumber(preview.selectedProducts.size)+' selected products · '+formatNumber(preview.selectedTotal)+' pcs saat ini';
     const labels = [['Product'],['Target OGM',true],['Current N+',true],['Projected N+',true],
       ['Qty Change',true],['Current Deviation',true],['Projected Deviation',true],['Affected Records',true]];
+    if(guidance) labels.push(['Rentang Target'],['Minimum Saat Ini'],['Sisa Setelah Preview']);
     const headers = labels.map(([label,numeric])=>'<th scope="col"'+(numeric?' class="ra-num"':'')+'>'+label+'</th>').join('');
-    const page = adjustmentPage(ui,'impact',preview.products.size);
-    const body = [...preview.products.values()].slice(ui.impactPage*adjustmentPageSizes.impact, (ui.impactPage+1)*adjustmentPageSizes.impact)
-      .map(({product,delta,count})=>{
+    const page = adjustmentPage(ui,'impact',preview.selectedProducts.size);
+    const body = [...preview.selectedProducts.values()].slice(ui.impactPage*adjustmentPageSizes.impact, (ui.impactPage+1)*adjustmentPageSizes.impact)
+      .map(({product})=>{
+        const {delta,count} = preview.products.get(product.plu) || {delta:0,count:0};
         const impact = reviewBoardService.impact(product,delta);
         const projected = {band:impact.bandAfter};
         const crossed = (product.band==='ABOVE' && projected.band==='BELOW') ||
@@ -24175,7 +24411,9 @@
         return '<tr><td>'+escapeReviewText(product.plu+' · '+product.product)+'</td>'+numeric+
           '<td class="ra-num ra-'+getReviewBandClass(projected)+'">'+formatReviewPercentage(impact.deviationAfter)+
           '<small>'+escapeReviewText(getReviewBandLabel(projected))+(crossed?' · Berpindah sisi target':'')+
-          '</small></td><td class="ra-num">'+formatNumber(count)+'</td></tr>';
+          '</small></td><td class="ra-num">'+formatNumber(count)+'</td>'+
+          (guidance?'<td>'+adjustmentTargetRange(product)+'</td><td>'+escapeReviewText(describeReviewTargetAdjustment(product))+'</td><td>'+
+            escapeReviewText(describeReviewTargetAdjustment({...product,band:impact.bandAfter,currentTotal:impact.after}))+'</td>':'')+'</tr>';
       }).join('');
     const notes = [
       [preview.wh,'Alokasi WH dilewati'],
@@ -24191,7 +24429,7 @@
       (notes?'<ul class="ra-warning">'+notes+'</ul>':'')+
       (preview.changes.length?'<p>Apply menandai warning pada record yang berubah sebagai Reviewed.</p>':'')+
       adjustmentTable(headers,body,preview.valid?'Tidak ada nilai yang akan berubah.':'Masukkan angka 0 atau lebih.')+
-      (preview.products.size>adjustmentPageSizes.impact?page:'');
+      (preview.selectedProducts.size>adjustmentPageSizes.impact?page:'');
     dialog.querySelector('[data-review-action="apply"]').disabled = !preview.changes.length ||
       !adjustmentSnapshotValid(ui.preview.snapshot,ui);
   }
@@ -24255,7 +24493,7 @@
       showStatus(error.message || String(error),'danger');
     }finally{
       state.reviewAcceptBusyV78 = false;
-      if(adjustmentWorkspaceState()===ui) adjustmentRender(container,ui);
+      if(adjustmentActiveState()===ui) adjustmentRender(container,ui);
     }
   }
 
@@ -24263,13 +24501,42 @@
     const control = event.target.closest('[data-review-action]');
     if(!control || control.disabled) return;
     const [action,value] = control.dataset.reviewAction.split(':');
-    const ui = adjustmentWorkspaceState();
+    const workspace = adjustmentWorkspaceState();
+    const ui = adjustmentActiveState();
     const summary = buildReviewWorkbenchSummary();
     const dialog = container.querySelector('.ra-dialog');
     if(dialog.open && ui.dialogOwner!==ui){
       dialog.close();
       adjustmentRender(container,ui);
       return;
+    }
+    if(action==='openProduct'){
+      adjustmentOpenProduct(container,control.dataset.value);
+      return;
+    }
+    if(action==='jump' || action==='mode'){
+      workspace.matrix = action==='jump' || value==='matrix';
+      workspace.mode = workspace.matrix?'matrix':value;
+      if(action!=='jump') workspace.jump = null;
+      if(action==='jump' && workspace.recent){
+        workspace.jump = workspace.recent.first;
+        state.reviewAreaMode = workspace.jump.area;
+        const distribution = document.getElementById('filterDistribution');
+        if(distribution) distribution.value = workspace.jump.area;
+      }
+      renderReviewWorkbench();
+      if(workspace.matrix) window.applyFilters();
+      else window.releaseReviewMatrixV28_?.();
+      if(action==='mode') container.querySelector('[data-review-action="mode:'+value+'"]')?.focus({preventScroll:true});
+      return;
+    }
+    if(action==='detailWarning' || action==='shortcut'){
+      if(action==='detailWarning') ui.filters.warning = value==='all'?'':value;
+      else if(value==='largest') ui.storeSort = ['final',-1];
+      else if(value==='eligible') ui.eligibleOnly = !ui.eligibleOnly;
+      else ui.filters.range = value;
+      if(value==='largest'){ui.matching = null;ui.storePage = 0;}
+      else adjustmentClearRecords(ui);
     }
     if(action==='product' || action==='allProducts' || action==='clearProducts'){
       const products = action==='product'?[control.dataset.value]:
@@ -24298,6 +24565,7 @@
       ui.anchor = null;
     }else if(action==='reset'){
       for(const key of Object.keys(ui.filters)) ui.filters[key] = '';
+      ui.eligibleOnly = false;
       adjustmentClearRecords(ui);
     }else if(action==='guide'){
       ui.band = value;
@@ -24318,14 +24586,6 @@
       }else ui.productPage = 0;
     }else if(action==='productPage' || action==='storePage'){
       ui[action] += Number(value);
-    }else if(action==='matrix'){
-      ui.matrix = !ui.matrix;
-      document.getElementById('view-review')?.classList.toggle('ra-matrix-closed',!ui.matrix);
-      if(ui.matrix){
-        window.applyFilters();
-        document.getElementById('reviewDataHeadV28')?.scrollIntoView({block:'start'});
-        return;
-      }
     }else if(action==='edit'){
       openEditModal(state.rows[Number(control.dataset.value)].id);
       return;
@@ -24355,7 +24615,7 @@
       adjustmentApply(ui,shown.preview);
       return;
     }else if(action==='undo'){
-      adjustmentUndo(ui);
+      adjustmentUndo(workspace);
     }else if(action==='accept'){
       adjustmentAcceptSelected(container,ui);
       return;
@@ -24380,15 +24640,17 @@
   }
 
   function mountAdjustmentWorkspace(container){
-    container.innerHTML = '<div class="ra-workspace"><div class="ra-summary"></div>'+
-      '<section aria-labelledby="ra-products-title"><div class="ra-bar ra-top">'+
+    container.innerHTML = '<div class="ra-workspace"><nav class="ra-bar ra-modes" aria-label="Review Data modes"></nav>'+
+      '<div class="ra-recent-feedback"></div><div class="ra-summary"></div>'+
+      '<section class="ra-overview" aria-labelledby="ra-products-title"><div class="ra-bar ra-top">'+
       '<h3 id="ra-products-title">Product Overview</h3>'+
       '<button class="app-btn btn-outline-app" type="button" data-review-action="collapse" aria-controls="ra-product-results">Collapse</button></div>'+
       '<div class="ra-bar ra-product-controls"><label>Cari produk<input type="search" data-review-filter="search" placeholder="PLU atau nama produk"></label>'+
       adjustmentSelect('Target status','band',[['','All statuses'],['ABOVE','Above Target'],['BELOW','Below Target'],
         ['WITHIN','Within Target'],['WARNING','Pending warning']],'')+'</div>'+
       '<div class="ra-product-results" id="ra-product-results"></div></section>'+
-      '<section aria-labelledby="ra-stores-title"><h3 id="ra-stores-title">Store Data Workspace</h3>'+
+      '<section class="ra-product-detail" aria-label="Product Review" hidden></section>'+
+      '<section class="ra-store-workspace" aria-labelledby="ra-stores-title"><h3 id="ra-stores-title">Store Data Workspace</h3>'+
       '<div class="ra-bar ra-store-filters">'+adjustmentSelect('Selected Products','scope',[['','All selected products']],'')+
       adjustmentSelect('Branch','branch',[['','All branches']],'')+
       adjustmentSelect('Range Sales','range',[['','All'],['HIGH','HIGH'],['MID','MID'],['LOW','LOW']],'')+
@@ -24401,19 +24663,19 @@
       '<div class="ra-bar ra-actions"></div><div class="ra-store-results"></div><div class="ra-bar ra-footer"></div></section>'+
       '<dialog class="ra-dialog" aria-labelledby="ra-dialog-title"><form><h3 id="ra-dialog-title">Bulk Adjustment</h3>'+
       '<p class="ra-dialog-count"></p><div class="ra-bar ra-config"><label>Adjustment Method<select name="method">'+
-      '<option value="fixed">Set Fixed Quantity</option><option value="c2">Set C2 Multiplier</option>'+
+      '<option value="fixed">Set Jumlah Pcs</option><option value="c2">Set Jumlah Karton (C2)</option>'+
       '<option value="delta">Increase / Decrease Quantity</option></select></label>'+
-      '<label>Value<input name="value" type="number" min="0" step="any" required></label>'+
-      '<label>Direction<select name="direction"><option value="reduce">Reduce Only</option>'+
-      '<option value="increase">Increase Only</option></select></label></div>'+
-      '<h4>Product Impact Preview</h4><div class="ra-preview" aria-live="polite"></div>'+
+      '<label><span class="ra-value-label">Jumlah Pcs</span><input name="value" type="number" min="0" step="any" required></label>'+
+      '<label>Direction<select name="direction"><option value="reduce">Hanya Kurangi</option>'+
+      '<option value="increase">Hanya Tambah</option></select></label></div>'+
+      '<p class="ra-c2-helper"></p><h4>Product Impact Preview</h4><div class="ra-preview" aria-live="polite"></div>'+
       '<div class="ra-bar ra-dialog-footer">'+adjustmentButton('Cancel','cancel')+
       adjustmentButton('Apply Adjustment','apply',true,true)+'</div></form></dialog></div>';
     const root = container.firstElementChild;
     root.addEventListener('click',event=>adjustmentAction(container,event));
     root.addEventListener('submit',event=>event.preventDefault());
     root.addEventListener('input',event=>{
-      const ui = adjustmentWorkspaceState();
+      const ui = adjustmentActiveState();
       if(event.target.closest('.ra-dialog')){
         ui.impactPage = 0;
         adjustmentModalPreview(container,ui);
@@ -24437,8 +24699,9 @@
     const container = document.getElementById('productReviewContainerV16');
     if(!container) return;
     if(!container.querySelector('.ra-workspace')) mountAdjustmentWorkspace(container);
-    const ui = adjustmentWorkspaceState();
-    document.getElementById('view-review')?.classList.toggle('ra-matrix-closed',!ui.matrix);
+    const ui = adjustmentActiveState();
+    const workspace = adjustmentWorkspaceState();
+    document.getElementById('view-review')?.classList.toggle('ra-matrix-closed',!workspace.matrix);
     const dialog = container.querySelector('.ra-dialog');
     if(dialog.open && ui.dialogOwner!==ui) dialog.close();
     adjustmentRender(container,ui);
@@ -24898,6 +25161,33 @@
 
   window.productReviewWorkbenchV58_ = {
     render: renderReviewWorkbench,
+    recentCell: function(id){
+      const change = adjustmentWorkspaceState().recent?.entries.get(String(id));
+      return change ? adjustmentRecentText(change) : '';
+    },
+    matrixJump: function(){return adjustmentWorkspaceState().jump;},
+    finishMatrixJump: function(){adjustmentWorkspaceState().jump = null;},
+    recordManual: function(row,previous,next,product){
+      const workspace = adjustmentWorkspaceState();
+      workspace.undo = null;
+      const impacts = product ? new Map([[product.plu,{product,delta:next-previous}]]) : new Map();
+      adjustmentRecordRecent([{id:String(row.id),row,previous,next}],impacts);
+      if(workspace.matrix) workspace.jump = workspace.recent.first;
+    },
+    recordExternal: function(changes, products){
+      const workspace = adjustmentWorkspaceState();
+      const impacts = new Map();
+      for(const {row,previous,next} of changes){
+        const product = products[String(row.plu).trim()];
+        if(!product) continue;
+        const impact = impacts.get(product.plu) || {product,delta:0};
+        impact.delta += next-previous;
+        impacts.set(product.plu,impact);
+      }
+      workspace.undo = null;
+      adjustmentRecordRecent(changes,impacts);
+      if(workspace.matrix) workspace.jump = workspace.recent.first;
+    },
     matrixOpen: function(){return !!adjustmentWorkspaceState().matrix;},
     openMatrix: function(){adjustmentWorkspaceState().matrix = true;},
     renderHtml: buildReviewWorkbenchHtml,
