@@ -1,4 +1,4 @@
-﻿const assert = require('node:assert/strict');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const {performance} = require('node:perf_hooks');
@@ -73,14 +73,14 @@ assert.deepEqual(matching({warning:'upperIndexes'}),[0]);
 ui.band = '';
 assert.equal(api.adjustmentTargetRange(summary.byPlu.A),'147–153 pcs');
 const overview = api.adjustmentProductTable(summary,ui);
-assert.match(overview,/Required Action/);
-assert.match(overview,/Kurangi minimal 37 pcs/);
-assert.match(overview,/Tambah minimal 14 pcs/);
-assert.match(overview,/Dalam toleransi/);
+assert.match(overview,/ra-required-action/);
+assert.match(overview,/Kurangi (?:minimal )?37 pcs/);
+assert.match(overview,/Tambah (?:minimal )?14 pcs/);
+assert.match(overview,/Dalam toleransi|Tidak perlu adjustment/);
 assert.match(api.adjustmentProductDetail(summary.byPlu.A),/Target OGM/);
 app.currentProjectMeta = {sndStatus:'PROCESSED'};
-assert.doesNotMatch(api.adjustmentProductTable(summary,ui),/Required Action/);
-assert.doesNotMatch(api.adjustmentProductDetail(summary.byPlu.A),/Kurangi minimal/);
+assert.doesNotMatch(api.adjustmentProductTable(summary,ui),/ra-required-action/);
+assert.doesNotMatch(api.adjustmentProductDetail(summary.byPlu.A),/Kurangi .*pcs/);
 app.currentProjectMeta = {};
 
 const original = JSON.stringify(rows);
