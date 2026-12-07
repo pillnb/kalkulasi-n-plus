@@ -24983,7 +24983,7 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       const tw=add(wb,'Target',targetRows);ps.forEach((p,i)=>put(tw,7+i,6+2*branches.length,`SUM(${col(6+branches.length)}${8+i}:${col(5+2*branches.length)}${8+i})`,sum([...p.branches.values()].map(x=>num(x.ogm)))));
       const identity=['Range sales','Jenis','Type','SPD','HK','Tanggal_buka','Kd Branch','Kd Store','Nama Store'];
       const labels=['Deskripsi','Deviasi','Gap','Target OGM','Total qty toko titip','Total qty toko reguler','C2','Max qty N+','Min qty N+'];
-      const header=(double=false)=>{const rows=[['Edit hanya ALL; sort seluruh baris.']];rows[0][9]=double?'SEBELUM ADJUST':'N+ FINAL — EDIT DI SINI';if(double)rows[0][10+n]='SETELAH ADJUST';labels.forEach(l=>{const a=Array(9+(double?2*n+1:n)).fill('');a[8]=l;rows.push(a);});rows.push([...identity,...ps.map(p=>p.p),...(double?['',...ps.map(p=>p.p)]:['AREA TOKO','STORE KEY — jangan diubah'])]);return rows;};
+      const header=(double=false)=>{const rows=[['Ubah N+ Final di ALL. NAS, TITIP, dan RESUME BRANCH mengikuti otomatis. Jika mengurutkan, urutkan seluruh baris.']];rows[0][9]=double?'SEBELUM ADJUST':'N+ FINAL — EDIT DI SINI';if(double)rows[0][10+n]='SETELAH ADJUST';labels.forEach(l=>{const a=Array(9+(double?2*n+1:n)).fill('');a[8]=l;rows.push(a);});rows.push([...identity,...ps.map(p=>p.p),...(double?['',...ps.map(p=>p.p)]:['AREA TOKO','STORE KEY — jangan diubah'])]);return rows;};
       const idrow=(s,period=false)=>[s.base.rangeSales||'',s.base.jenis||'',s.base.type||'',s.base.spd??'',s.base.hk??'',period?s.period:s.base.tanggalBuka||'',s.b,s.s,s.base.namaStore||''];
       report('Membuat sheet ALL');
       const ar=header();ss.forEach(s=>ar.push([...idrow(s),...ps.map(p=>{const x=s.items.get(p.p);return x&&!x.wh?x.q:null;}),s.a,storeKey(s.b,s.s)]));
@@ -24996,7 +24996,7 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
         const subset=ss.filter(s=>s.a===a), rows=header(true);rows[10][5]='Periode Setting';rows[10].push('Lookup row (formula)');
         subset.forEach(s=>rows.push([...idrow(s,true),...ps.map(p=>{const x=s.items.get(p.p);return x&&!x.wh?num(x.r.nCalculated):null;}),'',...ps.map(p=>{const x=s.items.get(p.p);return x&&!x.wh?x.q:null;}),0]));
         const ws=add(wb,name,rows);areaSheets[name]={ws,subset,end:rows.length};
-        const lookupCol=col(10+2*n);subset.forEach((s,i)=>{const rr=12+i,k=storeKey(s.b,s.s),pos=posByKey.get(k);put(ws,H+i,10+2*n,`MATCH("${k.replace(/"/g,'""')}",ALL!${range('$'+col(10+n))},0)`,pos);ps.forEach((p,j)=>{const x=s.items.get(p.p);if(!x||x.wh)return;const ac=col(9+j);put(ws,H+i,10+n+j,`INDEX(ALL!${range(ac)},$${lookupCol}${rr})`,x.q);});});ws['!cols'][10+2*n]={hidden:true};
+        const lookupCol=col(10+2*n);subset.forEach((s,i)=>{const rr=12+i,k=storeKey(s.b,s.s),pos=posByKey.get(k);put(ws,H+i,10+2*n,`MATCH("${k.replace(/[~*?]/g,'~$&').replace(/"/g,'""')}",ALL!${range('$'+col(10+n))},0)`,pos);ps.forEach((p,j)=>{const x=s.items.get(p.p);if(!x||x.wh)return;put(ws,H+i,10+n+j,`INDEX(ALL!$J$12:$${col(8+n)}$${end},$${lookupCol}${rr},_SYSTEM_META!$${col(8+j)}$2)`,x.q);});});ws['!cols'][10+2*n]={hidden:true};
       }
       function summary(ws,subset,offset,initial,areaName){
         ps.forEach((p,j)=>{const c=col(offset+j), last=11+subset.length,rg=range(c,12,last), tr=8+j, tc=col(6+2*branches.length);
@@ -25024,7 +25024,14 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       lines.forEach(l=>{ps.forEach((p,j)=>{const c=col(10+n+j),o=areaSheets[l.name];put(rw,l.r,1+j,`SUMIF(${l.name}!${range('$G',12,o.end)},$A${l.r+1},${l.name}!${range(c,12,o.end)})`,resume[l.r][1+j]);});put(rw,l.r,n+1,`SUM(B${l.r+1}:${col(n)}${l.r+1})`,sum(resume[l.r].slice(1,n+1)));});
       ps.forEach((p,j)=>put(rw,grand,j+1,`SUM(${lines.map(l=>col(j+1)+(l.r+1)).join(',')})`,resume[grand][j+1]));put(rw,grand,n+1,`SUM(B${grand+1}:${col(n)}${grand+1})`,sum(resume[grand].slice(1,n+1)));
       // Baseline is independent of editable cells. All immutable keys checked on import.
-      add(wb,'_SYSTEM_META',[[VERSION,signature(),new Date().toISOString()],['Branch','Store','PLU','RecordID','Export N+','WH','Area'],...[...d.records.values()].map(x=>[x.b,x.s,x.p,x.id,x.q,x.wh?1:0,x.a])],true);
+      // Resolve each PLU column once, shared across NAS and TITIP store formulas.
+      const system=add(wb,'_SYSTEM_META',[[VERSION,signature(),new Date().toISOString()],
+        ['Branch','Store','PLU','RecordID','Export N+','WH','Area','',...ps.map(p=>p.p)],
+        ...[...d.records.values()].map(x=>[x.b,x.s,x.p,x.id,x.q,x.wh?1:0,x.a])],true);
+      ps.forEach((p,j)=>{
+        const literal=p.p.replace(/[~*?]/g,'~$&').replace(/"/g,'""');
+        put(system,1,8+j,`MATCH("${literal}",ALL!$J$11:$${col(8+n)}$11,0)`,j+1);
+      });
       wb.Workbook.CalcPr={calcMode:'auto',fullCalcOnLoad:true,forceFullCalc:true};
       return wb;
     }
