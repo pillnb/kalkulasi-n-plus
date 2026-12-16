@@ -5,15 +5,112 @@ const {performance} = require('node:perf_hooks');
 const {loadFrontend} = require('./lib/load-frontend.cjs');
 
 const html = fs.readFileSync('Index.html','utf8');
+const toolbarCssStart = html.indexOf('/* action toolbar */');
+const toolbarCssEnd = html.indexOf('/* review-accept row */',toolbarCssStart);
+assert.ok(toolbarCssStart >= 0 && toolbarCssEnd > toolbarCssStart);
+const toolbarCss = html.slice(toolbarCssStart,toolbarCssEnd);
+assert.match(toolbarCss,/\.ra-actions \[role=status\]\{[^}]*flex:1 1 100%/,
+  'The Review Data status must occupy its own toolbar row');
+assert.match(toolbarCss,/\.ra-actions \[role=status\]\{[^}]*min-width:0/,
+  'The Review Data status must be allowed to shrink within its container');
+assert.match(toolbarCss,/\.ra-actions \[role=status\]\{[^}]*white-space:normal/,
+  'The Review Data status must wrap long text instead of overflowing');
+assert.match(toolbarCss,/\.ra-actions \[role=status\]\{[^}]*overflow-wrap:anywhere/,
+  'Long unbroken status text must remain inside the Review Data toolbar');
+assert.match(html,/\.ra-stores td\.ra-empty\{[^}]*text-align:center/,
+  'The no-product-selected message in the store table must be centered');
+const adjustmentRenderStart = html.indexOf('function adjustmentRender(container, ui){');
+const adjustmentActionsStart = html.indexOf('function adjustmentRenderActions(container, ui, matchingCount, pendingProducts){',adjustmentRenderStart);
+assert.ok(adjustmentRenderStart >= 0 && adjustmentActionsStart > adjustmentRenderStart);
+assert.doesNotMatch(
+  html.slice(adjustmentRenderStart,adjustmentActionsStart),
+  /Daftar produk dan perhitungan bulk akan tersedia setelah seluruh data termuat/,
+  'The Review Data product list must not be hidden while historical products are loading'
+);
+const productSelectionStart = html.indexOf('async function adjustmentSelectProducts(container, ui, products, checked){');
+const productSelectionEnd = html.indexOf('\n  async function adjustmentAcceptSelected',productSelectionStart);
+assert.ok(productSelectionStart >= 0 && productSelectionEnd > productSelectionStart);
+const productSelectionSource = html.slice(productSelectionStart,productSelectionEnd);
+assert.ok(
+  productSelectionSource.indexOf('if(checked) products.forEach(plu=>ui.products.add(plu))') <
+    productSelectionSource.indexOf('const results=await Promise.all(loads)'),
+  'Products must become selected before historical records finish loading'
+);
+assert.match(productSelectionSource,/ui\.loadingProducts\.add\(plu\)/);
+assert.doesNotMatch(productSelectionSource,/if\(ui\.loading\) return/);
+const allRecordsStart = html.indexOf("function adjustmentRenderActions");
+const allRecordsActionStart = html.indexOf("if(action==='record' || action==='allRecords')", allRecordsStart);
+assert.ok(allRecordsStart >= 0 && allRecordsActionStart > allRecordsStart);
+assert.doesNotMatch(
+  html.slice(allRecordsStart,allRecordsActionStart),
+  /adjustmentButton\('Pilih semua record hasil filter','allRecords',busy \|\| !matchingCount \|\| !matrixReady\)/,
+  'Pilih semua record hasil filter must not be disabled while historical Matrix is still loading'
+);
+const allRecordsActionEnd = html.indexOf("\n    }else if(action==='clearRecords')",allRecordsActionStart);
+const allRecordsActionSource = html.slice(allRecordsActionStart,allRecordsActionEnd);
+assert.doesNotMatch(allRecordsActionSource,/Tunggu sampai seluruh produk historis selesai dimuat/,
+  'Pilih semua record may select currently loaded matches without waiting for the full Matrix');
+const excelPreviewStart = html.indexOf("async function preview(container,result,job)");
+const excelPreviewEnd = html.indexOf("\n    function applyImport(ui,changes,products)",excelPreviewStart);
+assert.ok(excelPreviewStart >= 0 && excelPreviewEnd > excelPreviewStart);
+const excelPreviewSource = html.slice(excelPreviewStart,excelPreviewEnd);
+assert.match(excelPreviewSource,/excel-review-preview-dialog/,
+  'The upload review preview must use the modern themed dialog');
+assert.match(excelPreviewSource,/excel-preview-metrics/,
+  'The upload review preview must show a modern summary metric row');
+assert.match(excelPreviewSource,/Dampak per produk/,
+  'The upload review preview must show a clear per-product impact section');
 const context = loadFrontend(html.replace('  window.productReviewWorkbenchV58_ = {',
   `  window.adjustmentTest = {adjustmentWorkspaceState, adjustmentMatchingRows,
     adjustmentProductRows, adjustmentStoreTable, adjustmentPreview, adjustmentApply,
-    adjustmentUndo, adjustmentClearRecords, adjustmentProductTable, adjustmentProductDetail, adjustmentTargetRange, adjustmentFeedback};
+    adjustmentUndo, adjustmentClearRecords, adjustmentProductTable, adjustmentProductDetail,
+    adjustmentSelectedProductDetails, adjustmentTargetRange, adjustmentFeedback};
   window.productReviewWorkbenchV58_ = {`));
+context.setTimeout = (callback,delay) =>
+  delay ? global.setTimeout(callback,delay) : queueMicrotask(callback);
+context.clearTimeout = timer => global.clearTimeout(timer);
 const app = vm.runInContext('state',context);
 const api = context.adjustmentTest;
 const review = context.productReviewBoardV57_;
 context.showStatus = () => {};
+app.activeViewV76 = 'review';
+const originalGetElementById = context.document.getElementById;
+const staleEmptyState = {
+  textContent:'Belum ada hasil kalkulasi.',
+  classList:{add(){}},
+  setAttribute(){},
+  innerHTML:''
+};
+const activeView = {querySelectorAll:()=>[staleEmptyState]};
+context.document.getElementById = id => id === 'view-calculation' ? activeView : null;
+const loadingToken = context.dashboardDataLoadingV100_.begin('review');
+assert.match(context.emptyState('Belum ada data','Hasil kosong'),/Loading data\.\.\./,
+  'Starting a data request must make visible empty states loading-aware');
+assert.match(context.emptyState('Belum ada data','Hasil kosong'),/Loading data\.\.\./,
+  'An active data request must keep empty states in other tabs from claiming there is no data');
+const allSummary = {innerHTML:''};
+const classificationTable = {innerHTML:''};
+context.document.getElementById = id => {
+ if (id === 'allSummaryPanel') return allSummary;
+ if (id === 'classificationTableContainer') return classificationTable;
+ return null;
+};
+context.renderAllSummaryPanel();
+assert.match(allSummary.innerHTML,/Loading data\.\.\./,
+  'Consolidation must use the shared loading state while its rows are being hydrated');
+context.loadClassificationTable();
+assert.match(classificationTable.innerHTML,/Loading data\.\.\./,
+ 'Classification must not show a false empty state while project rows are loading');
+context.dashboardDataLoadingV100_.end(loadingToken);
+assert.match(context.emptyState('Belum ada data','Hasil kosong'),/Belum ada data/,
+  'A genuinely empty result can be shown after its request finishes');
+context.renderAllSummaryPanel();
+assert.match(allSummary.innerHTML,/Belum ada hasil kalkulasi/,
+  'Consolidation must restore its true empty state after loading finishes');
+context.loadClassificationTable();
+assert.match(classificationTable.innerHTML,/Belum ada classification/,
+ 'Classification must restore its true empty state after loading finishes');
+context.document.getElementById = originalGetElementById;
 let refreshes = 0;
 context.refreshReviewMutationV44_ = () => { refreshes++; review.invalidate(); };
 
@@ -78,6 +175,17 @@ assert.match(overview,/Kurangi (?:minimal )?37 pcs/);
 assert.match(overview,/Tambah (?:minimal )?14 pcs/);
 assert.match(overview,/Dalam toleransi|Tidak perlu adjustment/);
 assert.match(api.adjustmentProductDetail(summary.byPlu.A),/Target OGM/);
+ui.products.clear();
+ui.products.add('A').add('B');
+ui.activeProduct='B';
+const selectedProductDetails=api.adjustmentSelectedProductDetails(summary,ui);
+assert.match(selectedProductDetails,/2 produk dipilih/);
+assert.match(selectedProductDetails,/Product A/);
+assert.match(selectedProductDetails,/Product B/);
+assert.match(selectedProductDetails,/studio-selected-product-card[^"]*\bis-active\b/);
+ui.products.clear();
+ui.products.add('A');
+assert.match(api.adjustmentSelectedProductDetails(summary,ui),/Product A/);
 app.currentProjectMeta = {sndStatus:'PROCESSED'};
 assert.doesNotMatch(api.adjustmentProductTable(summary,ui),/ra-required-action/);
 assert.doesNotMatch(api.adjustmentProductDetail(summary.byPlu.A),/Kurangi .*pcs/);
@@ -133,6 +241,16 @@ assert.equal(rows[0].nFinal,50,'Undo stops at a Save boundary');
 app.currentProjectId = 'OTHER-PROJECT';
 assert.equal(api.adjustmentWorkspaceState().selected.size,0);
 assert.equal(api.adjustmentWorkspaceState().undo,undefined);
+app.currentProjectId = 'LAZY-PRODUCTS';
+app.historicalLazyV88 = {
+  active:true,projectId:'LAZY-PRODUCTS',loadedPlus:{},
+  products:[{plu:'P1',product:'Spreadsheet Product',band:'WITHIN',reviewState:'PENDING'}]
+};
+review.invalidate();
+const lazySummary = review.buildSummary();
+assert.equal(context.historicalMatrixV98_.ready(),false,'Fixture represents products not yet fully loaded');
+assert.equal(lazySummary.products.length,1,'Spreadsheet product metadata stays visible during lazy loading');
+assert.equal(lazySummary.products[0].product,'Spreadsheet Product');
 console.log('PASS: Review filters, per-product impact, adjustment methods, direction guards, exclusion visibility, shared mutations, safe undo and project isolation.');
 
 if(process.argv.includes('--scale')){
@@ -179,15 +297,79 @@ async function checkHistoricalLoading(){
   const plus = Array.from({length:17},(_,index)=>String(index+1));
   await context.historicalMatrixV98_.ensureProducts(plus);
   assert.deepEqual(calls.map(call=>call.plus.length),[8,8,1]);
-  assert.deepEqual(calls.map(call=>call.cache),[true,true,false]);
+  assert.deepEqual(calls.map(call=>call.cache),[true,false,false]);
   assert.equal(Object.keys(app.historicalLazyV88.loadedPlus).length,17);
   await context.historicalMatrixV98_.ensureProducts(plus);
   assert.equal(calls.length,3,'Already loaded products bypass Apps Script');
 
+  app.currentProjectId = 'MATRIX-FALLBACK';
+  app.historicalLazyV88 = {
+    active:true,projectId:'MATRIX-FALLBACK',loadedPlus:{},loadingPlus:{},
+    products:[{plu:'FALLBACK',recordCount:2}],originalById:Object.create(null)
+  };
+  app.rows=[];
+  app.branchRows={};
+  app.branches={};
+  context.callServer=async()=>({success:true,records:[],count:0});
+  const originalEnsureProduct=context.historicalLoadV88_.ensureProduct;
+  context.historicalLoadV88_.ensureProduct=async plu=>{
+    if(app.historicalLazyV88.loadedPlus[plu])return true;
+    app.rows.push(row('FALLBACK-1',plu,10,2));
+    app.historicalLazyV88.loadedPlus[plu]=true;
+  };
+  await context.historicalMatrixV98_.ensureProducts(['FALLBACK']);
+  assert.equal(app.rows.length,1,
+    'A successful Matrix response with no rows must fall back when product metadata promises records');
+  assert.equal(app.historicalLazyV88.loadedPlus.FALLBACK,true,
+    'Fallback detail loader must mark the product as loaded');
+  context.historicalLoadV88_.ensureProduct=originalEnsureProduct;
+
+  let retryCount = 0;
+  context.callServer = async () => {
+    retryCount++;
+    if(retryCount===1)throw new Error('Temporary batch failure');
+    return {success:true,records:[]};
+  };
+  await context.historicalMatrixV98_.ensureProducts(['RETRY']);
+  assert.equal(retryCount,2,'A failed batch is retried once');
+  assert.equal(app.historicalLazyV88.loadedPlus.RETRY,true);
+
+  app.currentProjectId = 'CONCURRENT';
+  app.historicalLazyV88 = {
+    active:true,projectId:'CONCURRENT',loadedPlus:{},products:
+      Array.from({length:25},(_,index)=>({plu:'P'+index})),originalById:Object.create(null)
+  };
+  app.rows=[];
+  app.branchRows={};
+  app.branches={};
+  let active=0,maxActive=0;
+  const parallelCalls=[];
+  context.callServer = async (name,args) => {
+    active++;
+    maxActive=Math.max(maxActive,active);
+    parallelCalls.push({plus:Array.from(args[1]),cache:args[2],activeAtStart:active});
+    await new Promise(resolve=>global.setTimeout(resolve,2));
+    active--;
+    return {success:true,plus:Array.from(args[1]),records:[],count:0};
+  };
+  const all=context.historicalMatrixV98_.ensureAll();
+  assert.strictEqual(context.historicalMatrixV98_.ensureAll(),all,
+    'Concurrent ensureAll callers share one in-flight promise');
+  await all;
+  assert.ok(maxActive<=3,'Apps Script batch concurrency must not exceed three');
+  assert.deepEqual(parallelCalls.map(call=>call.cache),[true,false,false,false],
+    'The cache-warming batch runs alone before parallel batches');
+  assert.equal(parallelCalls[0].activeAtStart,1,
+    'The first batch must warm the cache before parallel batches start');
+  assert.equal(context.historicalMatrixV98_.ready(),true);
+
+  app.currentProjectId = 'HISTORICAL';
+  app.historicalLazyV88 = {active:true,projectId:'HISTORICAL',loadedPlus:{},products:[]};
   let resolve;
   const original = app.historicalLazyV88;
   context.callServer = () => new Promise(done=>{resolve=done;});
   const inFlight = context.historicalMatrixV98_.ensureProducts(['18','19']);
+  await new Promise(resolve=>setImmediate(resolve));
   app.currentProjectId = 'NEXT-PROJECT';
   resolve({success:true,records:[]});
   await assert.rejects(inFlight,/Project aktif berubah/);

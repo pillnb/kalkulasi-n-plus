@@ -267,7 +267,10 @@ async function main() {
   assert.equal(external.errors.length, 0);
   assert.equal(external.document.getElementById('sp65Pct').textContent, '100%');
   assert.match(external.document.getElementById('sp65Message').textContent, /file project terpisah/);
-  assert.match(external.document.getElementById('sp65Message').textContent, /PROJECT_FILE/);
+  assert.doesNotMatch(external.document.getElementById('sp65Message').textContent, /https?:\/\//,
+    'Save popup must not render a raw spreadsheet URL');
+  assert.match(external.document.getElementById('sp65Action').innerHTML, /Buka spreadsheet project/,
+    'Save popup must show a clean spreadsheet action link');
   assert.match(external.document.getElementById('sp65Stage').textContent, /NPLUS_SIMPLE_V78/);
   assert.match(external.document.getElementById('statusAlert').innerHTML, /Buka spreadsheet project/);
 

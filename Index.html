@@ -5101,6 +5101,23 @@
         .save-progress-v65.failed .sp65-pct { color: #b4232d; }
         .save-progress-v65.complete .sp65-pct { color: #16834a; }
         .sp65-copy { min-width: 0; flex: 1; }
+        .sp65-action { margin-top: 7px; }
+        .sp65-action a {
+          display: inline-flex;
+          align-items: center;
+          max-width: 100%;
+          min-height: 28px;
+          padding: 5px 9px;
+          border: 1px solid #b9d3ef;
+          border-radius: 8px;
+          background: #eef5fd;
+          color: #0054a6;
+          font-size: 9px;
+          font-weight: 900;
+          text-decoration: none;
+          white-space: nowrap;
+        }
+        .sp65-action a:hover { background: #dfeeff; border-color: #89b8e7; }
         .sp65-message {
           font-size: 10px;
           font-weight: 800;
@@ -5560,6 +5577,50 @@
   .ra-dialog .ra-preview > :is(p,ul).ra-warning {padding:8px 10px;border-radius:7px;background:var(--ra-status-fill);border-left:3px solid var(--ra-status-edge)}
   .ra-dialog .ra-preview > ul.ra-warning {padding-left:27px}
   .ra-workspace .ra-dialog-footer {position:sticky;bottom:0;z-index:2;justify-content:flex-end;margin:12px 0 0;padding:10px 16px;border-top:1px solid var(--line);background:var(--surface)}
+  /* ---- Excel review upload preview: modern dashboard dialog ---- */
+  html body #view-review .ra-dialog.excel-review-preview-dialog{width:min(920px,calc(100vw - 32px));max-height:min(860px,calc(100vh - 32px));overflow:hidden;border:1px solid #dfe7f1;border-radius:18px;padding:0;background:#fff;box-shadow:0 24px 70px rgba(15,35,65,.24)}
+  .excel-review-preview-dialog .excel-preview-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:18px 20px;border-bottom:1px solid #e8edf4;background:linear-gradient(135deg,#eef5fd 0%,#fff 74%)}
+  .excel-review-preview-dialog .excel-preview-title{display:flex;align-items:center;gap:11px;min-width:0}
+  .excel-review-preview-dialog .excel-preview-icon{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:12px;background:#dbeafe;color:#0054a6;font-family:bootstrap-icons;font-size:20px}
+  .excel-review-preview-dialog .excel-preview-title h3{margin:0!important;font-size:17px;color:#172b46}
+  .excel-review-preview-dialog .excel-preview-title p{margin:3px 0 0;font-size:11px;color:#64748b}
+  .excel-review-preview-dialog .excel-preview-close{display:grid;place-items:center;width:34px;height:34px;border:1px solid #dfe7f1;border-radius:10px;background:#fff;color:#64748b;font-size:20px;line-height:1;cursor:pointer}
+  .excel-review-preview-dialog .excel-preview-close:hover{border-color:#b8c7db;background:#f8fafc;color:#172b46}
+  .excel-review-preview-dialog .excel-preview-body{max-height:calc(min(860px,100vh - 32px) - 142px);overflow:auto;padding:16px 20px}
+  .excel-review-preview-dialog .excel-preview-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+  .excel-review-preview-dialog .excel-preview-metric{position:relative;display:flex;flex-direction:column;gap:3px;min-height:68px;padding:11px 13px;border:1px solid #e3e9f2;border-radius:12px;background:#f8fafc}
+  .excel-review-preview-dialog .excel-preview-metric.primary{border-color:#cfe0fa;background:linear-gradient(135deg,#eef5fd,#fff)}
+  .excel-review-preview-dialog .excel-preview-metric.warning{border-color:#ecdca7;background:#fffaf0}
+  .excel-review-preview-dialog .excel-preview-metric span{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#64748b}
+  .excel-review-preview-dialog .excel-preview-metric strong{font-size:20px;color:#172b46;line-height:1.15}
+  .excel-review-preview-dialog .excel-preview-notice{display:flex;gap:9px;align-items:flex-start;margin:0 0 12px;padding:10px 12px;border:1px solid #eedaa0;border-radius:10px;background:#fffaf0;color:#745400;font-size:11px;line-height:1.45}
+  .excel-review-preview-dialog .excel-preview-notice i{font-size:15px}
+  .excel-review-preview-dialog .excel-preview-section{margin-top:12px;border:1px solid #e3e9f2;border-radius:12px;background:#fff;overflow:hidden}
+  .excel-review-preview-dialog .excel-preview-section:first-child{margin-top:0}
+  .excel-review-preview-dialog .excel-preview-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid #edf1f6;background:#f8fafc}
+  .excel-review-preview-dialog .excel-preview-section-head strong{font-size:12px;color:#26384f}
+  .excel-review-preview-dialog .excel-preview-section-head span{font-size:10px;color:#64748b}
+  .excel-review-preview-dialog .excel-preview-table-wrap{max-height:230px;overflow:auto}
+  .excel-review-preview-dialog table{width:100%;border-collapse:collapse;font-size:11px}
+  .excel-review-preview-dialog th{position:sticky;top:0;z-index:1;padding:8px 10px;border-bottom:1px solid #dde5ef;background:#f2f6fa;color:#4a5a70;text-align:left;font-weight:800;white-space:nowrap}
+  .excel-review-preview-dialog td{padding:8px 10px;border-bottom:1px solid #edf1f6;color:#334155;vertical-align:middle}
+  .excel-review-preview-dialog tbody tr:last-child td{border-bottom:0}
+  .excel-review-preview-dialog tbody tr:nth-child(even){background:#fafcff}
+  .excel-review-preview-dialog .excel-preview-table-wrap .ra-num{text-align:right;font-variant-numeric:tabular-nums}
+  .excel-review-preview-dialog .excel-preview-conflict select{width:100%;min-height:38px;border:1px solid #cbd7e6;border-radius:9px;background:#fff;color:#26384f;font-size:11px;padding:7px 9px}
+  .excel-review-preview-dialog .excel-preview-conflict select:focus{outline:2px solid #dbeafe;border-color:#0054a6}
+  .excel-review-preview-dialog .excel-preview-pagination{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:9px 12px;border-top:1px solid #edf1f6;background:#fff;color:#64748b;font-size:10px}
+  .excel-review-preview-dialog .excel-preview-pagination .app-btn{min-height:32px;padding:5px 9px;border-radius:8px}
+  .excel-review-preview-dialog .excel-preview-footer{position:sticky;bottom:0;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid #e8edf4;background:#fff}
+  .excel-review-preview-dialog .excel-preview-footer .app-btn{min-height:38px;border-radius:10px;font-size:12px;font-weight:800}
+  .excel-review-preview-dialog .excel-preview-footer [data-cancel]{border:1px solid #dfe7f1;color:#475569}
+  .excel-review-preview-dialog .excel-preview-footer [data-apply]{border:0;background:linear-gradient(135deg,#0054a6,#003b79);color:#fff;box-shadow:0 5px 12px -6px #0054a6}
+  @media(max-width:680px){
+    html body #view-review .ra-dialog.excel-review-preview-dialog{width:calc(100vw - 16px);max-height:calc(100vh - 16px)}
+    .excel-review-preview-dialog .excel-preview-head,.excel-review-preview-dialog .excel-preview-body,.excel-review-preview-dialog .excel-preview-footer{padding-left:12px;padding-right:12px}
+    .excel-review-preview-dialog .excel-preview-metrics{grid-template-columns:1fr}
+    .excel-review-preview-dialog .excel-preview-table-wrap{max-height:190px}
+  }
   #productReviewContainerV16:has(.ra-workspace) {display:block!important;max-height:none;overflow:visible}
   #productReviewSectionV28:has(.ra-workspace) {border:0;border-radius:0;overflow:visible;background:transparent}
   #productReviewSectionV28:has(.ra-workspace) .product-review-body-v28 {padding:0}
@@ -5577,6 +5638,8 @@
     .ra-workspace .ra-store-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
     .ra-workspace .ra-actions [role=status] {flex-basis:100%}
     .ra-workspace :is([data-review-action=bulk],[data-review-action=undo] + [data-review-action=accept]) {margin-left:0}
+    #view-review .studio-selected-products-grid{grid-template-columns:minmax(0,1fr);max-height:360px}
+    #view-review .studio-selected-product-card .ra-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
   }
 </style>
 <style id="reviewStudio2026">
@@ -5626,14 +5689,347 @@
 #view-review .studio-impact-title{font-size:13px;font-weight:650;margin-bottom:5px}
 #view-review .studio-muted{color:#64748b;font-size:11px;margin:5px 0}
 #view-review .studio-store-scope,#view-review .studio-matrix-scope{font-size:12px;color:#526277;padding:7px 10px;margin:0 0 8px;border-left:3px solid #0054a6;background:#f5f8fc;overflow-wrap:anywhere}
-#view-review .studio-active-detail{margin-top:8px;border-top:1px solid #e2e7ed;padding-top:7px}
-#view-review .studio-active-detail>summary{cursor:pointer;color:#0054a6;font-size:12px;font-weight:600}
+#view-review .studio-selected-products{min-width:0}
+#view-review .studio-selected-products-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+#view-review .studio-selected-products-head h3{margin:0;color:#1f2d3d;font-size:14px}
+#view-review .studio-selected-products-head span{color:#64748b;font-size:11px}
+#view-review .studio-selected-products-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:10px;max-height:430px;overflow:auto;padding:2px 5px 2px 2px}
+#view-review .studio-selected-product-card{min-width:0;padding:12px;border:1px solid #e1e7ef;border-left:3px solid #94a3b8;border-radius:12px;background:linear-gradient(145deg,#fff,#f8fafc);box-shadow:0 2px 8px rgba(20,35,60,.05)}
+#view-review .studio-selected-product-card.ra-above{border-left-color:#c5303e}
+#view-review .studio-selected-product-card.ra-below{border-left-color:#c28a12}
+#view-review .studio-selected-product-card.ra-within{border-left-color:#16834a}
+#view-review .studio-selected-product-card.is-active{box-shadow:0 0 0 2px rgba(0,84,166,.14),0 3px 10px rgba(20,35,60,.07)}
+#view-review .studio-selected-product-card h3{margin:0 0 8px;color:#1f2d3d;font-size:13px;line-height:1.4}
+#view-review .studio-selected-product-card .ra-metrics{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:0}
+#view-review .studio-selected-product-card .ra-metrics>div{padding:7px 8px}
+#view-review .studio-selected-product-card .ra-metrics span{font-size:10px}
+#view-review .studio-selected-product-card .ra-metrics strong{font-size:14px;overflow-wrap:anywhere}
+#view-review .studio-selected-product-card .studio-goal{margin:8px 0 0;padding:8px 10px}
+#view-review .studio-selected-product-card .ra-bar{margin-bottom:0}
 #view-review #filterPlu[hidden]{display:none!important}
 #view-review .studio-impact-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:12px 0}
 #view-review .studio-impact-grid small{color:#64748b;font-size:10px}#view-review .studio-impact-grid strong{font-size:20px;font-weight:650;display:block;font-variant-numeric:tabular-nums}
 #view-review .studio-impact-foot,#view-review .studio-result-line{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #e9edf3;font-size:12px}
 #view-review .studio-result-line{background:#eff6ff;border:0;padding:9px;border-radius:6px;color:#0054a6}
 @media(max-width:720px){#view-review .ra-dialog .ra-config,#view-review .studio-impact-grid{grid-template-columns:1fr 1fr}}
+</style>
+<style id="reviewUxV100">
+/* ============================================================
+   Review Data UX v100 — presentation-only layer
+   Scope: html body #view-review. No IDs, handlers, or data logic changed.
+   ============================================================ */
+html body #view-review{--rx-top:76px;--rx-line:#e3e8ef;--rx-soft:#f7f9fc}
+
+
+/* ---- 0. Page toolbar: title + action buttons ---- */
+html body #view-review .view-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px;padding-bottom:14px;margin-bottom:12px}
+html body #view-review .view-toolbar>div:first-child{min-width:0;flex:0 1 auto}
+@media (min-width:901px){html body #view-review .view-toolbar>div:first-child{flex:1 1 280px}}
+@media (max-width:900px){html body #view-review .view-toolbar{align-items:stretch;gap:10px}html body #view-review .view-toolbar>div:last-child{justify-content:flex-start}}
+html body #view-review .view-toolbar-title{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:800;letter-spacing:-.02em;color:#1f2d3d}
+html body #view-review .view-toolbar-title>i{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#eef5fd;color:#0054a6;font-size:17px}
+html body #view-review .view-toolbar-sub{margin:4px 0 0 44px;font-size:12px;line-height:1.45;color:#64748b}
+html body #view-review .view-toolbar>div:last-child{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+html body #view-review .view-toolbar .app-btn{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:7px 15px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap;transition:transform .12s,box-shadow .12s,background .12s,border-color .12s,color .12s}
+html body #view-review .view-toolbar .app-btn i{font-size:14px}
+/* Save: soft green */
+html body #view-review .view-toolbar #btnSaveFromReview{border:1px solid #cdeadb;background:#eaf7f0;color:#157347;box-shadow:none}
+html body #view-review .view-toolbar #btnSaveFromReview:hover:not(:disabled){background:#157347;border-color:#157347;color:#fff}
+/* Finalization: the main action */
+html body #view-review .view-toolbar #btnFinalizeFromReview{border:0;background:linear-gradient(135deg,#0a66c2,#0054a6);color:#fff;box-shadow:0 5px 12px -5px rgba(0,84,166,.75)}
+html body #view-review .view-toolbar #btnFinalizeFromReview:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.08)}
+/* Export + Rules: quiet */
+html body #view-review .view-toolbar #btnDownloadFromReview{border:1px solid #dbe3ee;background:#fff;color:#334155;box-shadow:none}
+html body #view-review .view-toolbar #btnDownloadFromReview::after{font-family:bootstrap-icons;font-weight:400;font-size:10px;margin-left:2px;content:"\f282"}
+html body #view-review .view-toolbar #btnDownloadFromReview:hover:not(:disabled),html body #view-review .view-toolbar #btnDownloadFromReview[aria-expanded=true]{background:#f4f8fd;border-color:#b9cde6;color:#0054a6}
+html body #view-review .view-toolbar .btn-outline-app:not(#btnDownloadFromReview){border:1px solid transparent;background:transparent;color:#475569;box-shadow:none}
+html body #view-review .view-toolbar .btn-outline-app:not(#btnDownloadFromReview):hover{background:#f1f5f9;color:#0054a6}
+/* disabled: neutral, not washed-out colour */
+html body #view-review .view-toolbar #btnSaveFromReview:disabled,html body #view-review .view-toolbar #btnFinalizeFromReview:disabled,html body #view-review .view-toolbar #btnDownloadFromReview:disabled,html body #view-review .view-toolbar .app-btn:disabled{border:1px solid #e6ebf2;background:#f3f5f9;color:#a3afbf;box-shadow:none;transform:none;filter:none;opacity:1;cursor:not-allowed}
+/* export menu */
+html body #view-review #reviewExportOptionsV79{margin-top:6px;padding:6px!important;border:1px solid #e1e7ef!important;border-radius:12px!important;box-shadow:0 14px 30px -12px rgba(20,35,60,.35)!important}
+html body #view-review #reviewExportOptionsV79 .app-btn{justify-content:flex-start;width:100%;border:0;background:transparent;color:#334155;margin:0!important;padding:8px 12px}
+html body #view-review #reviewExportOptionsV79 .app-btn:hover{background:#eef5fd;color:#0054a6}
+@media (max-width:760px){html body #view-review .view-toolbar-sub{margin-left:0}}
+
+/* ---- 1. Excel bar: one slim line ---- */
+html body #view-review .ra-workspace{gap:8px}
+html body #view-review .ra-workspace .excel-review-v5{margin:0;padding:6px 10px;border:1px solid var(--rx-line);border-radius:8px;background:var(--rx-soft);gap:8px;flex-wrap:nowrap}
+html body #view-review .ra-workspace .excel-review-v5>span:first-child{display:flex;align-items:baseline;gap:6px;white-space:nowrap;margin-right:auto}
+html body #view-review .ra-workspace .excel-review-v5 small{display:inline;margin:0}
+html body #view-review .ra-workspace .excel-review-v5 .app-btn{white-space:nowrap}
+
+
+/* ---- 1b. Review via Excel: modern card ---- */
+html body #view-review .ra-workspace .excel-review-v5{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 14px;border:1px solid #d5ebdd;border-radius:14px;background:linear-gradient(135deg,#eefaf3 0%,#fff 65%);box-shadow:0 1px 3px rgba(20,35,60,.05)}
+html body #view-review .ra-workspace .excel-review-v5>span:first-child{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center;flex:1 1 240px;margin:0;white-space:normal}
+html body #view-review .ra-workspace .excel-review-v5>span:first-child::before{grid-row:1/span 2;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#d9f2e3;color:#157347;font-family:bootstrap-icons;font-size:19px;content:"\f388"}
+html body #view-review .ra-workspace .excel-review-v5 strong{font-size:13.5px;font-weight:700;color:#1f2d3d;line-height:1.25}
+html body #view-review .ra-workspace .excel-review-v5 small{display:block;margin:1px 0 0;font-size:11px;color:#64748b;line-height:1.3}
+html body #view-review .ra-workspace .excel-review-v5 .app-btn{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;min-height:36px;padding:7px 15px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap;transition:transform .12s,box-shadow .12s,background .12s}
+html body #view-review .ra-workspace .excel-review-v5 .app-btn::before{font-family:bootstrap-icons;font-weight:400;font-size:14px}
+html body #view-review .ra-workspace .excel-review-v5 [data-download]{border:0;background:linear-gradient(135deg,#1f9d5f,#157347);color:#fff;box-shadow:0 4px 10px -4px rgba(21,115,71,.7)}
+html body #view-review .ra-workspace .excel-review-v5 [data-download]::before{content:"\f30a"}
+html body #view-review .ra-workspace .excel-review-v5 [data-download]:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.07)}
+html body #view-review .ra-workspace .excel-review-v5 [data-upload]{border:1px solid #b9dcc8;background:#fff;color:#157347}
+html body #view-review .ra-workspace .excel-review-v5 [data-upload]::before{content:"\f603"}
+html body #view-review .ra-workspace .excel-review-v5 [data-upload]:hover:not(:disabled){background:#eefaf3;border-color:#157347}
+html body #view-review .ra-workspace .excel-review-v5 [data-stop]{border:1px solid #f0c4c9;background:#fff;color:#b42332}
+html body #view-review .ra-workspace .excel-review-v5 [data-stop]::before{content:"\f659";font-size:11px}
+html body #view-review .ra-workspace .excel-review-v5 [data-stop]:hover:not(:disabled){background:#fff0f2}
+html body #view-review .ra-workspace .excel-review-v5 .app-btn:disabled{opacity:.55;transform:none;box-shadow:none}
+html body #view-review .ra-workspace .excel-review-v5 [data-progress]{flex:1 1 100%;margin:0;padding:6px 12px;border-radius:9px;background:#f1f5f9;color:#475569;font-size:11px;font-weight:600}
+html body #view-review .ra-workspace .excel-review-v5 [data-progress]:empty{display:none}
+
+/* ---- 2. KPI strip: modern separate cards, wraps cleanly ---- */
+html body #view-review .ra-summary .ra-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:10px;background:transparent!important;border:0!important;border-radius:0;overflow:visible}
+html body #view-review .ra-summary .ra-metrics>div{--rx-tone:#0054a6;--rx-tint:#eef5fd;position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:10px 14px 10px 16px;min-height:62px;border:1px solid #e4e9f0!important;border-radius:12px;background:linear-gradient(135deg,var(--rx-tint) 0%,#fff 62%)!important;box-shadow:0 1px 2px rgba(20,35,60,.05)!important;cursor:pointer;overflow:hidden;transition:transform .15s,box-shadow .15s,border-color .15s}
+html body #view-review .ra-summary .ra-metrics>div::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:var(--rx-tone)}
+html body #view-review .ra-summary .ra-metrics>div:hover{transform:translateY(-1px);border-color:var(--rx-tone)!important;box-shadow:0 6px 14px -6px rgba(20,35,60,.25)!important}
+html body #view-review .ra-summary .ra-metrics>div:focus-visible{outline:2px solid var(--rx-tone);outline-offset:2px}
+html body #view-review .ra-summary .ra-metrics>.ra-above{--rx-tone:#d73749;--rx-tint:#fff0f2}
+html body #view-review .ra-summary .ra-metrics>.ra-below{--rx-tone:#d89a00;--rx-tint:#fff8e6}
+html body #view-review .ra-summary .ra-metrics>.ra-within{--rx-tone:#209b59;--rx-tint:#eafaf1}
+html body #view-review .ra-summary .ra-metrics>.ra-neutral{--rx-tone:#64748b;--rx-tint:#f3f6fa}
+html body #view-review .ra-summary .ra-metrics>.ra-reviewed{--rx-tone:#0054a6;--rx-tint:#eef5fd}
+html body #view-review .ra-summary .ra-metrics span{font-size:11px;font-weight:600;letter-spacing:.01em;color:#64748b!important;white-space:nowrap}
+html body #view-review .ra-summary .ra-metrics strong{font-size:24px;line-height:1.1;font-weight:700;color:var(--rx-tone);font-variant-numeric:tabular-nums}
+html body #view-review .ra-summary .ra-metrics>.ra-neutral strong{color:#1f2d3d}
+html body #view-review .ra-summary .ra-guidance{margin:8px 0 0}
+html body #view-review .ra-summary .ra-guidance>span{font-size:11px;color:#64748b}
+
+/* ---- 3. Product list: title + search + filter on one row ---- */
+html body #view-review .ra-workspace .ra-overview{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:12px;align-items:center;padding:10px 12px}
+html body #view-review .ra-overview>.ra-top{display:contents}
+html body #view-review .ra-overview>.ra-top h3{grid-column:1;grid-row:1;margin:0}
+html body #view-review .ra-overview>.ra-top .app-btn{grid-column:3;grid-row:1}
+html body #view-review .ra-overview>.ra-product-controls{grid-column:2;grid-row:1;margin:0;justify-content:flex-end;flex-wrap:nowrap}
+html body #view-review .ra-overview>.ra-product-controls label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+html body #view-review .ra-overview>.ra-product-controls input{width:190px}
+html body #view-review .ra-overview>.ra-product-controls select{width:150px}
+html body #view-review .ra-overview>.ra-product-results{grid-column:1/-1;grid-row:2;min-width:0}
+html body #view-review .ra-product-results>.ra-bar:first-child{margin:8px 0 6px}
+html body #view-review .ra-product-results>.ra-bar:first-child>span{margin-left:auto;color:#64748b}
+
+/* product table: fit without sideways scroll */
+html body #view-review .ra-workspace .ra-products{max-height:228px;overflow-x:hidden}
+html body #view-review .ra-workspace .ra-products table{table-layout:auto}
+html body #view-review .ra-workspace .ra-products th{white-space:normal;line-height:1.2;padding:5px 6px;vertical-align:bottom}
+html body #view-review .ra-workspace .ra-products td{padding:4px 6px;white-space:normal}
+html body #view-review .ra-workspace .ra-products th .app-btn{white-space:normal;text-align:inherit}
+html body #view-review .ra-workspace .ra-products td:nth-child(3){min-width:140px;max-width:200px;line-height:1.3}
+html body #view-review .ra-workspace .ra-products .ra-required-action{white-space:normal;max-width:140px;line-height:1.25}
+html body #view-review .ra-workspace .ra-products td:nth-child(2){white-space:nowrap}
+html body #view-review .ra-workspace .ra-products td .app-btn{padding:3px 8px;white-space:nowrap}
+html body #view-review .ra-workspace .ra-products td:last-child{text-align:right}
+html body #view-review .ra-workspace .ra-products td small{margin-top:1px}
+html body #view-review .ra-workspace .ra-overview .ra-pagination{margin:6px 0 0}
+
+
+/* ---- 3b. Product list: modern look ---- */
+html body #view-review .ra-workspace .ra-overview{padding:14px 16px;border-radius:14px;box-shadow:0 1px 3px rgba(20,35,60,.06)}
+html body #view-review .ra-overview>.ra-top h3{font-size:15px;font-weight:700;letter-spacing:-.01em;color:#1f2d3d}
+html body #view-review .ra-overview>.ra-product-controls label{font-size:0;gap:0}
+html body #view-review .ra-overview>.ra-product-controls :is(input,select){font-size:12px}
+html body #view-review .ra-overview>.ra-product-controls input[type=search]{width:230px;padding-left:32px;border-radius:10px;background:#f6f8fb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%2364748b' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0'/%3E%3C/svg%3E") no-repeat 11px center;border:1px solid #e1e7ef}
+html body #view-review .ra-overview>.ra-product-controls input[type=search]:focus{background-color:#fff;border-color:#0054a6;box-shadow:0 0 0 3px rgba(0,84,166,.12);outline:0}
+html body #view-review .ra-overview>.ra-product-controls select{border-radius:10px;border:1px solid #e1e7ef;background-color:#f6f8fb;font-size:12px;font-weight:600;color:#334155}
+/* selection bar: quiet text-buttons + count pill */
+html body #view-review .ra-product-results>.ra-bar:first-child{margin:10px 0 8px;gap:4px}
+html body #view-review .ra-product-results>.ra-bar:first-child .app-btn{border:0;background:transparent;color:#0054a6;font-weight:600;padding:4px 8px;border-radius:8px}
+html body #view-review .ra-product-results>.ra-bar:first-child .app-btn:hover:not(:disabled){background:#eef5fd}
+html body #view-review .ra-product-results>.ra-bar:first-child .app-btn:disabled{color:#a3afbf;background:transparent}
+html body #view-review .ra-product-results>.ra-bar:first-child>span{margin-left:auto;padding:3px 11px;border-radius:999px;background:#f1f5f9;color:#475569;font-weight:600;font-size:11px}
+/* table shell */
+html body #view-review .ra-workspace .ra-table-wrap.ra-products{border:1px solid #e6ebf2;border-radius:12px;box-shadow:0 1px 2px rgba(20,35,60,.04);max-height:300px;overflow-x:auto;overflow-y:auto}
+html body #view-review .ra-workspace .ra-products table{min-width:780px;border-collapse:separate;border-spacing:0}
+html body #view-review .ra-workspace .ra-products th{background:#f6f8fb;color:#64748b;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:9px 8px;border-bottom:1px solid #e6ebf2}
+html body #view-review .ra-workspace .ra-products th .app-btn{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:#64748b}
+html body #view-review .ra-workspace .ra-products th[aria-sort] .app-btn{color:#0054a6;background:transparent}
+html body #view-review .ra-workspace .ra-products tbody td{padding:9px 8px;border-bottom:1px solid #eef1f6;font-size:12px}
+html body #view-review .ra-workspace .ra-products tbody tr:last-child td{border-bottom:0}
+html body #view-review .ra-workspace .ra-products tbody tr{background:#fff;transition:background .12s}
+html body #view-review .ra-workspace .ra-products tbody tr:is(.ra-product-above,.ra-product-below):not(:hover,:has(input:checked)){background:#fff}
+html body #view-review .ra-workspace .ra-products tbody tr:hover{background:#f4f8fd}
+html body #view-review .ra-workspace .ra-products tbody tr:has(input:checked){background:#eaf3ff}
+html body #view-review .ra-workspace .ra-products td:nth-child(2){font-weight:600;color:#64748b;font-variant-numeric:tabular-nums}
+html body #view-review .ra-workspace .ra-products td:nth-child(3){font-weight:600;color:#1f2d3d}
+html body #view-review .ra-workspace .ra-products td.ra-num{color:#334155}
+/* deviation badge + action + status pills */
+html body #view-review .ra-workspace .ra-products td:is(.ra-above,.ra-below,.ra-within)>small{display:table;margin:3px 0 0 auto;padding:1px 9px;border-radius:999px;font-size:10px;font-weight:700;border:1px solid var(--ra-status-edge)}
+html body #view-review .ra-workspace .ra-products td.ra-num:is(.ra-above,.ra-below,.ra-within){font-weight:700}
+html body #view-review .ra-workspace .ra-products .ra-required-action{font-size:11.5px;font-weight:700;min-width:105px;max-width:160px}
+html body #view-review .ra-workspace .ra-products .ra-review-status{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.03em}
+html body #view-review .ra-workspace .ra-products .ra-review-status::before{font-family:bootstrap-icons;font-size:11px;font-weight:400;content:"\f26a"}
+html body #view-review .ra-workspace .ra-products .ra-review-status.ra-warning::before{content:"\f41f"}
+html body #view-review .ra-workspace .ra-products .ra-review-status.ra-neutral::before{content:"\f332"}
+html body #view-review .ra-workspace .ra-products td .ra-warning{border-radius:999px;padding:2px 9px;font-size:10.5px}
+/* Review button: soft pill */
+html body #view-review .ra-workspace .ra-products td .app-btn[data-review-action=openProduct]{border:1px solid #cfe1f6;background:#eef5fd;color:#0054a6;border-radius:999px;padding:4px 12px;font-weight:700}
+html body #view-review .ra-workspace .ra-products td .app-btn[data-review-action=openProduct]:hover{background:#0054a6;border-color:#0054a6;color:#fff}
+/* empty state */
+html body #view-review .ra-workspace .ra-products td.ra-empty{padding:30px 24px;text-align:left;color:#94a3b8;font-size:12px}
+html body #view-review .ra-workspace .ra-products td.ra-empty::before{display:block;margin-bottom:6px;font-family:bootstrap-icons;font-size:26px;color:#cbd5e1;content:"\f42d"}
+/* pagination as soft pills */
+html body #view-review .ra-overview .ra-pagination .app-btn{border-radius:999px;border:1px solid #e1e7ef;background:#fff;padding:3px 12px}
+
+/* ---- 4. Selected-product card: tighter ---- */
+html body #view-review .ra-workspace .ra-product-detail{padding:10px 12px}
+html body #view-review .ra-product-detail>h3{margin:0 0 6px;font-size:13px}
+html body #view-review .ra-product-detail .ra-metrics>div{padding:5px 12px}
+html body #view-review .ra-product-detail .ra-metrics strong{font-size:15px}
+html body #view-review .ra-product-detail .studio-goal{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;margin:6px 0;padding:6px 10px}
+html body #view-review .ra-product-detail .studio-goal strong{font-size:13px}
+html body #view-review .ra-product-detail>.ra-bar:last-child{margin-bottom:0}
+
+html body #view-review .ra-workspace .ra-products td small{white-space:nowrap}
+html body #view-review .ra-workspace .ra-products td.ra-num:nth-child(7){min-width:78px}
+html body #view-review .ra-product-detail .ra-metrics>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:5px 12px}
+html body #view-review .ra-product-detail .ra-metrics span{white-space:nowrap}
+
+/* ---- 5. Data toko: compact filters, sticky actions ---- */
+html body #view-review .ra-store-workspace>h3{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
+html body #view-review .ra-store-workspace{display:flex;flex-direction:column;padding:10px 12px}
+html body #view-review .ra-store-workspace>*{min-width:0}
+html body #view-review .studio-store-scope{font-size:11px;padding:4px 8px;margin:0 0 6px}
+html body #view-review .ra-workspace .ra-store-filters{grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px;margin:0 0 6px}
+html body #view-review .ra-store-filters label{font-size:10px;gap:2px;color:#64748b}
+html body #view-review .ra-workspace .ra-store-filters :is(input,select){height:28px;min-height:0;padding:2px 8px;font-size:11px}
+html body #view-review .ra-workspace .ra-actions{position:sticky;top:var(--rx-top);z-index:6;margin:0;padding:6px 8px;gap:6px;border:1px solid #cfdcec;box-shadow:0 4px 10px -6px #18223055}
+html body #view-review .ra-workspace .ra-actions [role=status]{font-size:11px}
+html body #view-review .ra-workspace .ra-footer{order:3;margin:6px 0 0;padding:6px 0 0;border-top:0;gap:6px}
+html body #view-review .ra-workspace .ra-actions{order:2}
+html body #view-review .ra-workspace .ra-store-results{order:4;margin-top:6px}
+html body #view-review .ra-workspace .ra-footer .app-btn{font-weight:500}
+html body #view-review .ra-workspace .ra-stores td:last-child{white-space:nowrap}
+html body #view-review .ra-workspace .ra-stores td:last-child small{display:inline;margin:0 0 0 6px}
+html body #view-review .ra-workspace .ra-stores td{padding-top:4px;padding-bottom:4px}
+html body #view-review .ra-workspace .ra-table-wrap.ra-stores{min-height:260px;max-height:calc(100vh - var(--rx-top) - 150px)}
+
+
+/* ---- 5b. Data toko: modern look ---- */
+/* segmented tabs */
+html body #view-review .ra-workspace .ra-modes{display:flex;align-items:center;gap:2px;width:100%;padding:3px;margin:2px 0 0;border:0;border-radius:11px;background:#eef1f6}
+html body #view-review .ra-workspace .ra-modes .app-btn{border:0!important;border-radius:8px;background:transparent;color:#64748b;padding:6px 14px;font-weight:600;min-height:0}
+html body #view-review .ra-workspace .ra-modes .app-btn[aria-pressed=true]{background:#fff;color:#0054a6;box-shadow:0 1px 3px rgba(20,35,60,.14);border-bottom:0}
+html body #view-review .ra-workspace .ra-modes .app-btn:hover:not([aria-pressed=true]){color:#1f2d3d}
+html body #view-review .studio-view-note{margin-left:auto;padding:3px 12px 3px 8px;color:#64748b;font-size:10.5px;font-weight:600;white-space:nowrap}
+/* panel shell */
+html body #view-review .ra-workspace .ra-store-workspace{padding:14px 16px;border-radius:14px;box-shadow:0 1px 3px rgba(20,35,60,.06)}
+html body #view-review .studio-store-scope{display:flex;align-items:flex-start;gap:8px;border:0;border-radius:10px;background:#f1f6fd;color:#35516f;font-size:11.5px;padding:8px 12px;margin:0 0 10px}
+html body #view-review .studio-store-scope::before{font-family:bootstrap-icons;font-size:13px;line-height:1.3;color:#0054a6;content:"\f430"}
+/* filters */
+html body #view-review .ra-workspace .ra-store-filters{grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px 10px;margin:0 0 10px}
+html body #view-review .ra-store-filters label{font-size:10.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:#7b8798;gap:4px}
+html body #view-review .ra-workspace .ra-store-filters :is(input,select){height:34px;border:1px solid #e1e7ef;border-radius:10px;background-color:#f6f8fb;font-size:12px;font-weight:500;color:#1f2d3d;text-transform:none;letter-spacing:0}
+html body #view-review .ra-workspace .ra-store-filters :is(input,select):hover:not(:disabled){border-color:#c6d3e3}
+html body #view-review .ra-workspace .ra-store-filters :is(input,select):focus{background-color:#fff;border-color:#0054a6;box-shadow:0 0 0 3px rgba(0,84,166,.12);outline:0}
+html body #view-review .ra-workspace .ra-store-filters input:disabled{background-color:#eef1f6;color:#94a3b8}
+html body #view-review .ra-workspace .ra-store-filters input[data-review-filter=store]{padding-left:32px;background:#f6f8fb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%2364748b' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0'/%3E%3C/svg%3E") no-repeat 11px center}
+/* action toolbar */
+html body #view-review .ra-workspace .ra-actions{display:flex;align-items:center;gap:4px 6px;padding:8px 10px;border:1px solid #dbe5f1;border-radius:12px;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);box-shadow:0 6px 16px -10px rgba(20,35,60,.4)}
+html body #view-review .ra-workspace .ra-actions .app-btn:not(.btn-blue){border:0;background:transparent;color:#0054a6;font-weight:600;padding:5px 9px;border-radius:8px}
+html body #view-review .ra-workspace .ra-actions .app-btn:not(.btn-blue):hover:not(:disabled){background:#eef5fd}
+html body #view-review .ra-workspace .ra-actions .app-btn:not(.btn-blue):disabled{color:#a3afbf}
+html body #view-review .ra-workspace .ra-actions [role=status]{order:7;flex:1 1 100%;min-width:0;margin-left:0;padding:5px 12px;border-radius:10px;background:#f1f5f9;color:#475569;font-size:11px;font-weight:600;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+html body #view-review .ra-workspace .ra-actions [role=status] strong{color:#0054a6}
+html body #view-review .ra-workspace .ra-actions .btn-blue{order:6;margin-left:6px;padding:7px 16px;border:0;border-radius:10px;background:linear-gradient(135deg,#0a66c2,#0054a6);color:#fff;font-weight:700;font-size:12px;box-shadow:0 4px 10px -4px rgba(0,84,166,.7)}
+html body #view-review .ra-workspace .ra-actions .btn-blue:hover:not(:disabled){filter:brightness(1.08)}
+html body #view-review .ra-workspace .ra-actions .btn-blue:disabled{background:#c9d6e6;box-shadow:none;color:#fff;opacity:1}
+html body #view-review .ra-workspace .ra-actions .studio-selection-note{order:9;flex-basis:100%;margin:2px 4px 0}
+/* review-accept row */
+html body #view-review .ra-workspace .ra-footer{justify-content:flex-start;flex-wrap:wrap;gap:6px;margin:8px 0 0;padding:0}
+html body #view-review .ra-workspace .ra-footer .app-btn{border-radius:999px;background:#fff;border:1px solid #dbe3ee;color:#334155;font-weight:600;padding:5px 13px}
+html body #view-review .ra-workspace .ra-footer .app-btn::before{font-family:bootstrap-icons;font-weight:400;margin-right:6px}
+html body #view-review .ra-workspace .ra-footer [data-review-action=undo]{border-color:transparent;background:transparent;color:#64748b}
+html body #view-review .ra-workspace .ra-footer [data-review-action=undo]::before{content:"\f117"}
+html body #view-review .ra-workspace .ra-footer .app-btn{margin-left:0!important}
+html body #view-review .ra-workspace .ra-footer [data-review-action=accept]{border-color:#bfe6cf;background:#eefaf3;color:#157347}
+html body #view-review .ra-workspace .ra-footer [data-review-action=accept]::before{content:"\f26b"}
+html body #view-review .ra-workspace .ra-footer [data-review-action=acceptAll]::before{content:"\f26f"}
+html body #view-review .ra-workspace .ra-footer .app-btn:disabled{opacity:.5;background:#f8fafc;border-color:#e6ebf2;color:#94a3b8}
+html body #view-review .ra-workspace .ra-footer [data-review-action=accept]:hover:not(:disabled){background:#157347;border-color:#157347;color:#fff}
+/* store table */
+html body #view-review .ra-workspace .ra-table-wrap.ra-stores{border:1px solid #e6ebf2;border-radius:12px;box-shadow:0 1px 2px rgba(20,35,60,.04)}
+html body #view-review .ra-workspace .ra-stores th{background:#f6f8fb;color:#64748b;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:9px 8px;border-bottom:1px solid #e6ebf2}
+html body #view-review .ra-workspace .ra-stores th .app-btn{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:#64748b}
+html body #view-review .ra-workspace .ra-stores th[aria-sort] .app-btn{color:#0054a6;background:transparent}
+html body #view-review .ra-workspace .ra-stores tbody td{padding:7px 8px;border-bottom:1px solid #eef1f6}
+html body #view-review .ra-workspace .ra-stores tbody tr{background:#fff;transition:background .12s}
+html body #view-review .ra-workspace .ra-stores tbody tr:hover{background:#f4f8fd}
+html body #view-review .ra-workspace .ra-stores tbody tr:has(input:checked){background:#eaf3ff}
+html body #view-review .ra-workspace .ra-stores td:nth-child(2){font-weight:700;color:#1f2d3d}
+html body #view-review .ra-workspace .ra-stores td.ra-num{color:#334155}
+html body #view-review .ra-workspace .ra-stores .ra-edit{min-width:38px;padding:2px 10px;border:1px solid #cfe1f6;border-radius:8px;background:#eef5fd;color:#0054a6;font-weight:700;text-decoration:none;text-align:center}
+html body #view-review .ra-workspace .ra-stores .ra-edit:hover{background:#0054a6;border-color:#0054a6;color:#fff}
+html body #view-review .ra-workspace .ra-stores td.ra-modified{background:#e3f0ff}
+html body #view-review .ra-workspace .ra-stores td:last-child .ra-warning{border-radius:999px;padding:2px 10px;font-size:10.5px}
+html body #view-review .ra-workspace .ra-stores td:last-child small{color:#1c8a52;font-weight:600}
+html body #view-review .ra-workspace .ra-stores td:last-child small::before{font-family:bootstrap-icons;font-weight:400;margin-right:3px;content:"\f26a"}
+html body #view-review .ra-workspace .ra-stores td.ra-empty{padding:34px 24px;text-align:center;color:#94a3b8;font-size:12px}
+html body #view-review .ra-workspace .ra-stores td.ra-empty::before{display:block;margin-bottom:6px;font-family:bootstrap-icons;font-size:26px;color:#cbd5e1;content:"\f42d"}
+html body #view-review .ra-store-workspace .ra-pagination .app-btn{border-radius:999px;border:1px solid #e1e7ef;background:#fff;padding:3px 12px}
+@media (max-width:1100px){
+  html body #view-review .ra-workspace .ra-actions [role=status]{order:7;margin-left:0}
+  html body #view-review .ra-workspace .ra-actions .btn-blue{margin-left:auto}
+  html body #view-review .ra-workspace .ra-table-wrap.ra-stores{overflow-x:auto}
+}
+
+/* ---- 6. Dialog: proper padding, readable preview ---- */
+html body #view-review .ra-dialog form{padding:16px 20px 0}
+html body #view-review .ra-dialog form>:not(.ra-dialog-footer){margin-left:0!important;margin-right:0!important}
+html body #view-review .ra-dialog h3{margin:0 0 2px;font-size:17px}
+html body #view-review .ra-dialog h4{margin:12px 0 6px;font-size:13px}
+html body #view-review .ra-dialog .ra-config{margin-top:10px;padding:10px}
+html body #view-review .ra-workspace .ra-dialog-footer{margin:12px -20px 0;padding:10px 20px}
+
+/* ---- tablet / narrow ---- */
+@media (max-width:1100px){
+  html body #view-review .ra-workspace .ra-overview{grid-template-columns:minmax(0,1fr) auto}
+  html body #view-review .ra-overview>.ra-top .app-btn{grid-column:2}
+  html body #view-review .ra-overview>.ra-product-controls{flex-wrap:wrap}
+  html body #view-review .ra-overview>.ra-product-controls label:first-child{flex:1 1 200px}
+  html body #view-review .ra-overview>.ra-product-controls input[type=search]{width:100%}
+  html body #view-review .ra-overview>.ra-product-controls{grid-column:1/-1;grid-row:2;justify-content:flex-start;margin:6px 0}
+  html body #view-review .ra-overview>.ra-product-results{grid-row:3}
+  html body #view-review .ra-workspace .excel-review-v5{flex-wrap:wrap}
+}
+@media (max-height:620px){html body #view-review .ra-workspace .ra-actions{position:static}}
+</style>
+<style id="dataLoadingStateV101">
+/* V101: while data is still loading, "empty" copy becomes a loading indicator.
+   The flag is body[data-data-loading]; when it clears, the real content or the
+   real empty message is visible again without any re-render. */
+@keyframes rxSpinV101{to{transform:rotate(360deg)}}
+html body[data-data-loading] :is(.empty-state,.source-preview-empty,.snd-wh-empty-v43,.rb57-empty,.rw58-empty,.rw58-picker-empty,.product-review-empty,.pr89-empty,.pr89-empty-card):not(.dashboard-data-loading){
+  display:flex!important;align-items:center;justify-content:center;gap:10px;min-height:76px;
+  font-size:0!important;line-height:0!important;color:transparent!important;text-align:center;
+}
+html body[data-data-loading] :is(.empty-state,.source-preview-empty,.snd-wh-empty-v43,.rb57-empty,.rw58-empty,.rw58-picker-empty,.product-review-empty,.pr89-empty,.pr89-empty-card):not(.dashboard-data-loading)>*{display:none!important}
+html body[data-data-loading] :is(.empty-state,.source-preview-empty,.snd-wh-empty-v43,.rb57-empty,.rw58-empty,.rw58-picker-empty,.product-review-empty,.pr89-empty,.pr89-empty-card):not(.dashboard-data-loading)::before{
+  content:"";display:block!important;flex:0 0 auto;width:16px;height:16px;margin:0;
+  border:2px solid rgba(15,95,168,.2);border-top-color:#0f5fa8;border-radius:50%;
+  animation:rxSpinV101 .8s linear infinite;font-family:inherit;
+}
+html body[data-data-loading] :is(.empty-state,.source-preview-empty,.snd-wh-empty-v43,.rb57-empty,.rw58-empty,.rw58-picker-empty,.product-review-empty,.pr89-empty,.pr89-empty-card):not(.dashboard-data-loading)::after{
+  content:"Loading data...";display:block;font-size:12px;font-weight:600;line-height:1.4;color:#425166;
+}
+/* table cells (e.g. "Tidak ada produk yang cocok.") keep table layout */
+html body[data-data-loading] :is(td,th).ra-empty{font-size:0!important;line-height:0!important;color:transparent!important;text-align:center!important;padding:30px 12px!important}
+html body[data-data-loading] :is(td,th).ra-empty>*{display:none!important}
+html body[data-data-loading] :is(td,th).ra-empty::before{
+  content:""!important;display:inline-block!important;vertical-align:middle;width:16px;height:16px;margin:0 10px 0 0!important;
+  border:2px solid rgba(15,95,168,.2);border-top-color:#0f5fa8;border-radius:50%;animation:rxSpinV101 .8s linear infinite;
+  font-family:inherit!important;font-size:0!important;
+}
+html body[data-data-loading] :is(td,th).ra-empty::after{
+  content:"Loading data...";display:inline-block;vertical-align:middle;font-size:12px;font-weight:600;line-height:1.4;color:#425166;
+}
+/* swapped text placeholders keep a calm, muted look */
+html body [data-rx-original]{opacity:.85}
+@media (prefers-reduced-motion:reduce){
+  html body[data-data-loading] :is(.empty-state,.source-preview-empty,.snd-wh-empty-v43,.rb57-empty,.rw58-empty,.rw58-picker-empty,.product-review-empty,.pr89-empty,.pr89-empty-card,td.ra-empty)::before{animation:none}
+}
 </style>
 </head>
 
@@ -7314,6 +7710,27 @@
 
         <div class="mb-3"><div id="emailSendStatus" class="alert alert-secondary py-2 mb-0 small" role="status" aria-live="polite" hidden></div></div>
 
+        <div class="email-card mb-3">
+          <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+            <strong>Penerima draft</strong>
+            <button id="btnResetEmailRecipients" class="app-btn btn-outline-app" type="button">Reset penerima default</button>
+          </div>
+          <div class="row g-2">
+            <div class="col-12 col-xl-6">
+              <label class="form-label" for="emailTo">To</label>
+              <textarea id="emailTo" class="form-control form-control-sm" rows="4" spellcheck="false"></textarea>
+            </div>
+            <div class="col-12 col-xl-6">
+              <label class="form-label" for="emailCc">CC</label>
+              <textarea id="emailCc" class="form-control form-control-sm" rows="4" spellcheck="false"></textarea>
+            </div>
+          </div>
+          <div class="small text-muted mt-2">Gunakan alamat email saja, satu per baris atau dipisahkan koma. Penerima dapat diedit untuk draft ini.</div>
+          <div id="emailRecipientsStatus" class="small text-muted mt-2" role="status">
+            Penerima default digunakan untuk draft dan dapat diedit. Email tidak dikirim otomatis.
+          </div>
+        </div>
+
         <div class="row g-3">
           <div class="col-12 col-xl-7">
             <div class="email-card">
@@ -7822,6 +8239,133 @@
     sndProcessedHistoryV49: []
   };
 
+  window.addEventListener("beforeunload", function (event) {
+    if (!state.isDirty && !state.saveInProgress && !state.reviewAcceptBusyV78) return;
+    event.preventDefault();
+    event.returnValue = " ";
+  });
+
+  // V101: One registry for every "data is still loading" signal.
+  // While a signal is active for the visible page (or globally, e.g. opening a
+  // project), "empty" copy such as "Belum ada data" is replaced by a loading
+  // indicator (see body[data-data-loading] CSS). When the signal ends, the real
+  // content - or the real empty message if there is truly no data - shows again.
+  var dashboardDataLoadSequenceV100_ = 0;
+  var dashboardDataLoadsV100_ = Object.create(null);
+  var DATA_LOAD_MAX_AGE_MS_V101_ = 240000;
+  var DATA_LOADING_TEXT_V101_ = "Loading data...";
+  var PROJECT_PLACEHOLDER_SELECTORS_V101_ = [
+    "#topProjectName", "#saveStatusText", "#prepProjectTitle", "#v93OverviewTitle",
+    "#projectFlowSubtitle", "#contextProjectMeta", "#emailPageProject",
+    "#emailAttachmentList li"
+  ];
+  var VIEW_PLACEHOLDER_SELECTORS_V101_ = [
+    "#v93SndMatchText", "#sndMiniTitipV17", "#sndMiniNasionalV17",
+    "#allSummaryPanel .empty-state", "#classificationTableContainer .empty-state"
+  ];
+  var dataLoadingObserverV101_ = null;
+  var dataLoadingSyncQueuedV101_ = false;
+
+  function readDataLoadsV101_(scope) {
+    var bucket = dashboardDataLoadsV100_[scope];
+    var now = Date.now();
+    var out = [];
+    if (!bucket) return out;
+    Object.keys(bucket).forEach(function (id) {
+      var item = bucket[id];
+      // Safety net: a request that never reports back must not keep the UI loading forever.
+      if (now - item.at > DATA_LOAD_MAX_AGE_MS_V101_) { delete bucket[id]; return; }
+      out.push(item.message);
+    });
+    if (!Object.keys(bucket).length) delete dashboardDataLoadsV100_[scope];
+    return out;
+  }
+
+  function swapPlaceholdersV101_(selectors, phrase, loading) {
+    selectors.forEach(function (selector) {
+      var nodes = document.querySelectorAll(selector);
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (loading) {
+          if (el.children.length) continue;
+          var text = String(el.textContent || "").trim();
+          if (phrase.test(text)) {
+            el.setAttribute("data-rx-original", text);
+            el.textContent = DATA_LOADING_TEXT_V101_;
+          }
+        } else if (el.hasAttribute("data-rx-original")) {
+          if (String(el.textContent || "").trim() === DATA_LOADING_TEXT_V101_) {
+            el.textContent = el.getAttribute("data-rx-original");
+          }
+          el.removeAttribute("data-rx-original");
+        }
+      }
+    });
+  }
+
+  function syncDataLoadingV101_() {
+    var body = document.body;
+    if (!body) return;
+    var view = state && state.activeViewV76;
+    var viewLoading = window.dashboardDataLoadingV100_.active(view).length > 0;
+    var globalLoading = readDataLoadsV101_("global").length > 0;
+    if (viewLoading) body.setAttribute("data-data-loading", "1");
+    else body.removeAttribute("data-data-loading");
+    swapPlaceholdersV101_(PROJECT_PLACEHOLDER_SELECTORS_V101_, /^Belum ada project aktif\.?$/, globalLoading);
+    swapPlaceholdersV101_(VIEW_PLACEHOLDER_SELECTORS_V101_, /^(Belum ada (feedback|hasil pemeriksaan|hasil kalkulasi|hasil Calculation|classification)|Tidak ada data)\.?$/i, viewLoading);
+    // While opening a project the app rewrites headings several times; keep them in loading state.
+    if (globalLoading && !dataLoadingObserverV101_ && typeof MutationObserver === "function") {
+      dataLoadingObserverV101_ = new MutationObserver(function () {
+        if (dataLoadingSyncQueuedV101_) return;
+        dataLoadingSyncQueuedV101_ = true;
+        requestAnimationFrame(function () {
+          dataLoadingSyncQueuedV101_ = false;
+          syncDataLoadingV101_();
+        });
+      });
+      dataLoadingObserverV101_.observe(body, { childList: true, subtree: true, characterData: true });
+    } else if (!globalLoading && dataLoadingObserverV101_) {
+      dataLoadingObserverV101_.disconnect();
+      dataLoadingObserverV101_ = null;
+    }
+  }
+
+  window.dashboardDataLoadingV100_ = {
+    begin: function (scope, message) {
+      var token = {
+        scope: String(scope || ""),
+        id: ++dashboardDataLoadSequenceV100_,
+        message: String(message || DATA_LOADING_TEXT_V101_)
+      };
+      dashboardDataLoadsV100_[token.scope] =
+        dashboardDataLoadsV100_[token.scope] || Object.create(null);
+      dashboardDataLoadsV100_[token.scope][token.id] = { message: token.message, at: Date.now() };
+      syncDataLoadingV101_();
+      setTimeout(syncDataLoadingV101_, DATA_LOAD_MAX_AGE_MS_V101_ + 500);
+      return token;
+    },
+    end: function (token) {
+      if (!token || !dashboardDataLoadsV100_[token.scope]) return;
+      delete dashboardDataLoadsV100_[token.scope][token.id];
+      if (!Object.keys(dashboardDataLoadsV100_[token.scope]).length) {
+        delete dashboardDataLoadsV100_[token.scope];
+      }
+      syncDataLoadingV101_();
+    },
+    // Loads for one page plus loads that affect every page (scope "global").
+    active: function (scope) {
+      var key = String(scope || "");
+      var list = readDataLoadsV101_(key);
+      if (key !== "global") list = list.concat(readDataLoadsV101_("global"));
+      return list;
+    },
+    sync: syncDataLoadingV101_,
+    markup: function (message) {
+      return '<div class="empty-state dashboard-data-loading" role="status">' +
+        '<span class="loader" style="border-color:rgba(15,95,168,.2);border-top-color:#0f5fa8"></span>' +
+        '<strong>' + escapeHtml(message || DATA_LOADING_TEXT_V101_) + '</strong></div>';
+    }
+  };
 
   // =========================================================
   // INIT
@@ -8673,7 +9217,40 @@
   // SERVER CALCULATION BRIDGE (business logic lives in Code.gs)
   // =========================================================
 
+  // V101: server reads that feed pages. "global" affects every page; others only their own page.
+  var SERVER_LOAD_SCOPES_V101_ = {
+    loadProjectData: "global",
+    beginProjectHistoricalLazyV88: "global",
+    loadProjectHistoricalProductV88: "global",
+    loadProjectHistoricalProductsV98: "global",
+    runProjectCalculation: "global",
+    recalculateProjectFromArchivedSource: "global",
+    getLatestCalculationResultTransferV48: "global",
+    getCalculationResultChunkV48: "global",
+    getFinalizationStatus: "finalization",
+    getResumeBranchSummary: "resume",
+    getUnclassifiedDiagnostics: "consolidation",
+    consolidateProject: "consolidation",
+    getProjectTargetOgmSummaryV24: "review",
+    getProjectExportData: "finalization",
+    getEmailTemplate: "sendemail"
+  };
+
   function callServer(fnName, args) {
+    var loadScopeV101 = SERVER_LOAD_SCOPES_V101_[fnName];
+    var loadTokenV101 = loadScopeV101
+      ? window.dashboardDataLoadingV100_.begin(loadScopeV101)
+      : null;
+    return callServerRawV101_(fnName, args).then(function (value) {
+      if (loadTokenV101) window.dashboardDataLoadingV100_.end(loadTokenV101);
+      return value;
+    }, function (error) {
+      if (loadTokenV101) window.dashboardDataLoadingV100_.end(loadTokenV101);
+      throw error;
+    });
+  }
+
+  function callServerRawV101_(fnName, args) {
     return new Promise(function (resolve, reject) {
       if (
         typeof google === "undefined" ||
@@ -8993,6 +9570,8 @@
       document.getElementById(
         "sheetSelector"
       );
+    if (!selector) return;
+    const selectedBranch = selector.value;
 
     selector.innerHTML =
       '<option value="">-- Branch --</option>';
@@ -9022,6 +9601,15 @@
         }
       );
 
+    if (selectedBranch && !Array.from(selector.options || []).some(function(option){
+      return option.value === selectedBranch;
+    })) {
+      const retained = document.createElement("option");
+      retained.value = selectedBranch;
+      retained.textContent = selectedBranch;
+      selector.appendChild(retained);
+    }
+    selector.value = selectedBranch;
     selector.disabled =
       false;
 
@@ -9037,6 +9625,8 @@
       document.getElementById(
         elementId
       );
+    if (!select) return;
+    const selectedValue = select.value;
 
     select.innerHTML =
       '<option value="">' +
@@ -9067,6 +9657,17 @@
 
       }
     );
+
+    // V100 perf: rebuilding options during progressive loading must preserve filters.
+    if (selectedValue && !Array.from(select.options || []).some(function(option){
+      return option.value === selectedValue;
+    })) {
+      const retained = document.createElement("option");
+      retained.value = selectedValue;
+      retained.textContent = selectedValue;
+      select.appendChild(retained);
+    }
+    select.value = selectedValue;
 
   }
 
@@ -11849,6 +12450,7 @@
     }
 
     state.activeViewV76 = viewName;
+    window.dashboardDataLoadingV100_.sync();
     scheduleDashboardViewV76_(viewName);
     if (typeof window.refreshV93View_ === 'function') {
       setTimeout(function(){ window.refreshV93View_(viewName); }, 0);
@@ -11942,7 +12544,7 @@
       indicator.setAttribute('role','status');
     }
     if(view&&indicator){
-      indicator.textContent='Memuat tampilan...';
+      indicator.textContent='Loading data...';
       indicator.style.display='block';
       view.insertBefore(indicator,view.firstChild);
       view.setAttribute('aria-busy','true');
@@ -11950,16 +12552,18 @@
     try{
       await yieldDashboardV76_();
       if(request!==dashboardViewRequestV76_)return;
-      if(viewName==='review')applyFilters();
-      else if(viewName==='validation')renderValidation();
-      else if(viewName==='history')renderHistory();
-      else if(viewName==='overview')updateOverview();
-      else if(viewName==='projects')refreshProjectsList();
-      else if(viewName==='calculation')renderCalculationView();
-      else if(viewName==='consolidation')renderConsolidationView();
-      else if(viewName==='sndfeedback')renderSndFeedbackView();
-      else if(viewName==='resume')renderResumeBranchView();
-      else if(viewName==='finalization')renderFinalizationView();
+      var renderResult;
+      if(viewName==='review')renderResult=applyFilters();
+      else if(viewName==='validation')renderResult=renderValidation();
+      else if(viewName==='history')renderResult=renderHistory();
+      else if(viewName==='overview')renderResult=updateOverview();
+      else if(viewName==='projects')renderResult=refreshProjectsList();
+      else if(viewName==='calculation')renderResult=renderCalculationView();
+      else if(viewName==='consolidation')renderResult=renderConsolidationView();
+      else if(viewName==='sndfeedback')renderResult=renderSndFeedbackView();
+      else if(viewName==='resume')renderResult=renderResumeBranchView();
+      else if(viewName==='finalization')renderResult=renderFinalizationView();
+      await Promise.resolve(renderResult);
       if(cacheable)dashboardViewCacheV76_[viewName]={rows:state.rows,key:key};
     }catch(error){
       showStatus('Gagal memuat tampilan: '+(error.message||error),'danger');
@@ -12805,6 +13409,13 @@
     text
   ) {
 
+    const activeLoads = window.dashboardDataLoadingV100_
+      ? window.dashboardDataLoadingV100_.active(state.activeViewV76)
+      : [];
+    if (activeLoads.length) {
+      return window.dashboardDataLoadingV100_.markup(activeLoads[activeLoads.length - 1]);
+    }
+
     return `
 
       <div class="empty-state">
@@ -13133,6 +13744,7 @@
         select.value = pendingCreate.payload.promoType;
       }
       if (!items.length) showNewProjectValidation("Tidak ada Jenis Promo pada master PERIODE N+.");
+      refreshNewProjectPeriodWarningV100_();
     } catch (e) {
       select.innerHTML = '<option value="">Master PERIODE N+ tidak tersedia</option>';
       showNewProjectValidation("Gagal membaca Jenis Promo: " + (e.message || e));
@@ -13189,6 +13801,7 @@
     }
     document.getElementById("newProjectValidation").textContent = "";
     document.getElementById("newProjectModal").classList.add("show");
+    bindNewProjectPeriodValidationV100_();
     loadPromoTypeOptions_();
   }
 
@@ -13198,6 +13811,59 @@
 
   function showNewProjectValidation(message) {
     document.getElementById("newProjectValidation").textContent = message || "";
+  }
+
+  // V100 perf: Promo-period validation is UI guidance; server remains source of truth.
+  function validatePromoPeriodV100_(promoType, periodStart, periodEnd) {
+    const promo = String(promoType || "").trim().toUpperCase();
+    if (!promo || !periodStart || !periodEnd) {
+      return { valid: true, durationDays: 0, warning: "" };
+    }
+    const start = new Date(periodStart + "T00:00:00");
+    const end = new Date(periodEnd + "T00:00:00");
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+      return { valid: true, durationDays: 0, warning: "" };
+    }
+    const durationDays = Math.floor((end.getTime() - start.getTime()) / 86400000) + 1;
+    let expected = "";
+    let valid = true;
+    if (promo === "TTM") {
+      expected = "2 pekan (14 hari)";
+      valid = durationDays === 14;
+    } else if (promo === "RPM" || promo === "HAP" || promo === "PHPIN") {
+      expected = "1 pekan (7 hari)";
+      valid = durationDays === 7;
+    } else if (promo === "JSM") {
+      expected = "3 sampai 5 hari";
+      valid = durationDays >= 3 && durationDays <= 5;
+    } else {
+      return { valid: true, durationDays: durationDays, warning: "" };
+    }
+    return {
+      valid: valid,
+      durationDays: durationDays,
+      expected: expected,
+      warning: valid ? "" : "Peringatan periode promo: " + promo +
+        " seharusnya " + expected + ", tetapi periode dipilih " + durationDays + " hari."
+    };
+  }
+
+  function refreshNewProjectPeriodWarningV100_() {
+    const promoType = String(document.getElementById("npPromoType").value || "").trim();
+    const periodStart = document.getElementById("npPeriodStart").value;
+    const periodEnd = document.getElementById("npPeriodEnd").value;
+    const result = validatePromoPeriodV100_(promoType, periodStart, periodEnd);
+    showNewProjectValidation(result.warning);
+  }
+
+  function bindNewProjectPeriodValidationV100_() {
+    ["npPromoType", "npPeriodStart", "npPeriodEnd"].forEach(function (id) {
+      const element = document.getElementById(id);
+      if (!element || element.dataset.periodValidationV100) return;
+      element.dataset.periodValidationV100 = "1";
+      element.addEventListener("change", refreshNewProjectPeriodWarningV100_);
+      element.addEventListener("input", refreshNewProjectPeriodWarningV100_);
+    });
   }
 
   function submitNewProject() {
@@ -13211,6 +13877,11 @@
     if (!promoName) { showNewProjectValidation("Promo Name wajib diisi."); return; }
     if (!periodStart || !periodEnd) { showNewProjectValidation("Period Start dan Period End wajib diisi."); return; }
     if (periodEnd < periodStart) { showNewProjectValidation("Period End tidak boleh lebih awal dari Period Start."); return; }
+    refreshNewProjectPeriodWarningV100_();
+    const periodValidation = validatePromoPeriodV100_(promoType, periodStart, periodEnd);
+    if (periodValidation.warning) {
+      showNewProjectValidation(periodValidation.warning);
+    }
 
     const btn = document.getElementById("btnCreateProject");
     btn.disabled = true;
@@ -13264,8 +13935,9 @@
         refreshMasterDataStatus(false);
 
         showStatus(
-          "Project " + res.project.promoName + " • " + (res.project.promoType || promoType) + " (" + res.project.projectId + ") berhasil dibuat. Upload TARGET dan RAW lalu jalankan Calculate.",
-          "success"
+          "Project " + res.project.promoName + " • " + (res.project.promoType || promoType) + " (" + res.project.projectId + ") berhasil dibuat. Upload TARGET dan RAW lalu jalankan Calculate." +
+          (res.periodWarning ? " " + res.periodWarning : ""),
+          res.periodWarning ? "warning" : "success"
         );
         refreshProjectsList();
       })
@@ -13294,9 +13966,13 @@
       return;
     }
 
+    const loadToken = window.dashboardDataLoadingV100_.begin("projects");
+    container.innerHTML = window.dashboardDataLoadingV100_.markup();
+
     google.script.run
 
       .withSuccessHandler(function (res) {
+        window.dashboardDataLoadingV100_.end(loadToken);
 
         if (!res || !res.success) {
           container.innerHTML = emptyState(
@@ -13311,6 +13987,7 @@
       })
 
       .withFailureHandler(function (err) {
+        window.dashboardDataLoadingV100_.end(loadToken);
 
         container.innerHTML = emptyState(
           "Gagal memuat project",
@@ -14308,7 +14985,7 @@
     if (!container) return;
     const rows = state.rows || [];
     if (!rows.length) {
-      container.innerHTML = '<div class="empty-state">Belum ada classification. Jalankan Calculation terlebih dahulu.</div>';
+      container.innerHTML = emptyState('Belum ada classification.','Jalankan Calculation terlebih dahulu.');
       return;
     }
     const map = {};
@@ -14872,6 +15549,7 @@
     var inputPreparedAtV50_=clientCalculationStartedV50_;
 
     state.calculationBusyV48=true;
+    var calculationLoadTokenV101=window.dashboardDataLoadingV100_.begin('global');
     setProcessing(true);
     clearWorkingState({preserveSource:true});
     state.currentProjectId=progressProjectId;
@@ -14962,6 +15640,7 @@
     }catch(e){
       console.error(e);var backendProgress=await fetchFinalCalculationProgressV2_(progressProjectId);if(!backendProgress||String(backendProgress.status||'').toUpperCase()!=='FAILED'){renderCalculationProgressV2_({status:'FAILED',stage:'FAILED',stageIndex:(backendProgress&&backendProgress.stageIndex)||3,percent:(backendProgress&&backendProgress.percent)||100,message:'Calculation gagal: '+(e.message||e)});}showStatus('Gagal memproses data: '+(e.message||e),'danger');
     }finally{
+      window.dashboardDataLoadingV100_.end(calculationLoadTokenV101);
       stopCalculationProgressPollingV2_(true);var elapsedEl=document.getElementById('calcProgressElapsed');if(elapsedEl&&calcProgressStartedAtV2_)elapsedEl.textContent='Elapsed '+formatElapsedV2_(Date.now()-calcProgressStartedAtV2_);state.calculationBusyV48=false;setProcessing(false);updateSaveButtonUI();
       if(window.sessionWorkflowV55_&&window.sessionWorkflowV55_.afterCalculation)window.sessionWorkflowV55_.afterCalculation(previousRows);
       if(calculationSucceededV76)switchView('overview');
@@ -15045,6 +15724,18 @@
   historicalProjectWorkflow.finalizeProjectNow = async function () {
     if(!requireActiveProject_())return;
     if(state.isDirty){showStatus('Masih ada perubahan yang belum disimpan. Save terlebih dahulu sebelum Finalize.','warning');return;}
+    var lazy=window.reviewSharedV1_.activeHistoricalLazy(state);
+    if(lazy&&window.historicalMatrixV98_&&!window.historicalMatrixV98_.ready()){
+      try{
+        showStatus('Memuat seluruh data historis sebelum Finalization...','info');
+        await window.historicalMatrixV98_.ensureAll();
+      }catch(loadError){
+        showStatus('Finalization dibatalkan karena data historis belum lengkap: '+(loadError.message||String(loadError)),'danger');
+        return;
+      }
+      if(window.reviewSharedV1_.activeHistoricalLazy(state)!==lazy||
+        String(state.currentProjectId||'')!==String(lazy.projectId||''))return;
+    }
     if(state.finalizationBusyV47){showStatus('Finalization sedang berjalan. Tunggu sampai selesai.','warning');return;}
     var button=document.getElementById('btnFinalizeProject');
     var refreshFinalizationV47=false;
@@ -15126,9 +15817,12 @@
     if(!state.currentProjectId)return;
     var checklistEl=document.getElementById('finalizationChecklist'),reasonsEl=document.getElementById('finalizationReasons'),btn=document.getElementById('btnFinalizeProject');
     if(btn)btn.disabled=true;
-    if(checklistEl)checklistEl.innerHTML='<div class="empty-state">Memeriksa kesiapan project...</div>';
+    var loadToken=window.dashboardDataLoadingV100_.begin('finalization');
+    if(checklistEl)checklistEl.innerHTML=window.dashboardDataLoadingV100_.markup('Loading data...');
 
-    callServer('getFinalizationStatus',[state.currentProjectId]).then(function(res){
+    return callServer('getFinalizationStatus',[state.currentProjectId]).then(function(res){
+      window.dashboardDataLoadingV100_.end(loadToken);
+      loadToken=null;
       if(!res||!res.success){if(checklistEl)checklistEl.innerHTML=emptyState('Gagal memuat status finalization','');return;}
 
       var checklist=res.checklist||[];
@@ -15162,7 +15856,11 @@
       }
       if(btn)btn.disabled=!!state.finalizationBusyV47||!res.ok;
       if (typeof window.updateV93FinalizationHero_ === 'function') window.updateV93FinalizationHero_(res);
-    }).catch(function(e){if(checklistEl)checklistEl.innerHTML=emptyState('Gagal memuat status finalization',e.message||'');});
+    }).catch(function(e){
+      window.dashboardDataLoadingV100_.end(loadToken);
+      loadToken=null;
+      if(checklistEl)checklistEl.innerHTML=emptyState('Gagal memuat status finalization',e.message||'');
+    });
   };
 
   // =========================================================
@@ -15215,7 +15913,8 @@
       unresolved=Number(meta.unresolvedAnomalyCount);
       if(!Number.isFinite(unresolved)||unresolved<0)unresolved=Number(meta.needReview)||0;
       try{
-        if(window.productReviewBoardV57_&&typeof window.productReviewBoardV57_.buildSummary==='function'){
+        if((!lazy||(window.historicalMatrixV98_&&window.historicalMatrixV98_.ready()))&&
+          window.productReviewBoardV57_&&typeof window.productReviewBoardV57_.buildSummary==='function'){
           var reviewSummary=window.productReviewBoardV57_.buildSummary();
           var products=reviewSummary&&reviewSummary.products||[];
           unresolved=products.reduce(function(sum,p){return sum+(Number(p.pendingCount)||0);},0);
@@ -15637,7 +16336,7 @@
 
     var allRows=state.rows||[];
     if(!allRows.length){
-      el.innerHTML='<div class="empty-state">Belum ada hasil kalkulasi.</div>';
+      el.innerHTML=emptyState('Belum ada hasil kalkulasi.','');
       return;
     }
 
@@ -15845,7 +16544,10 @@
     container.innerHTML='<div class="source-preview-empty"><span class="loader"></span> Menganalisis penyebab Unclassified berdasarkan REKAP TOKO...</div>';
     if(!state.currentProjectId){container.innerHTML=emptyState('Project belum aktif','Tidak dapat membaca diagnostic REKAP TOKO.');return;}
 
-    callServer('getUnclassifiedDiagnostics',[state.currentProjectId]).then(function(res){
+    var loadToken=window.dashboardDataLoadingV100_.begin('consolidation');
+    return callServer('getUnclassifiedDiagnostics',[state.currentProjectId]).then(function(res){
+      window.dashboardDataLoadingV100_.end(loadToken);
+      loadToken=null;
       if((state.consolidationMode||'ALL')!=='UNCLASSIFIED')return;
       if(!res||!res.success)throw new Error(res&&res.message||'Diagnostic classification gagal.');
       var list=res.diagnostics||[],summary=res.summary||{};
@@ -15883,6 +16585,8 @@
       table+='</tbody></table></div>';
       container.innerHTML=note+cards+table;
     }).catch(function(err){
+      window.dashboardDataLoadingV100_.end(loadToken);
+      loadToken=null;
       if((state.consolidationMode||'ALL')!=='UNCLASSIFIED')return;
       container.innerHTML=emptyState('Diagnostic Unclassified gagal dimuat',(err&&err.message)||String(err));
     });
@@ -15993,8 +16697,40 @@
   window.renderMatrixVisibleRows=function(){};
 
   historicalProjectWorkflow.renderResumeBranchView = function(){
-    if(!state.currentProjectId)return;var c=document.getElementById('resumeBranchTableContainer'),m=document.getElementById('resumeBranchMeta');if(!c)return;c.innerHTML='<div class="empty-state">Memuat Resume Branch...</div>';
-    callServer('getResumeBranchSummary',[state.currentProjectId]).then(function(res){if(!res||!res.success||!res.items||!res.items.length){c.innerHTML=emptyState('Belum ada data','Selesaikan review dan SND terlebih dahulu.');return;}if(m)m.textContent=(res.title||'Resume Branch')+' • '+formatNumber(res.items.length)+' PLU';var items=res.items,nas=res.national||[],tit=res.titip||[],grand=res.grandTotal||{};var h='<div class="resume-title">'+escapeHtml(res.title||'RESUME BRANCH')+'</div><div class="workbook-scroll"><table class="workbook-matrix"><thead><tr><th>BRANCH</th>'+items.map(function(i){return '<th>'+escapeHtml(i.plu)+'</th>';}).join('')+'<th>TOTAL</th></tr><tr><th></th>'+items.map(function(i){return '<th>'+escapeHtml(truncate(i.desc||'',24))+'</th>';}).join('')+'<th></th></tr></thead><tbody><tr class="resume-section-row"><td colspan="'+(items.length+2)+'">NASIONAL</td></tr>';function rowHtml(x){var t=0,h='<tr><td class="identity">'+escapeHtml(x.branch)+'</td>';items.forEach(function(i){var v=numberOrZero((x.values||{})[i.plu]);t+=v;h+='<td>'+(v?formatNumber(v):'-')+'</td>';});return h+'<td>'+formatNumber(t)+'</td></tr>';};nas.forEach(function(x){h+=rowHtml(x);});h+='<tr class="resume-section-row titip"><td colspan="'+(items.length+2)+'">TOKO TITIP</td></tr>';tit.forEach(function(x){h+=rowHtml(x);});h+='<tr class="resume-grand"><td>GRAND TOTAL</td>';var gt=0;items.forEach(function(i){var v=numberOrZero(grand[i.plu]);gt+=v;h+='<td>'+formatNumber(v)+'</td>';});h+='<td>'+formatNumber(gt)+'</td></tr></tbody></table></div>';c.innerHTML=h;}).catch(function(e){c.innerHTML=emptyState('Gagal memuat Resume Branch',e.message||'');});
+    if(!state.currentProjectId)return;
+    var c=document.getElementById('resumeBranchTableContainer');
+    var m=document.getElementById('resumeBranchMeta');
+    if(!c)return;
+    var loadToken=window.dashboardDataLoadingV100_.begin('resume');
+    c.innerHTML=window.dashboardDataLoadingV100_.markup();
+    return callServer('getResumeBranchSummary',[state.currentProjectId]).then(function(res){
+      window.dashboardDataLoadingV100_.end(loadToken);
+      loadToken=null;
+      if(!res||!res.success||!res.items||!res.items.length){
+        c.innerHTML=emptyState('Belum ada data','Selesaikan review dan SND terlebih dahulu.');
+        return;
+      }
+      if(m)m.textContent=(res.title||'Resume Branch')+' • '+formatNumber(res.items.length)+' PLU';
+      var items=res.items,nas=res.national||[],tit=res.titip||[],grand=res.grandTotal||{};
+      var h='<div class="resume-title">'+escapeHtml(res.title||'RESUME BRANCH')+'</div><div class="workbook-scroll"><table class="workbook-matrix"><thead><tr><th>BRANCH</th>'+items.map(function(i){return '<th>'+escapeHtml(i.plu)+'</th>';}).join('')+'<th>TOTAL</th></tr><tr><th></th>'+items.map(function(i){return '<th>'+escapeHtml(truncate(i.desc||'',24))+'</th>';}).join('')+'<th></th></tr></thead><tbody><tr class="resume-section-row"><td colspan="'+(items.length+2)+'">NASIONAL</td></tr>';
+      function rowHtml(x){
+        var t=0,h='<tr><td class="identity">'+escapeHtml(x.branch)+'</td>';
+        items.forEach(function(i){var v=numberOrZero((x.values||{})[i.plu]);t+=v;h+='<td>'+(v?formatNumber(v):'-')+'</td>';});
+        return h+'<td>'+formatNumber(t)+'</td></tr>';
+      }
+      nas.forEach(function(x){h+=rowHtml(x);});
+      h+='<tr class="resume-section-row titip"><td colspan="'+(items.length+2)+'">TOKO TITIP</td></tr>';
+      tit.forEach(function(x){h+=rowHtml(x);});
+      h+='<tr class="resume-grand"><td>GRAND TOTAL</td>';
+      var gt=0;
+      items.forEach(function(i){var v=numberOrZero(grand[i.plu]);gt+=v;h+='<td>'+formatNumber(v)+'</td>';});
+      h+='<td>'+formatNumber(gt)+'</td></tr></tbody></table></div>';
+      c.innerHTML=h;
+    }).catch(function(e){
+      window.dashboardDataLoadingV100_.end(loadToken);
+      loadToken=null;
+      c.innerHTML=emptyState('Gagal memuat Resume Branch',e.message||'');
+    });
   };
 
   window.downloadExcel = async function(){
@@ -16123,9 +16859,19 @@
   stageExporters.downloadStandard = async function(stage){
     stage=String(stage||'').toUpperCase();
     if(!state.currentProjectId){showStatus('Belum ada project aktif.','warning');return;}
-    await window.ensureXlsxLoadedV1_();
-    var meta=state.currentProjectMeta||{},promo=safeFilePartV13_(meta.promoName||state.currentProjectId),wb=XLSX.utils.book_new();
     try{
+      var lazy=window.reviewSharedV1_.activeHistoricalLazy(state);
+      if(lazy&&window.historicalMatrixV98_&&
+        ['CALCULATION','ALL','NAS_TITIP'].indexOf(stage)>=0&&
+        !window.historicalMatrixV98_.ready()){
+        showStatus('Memuat seluruh data historis sebelum membuat export...','info');
+        await window.historicalMatrixV98_.ensureAll();
+        if(window.reviewSharedV1_.activeHistoricalLazy(state)!==lazy){
+          throw new Error('Project aktif berubah saat data export dimuat.');
+        }
+      }
+      await window.ensureXlsxLoadedV1_();
+      var meta=state.currentProjectMeta||{},promo=safeFilePartV13_(meta.promoName||state.currentProjectId),wb=XLSX.utils.book_new();
       if(stage==='CALCULATION'){
         if(!state.rows||!state.rows.length){showStatus('Belum ada hasil Calculation untuk didownload.','warning');return;}
         var branches=Object.keys(state.branchRows||{}).filter(function(b){return (state.branchRows[b]||[]).length;}).sort();
@@ -16288,6 +17034,7 @@
 
     // 3) Historical/reopened project: load TARGET from Calculation Source Snapshot.
     if(projectId){
+      var targetLoadToken=window.dashboardDataLoadingV100_.begin('review');
       try{
         var res=await callServer('getProjectTargetOgmSummaryV24',[projectId]);
         if(res&&res.success){
@@ -16306,6 +17053,7 @@
           if(Object.keys(serverMap).length)return state.targetOgmMasterV24;
         }
       }catch(e){console.warn('Target OGM V24:',e);}
+      finally{window.dashboardDataLoadingV100_.end(targetLoadToken);}
     }
 
     // 4) Last fallback only. Missing target stays missing — never fake zero.
@@ -16358,6 +17106,15 @@
     try{
       if(!state.currentProjectId||!(state.rows||[]).length)throw new Error('Belum ada project/data yang dapat direview.');
       if(bulkLockedV15_())throw new Error('Project sudah FINALIZED/LOCKED. Bulk adjustment tidak dapat dilakukan.');
+      var lazy=window.reviewSharedV1_.activeHistoricalLazy(state);
+      if(lazy&&window.historicalMatrixV98_&&!window.historicalMatrixV98_.ready()){
+        showStatus('Memuat seluruh data historis sebelum menghitung bulk action...','info');
+        await window.historicalMatrixV98_.ensureAll();
+        if(window.reviewSharedV1_.activeHistoricalLazy(state)!==lazy){
+          throw new Error('Project aktif berubah saat data bulk dimuat.');
+        }
+        window.applyFilters();
+      }
       var action=bulkActionV15_(),value=bulkValueV15_(),reason=bulkReasonV15_(),scope=(document.getElementById('bulkScope')||{}).value||'FILTERED';
       if(action!=='CONFIRM'&&(!Number.isFinite(value)||value<0))throw new Error('Value bulk action harus berupa angka >= 0.');
       if(action!=='CONFIRM'&&!reason)throw new Error('Reason wajib diisi untuk bulk adjustment.');
@@ -17420,6 +18177,7 @@
     }
 
     // Recover missing PLUs from the saved project TARGET, then historical records.
+    var targetLoadToken=window.dashboardDataLoadingV100_.begin('review');
     try{
       var res=await callServer('getProjectTargetOgmSummaryV24',[projectId]);
       if(state.reviewTargetMasterV36!==master||String(state.currentProjectId||'').trim()!==projectId)return null;
@@ -17433,6 +18191,8 @@
       }
     }catch(e){
       console.warn('Review Target OGM V36:',e);
+    }finally{
+      window.dashboardDataLoadingV100_.end(targetLoadToken);
     }
     master.loading=false;
     return master;
@@ -17909,7 +18669,7 @@
     return true;
   }
 
-  function renderMatrixV28_(){
+  function renderMatrixV28_(skipHistoricalLoadV100){
     ensureLayoutV28_();
     window.productReviewWorkbenchV58_?.placeMatrixPanel();
     var c=document.getElementById('matrixTableContainer');if(!c)return;
@@ -17946,25 +18706,50 @@
     var scope=window.productReviewWorkbenchV58_?.matrixScope()||[];
     var historicalLazyV98=state.historicalLazyV88&&state.historicalLazyV88.active&&
       String(state.historicalLazyV88.projectId||'')===String(state.currentProjectId||'');
+    // historicalLazyV98 is only a yes/no flag; the object itself is state.historicalLazyV88.
+    var historicalLazyObjV100=historicalLazyV98?state.historicalLazyV88:null;
     if(!scope.length){
       var available=historicalLazyV98?state.historicalLazyV88.products||[]:state.rows||[];
       scope=Array.from(new Set(available.map(r=>String(r.plu||'').trim()).filter(Boolean))).slice(0,3);
     }
     if(historicalLazyV98&&window.historicalMatrixV98_){
       var missing=scope.filter(plu=>!state.historicalLazyV88.loadedPlus[plu]);
-      if(missing.length){
+      if(missing.length&&!skipHistoricalLoadV100&&
+        !state.historicalLazyV88.matrixStudioLoadV100_&&
+        !state.historicalLazyV88.matrixAutoLoadV100_){
         var project=state.currentProjectId, requestKey=project+'|'+missing.join('|');
         if(c.dataset.studioLoading===requestKey)return;
+        state.historicalLazyV88.matrixStudioLoadV100_=true;
         c.dataset.studioLoading=requestKey;
-        c.innerHTML='<div class="v98-matrix-loading">Memuat '+missing.length+' produk terpilih…</div>';
-        window.historicalMatrixV98_.ensureProducts(missing).then(function(){
+        if(!scope.some(plu=>state.historicalLazyV88.loadedPlus[plu])){
+          c.innerHTML='<div class="v98-matrix-loading">Memuat '+missing.length+' produk terpilih…</div>';
+        }
+        window.historicalMatrixV98_.ensureProducts(missing,true).then(function(){
+          state.historicalLazyV88.matrixStudioLoadV100_=false;
           if(c.dataset.studioLoading===requestKey)delete c.dataset.studioLoading;
           if(state.currentProjectId===project && window.productReviewWorkbenchV58_?.matrixOpen())window.applyFilters();
         }).catch(function(error){
-          if(c.dataset.studioLoading===requestKey){delete c.dataset.studioLoading;c.textContent='Matrix gagal dimuat: '+(error.message||String(error));}
+          state.historicalLazyV88.matrixStudioLoadV100_=false;
+          if(c.dataset.studioLoading===requestKey)delete c.dataset.studioLoading;
+          if(state.currentProjectId===project){
+            showStatus('Matrix gagal memuat produk terpilih: '+(error.message||String(error)),'danger');
+            renderMatrixV28_(true);
+            if(window.historicalMatrixV98_)window.historicalMatrixV98_.renderProgress(historicalLazyObjV100,error);
+          }
         });
-        return;
       }
+    }
+    if(historicalLazyV98&&window.historicalMatrixV98_&&
+      window.productReviewWorkbenchV58_?.matrixOpen()&&
+      !historicalLazyObjV100.matrixAutoLoadV100_){
+      historicalLazyObjV100.matrixAutoLoadV100_=true;
+      window.historicalMatrixV98_.ensureAll().catch(function(error){
+        if(state.historicalLazyV88===historicalLazyObjV100&&historicalLazyObjV100.active&&
+          String(state.currentProjectId||'')===String(historicalLazyObjV100.projectId||'')){
+          showStatus('Matrix belum lengkap. Data yang berhasil dimuat tetap tersedia. '+(error.message||String(error)),'danger');
+          if(window.historicalMatrixV98_)window.historicalMatrixV98_.renderProgress(historicalLazyObjV100,error);
+        }
+      });
     }
     var scopeSet=new Set(scope);
 
@@ -17973,7 +18758,7 @@
     var represented=new Set(rows.map(r=>String(r.plu||'').trim()));
     var scopeNote=document.querySelector('#studioMatrixPanel .studio-matrix-scope');
     if(scopeNote){
-      var absent=scope.filter(plu=>!represented.has(plu));
+      var absent=scope.filter(plu=>(!historicalLazyV98||state.historicalLazyV88.loadedPlus[plu])&&!represented.has(plu));
       scopeNote.textContent=represented.size+' dari '+scope.length+' produk memiliki data di area '+activeArea28()+' dengan filter saat ini.'+(absent.length?' Tidak tampil: '+absent.join(', ')+'. Periksa area atau filter Matrix.':'');
     }
     var jump=window.productReviewWorkbenchV58_?.matrixJump();
@@ -17990,6 +18775,11 @@
     var count=document.getElementById('recordCounter');if(count)count.textContent=fmt28(rows.length)+' record';
     if(!rows.length){
       reviewMatrixRenderContextV44_=null;
+      if(historicalLazyV98&&scope.some(plu=>!state.historicalLazyV88.loadedPlus[plu])){
+        var progress=window.historicalMatrixV98_.progress();
+        c.innerHTML='<div class="v98-matrix-loading">Memuat Matrix: '+formatNumber(progress.loaded)+' dari '+formatNumber(progress.total)+' produk...</div>';
+        return;
+      }
       c.innerHTML=typeof emptyState==='function'?emptyState('Tidak ada data '+activeArea28(),'Ubah filter atau jalankan Consolidation.'):'Tidak ada data.';
       return;
     }
@@ -19574,10 +20364,24 @@
   historicalProjectWorkflow.renderSndFeedbackView=function(){
     if (!state.currentProjectId) return;
 
-    callServer(
+    var loadToken=window.dashboardDataLoadingV100_.begin('sndfeedback');
+    [
+      'sndSummary',
+      'sndFeedbackTableContainer',
+      'sndWhPreviewBodyV43',
+      'sndHistoryTableV49',
+      'sndHistorySummaryV49'
+    ].forEach(function(id){
+      var element=document.getElementById(id);
+      if(element)element.innerHTML=window.dashboardDataLoadingV100_.markup();
+    });
+
+    return callServer(
       'getSndFeedbackSummary',
       [state.currentProjectId]
     ).then(function(response){
+      window.dashboardDataLoadingV100_.end(loadToken);
+      loadToken=null;
       var summaryEl = document.getElementById('sndSummary');
       var tableEl = document.getElementById('sndFeedbackTableContainer');
       if (!response || !response.success){
@@ -19745,12 +20549,18 @@
       });
       tableEl.innerHTML = html + '</tbody></table>';
     }).catch(function(error){
+      window.dashboardDataLoadingV100_.end(loadToken);
+      loadToken=null;
       var summaryEl = document.getElementById('sndSummary');
       if (summaryEl){
         summaryEl.innerHTML = emptyState(
           'Gagal memuat data SND',
           error.message || ''
         );
+      }
+      var tableEl = document.getElementById('sndFeedbackTableContainer');
+      if(tableEl){
+        tableEl.innerHTML=emptyState('Gagal memuat data SND',error.message||'');
       }
       var previewEl = document.getElementById('sndWhPreviewBodyV43');
       if (previewEl){
@@ -19765,6 +20575,10 @@
           'Gagal memuat riwayat SND',
           error.message || ''
         );
+      }
+      var historySummaryEl=document.getElementById('sndHistorySummaryV49');
+      if(historySummaryEl){
+        historySummaryEl.innerHTML=emptyState('Gagal memuat riwayat SND',error.message||'');
       }
     });
   };
@@ -24064,7 +24878,8 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       adjustmentUi.project !== state.currentProjectId){
       adjustmentUi = {
         rows:state.rows, project:state.currentProjectId,
-        products:new Set(), selected:new Map(), productPage:0, storePage:0,
+        products:new Set(), loadingProducts:new Set(), selected:new Map(), productPage:0, storePage:0,
+        selectAllMatches:false,
         productSort:['plu',1], storeSort:['final',-1],
         search:'', band:'', filters:{scope:'', branch:'', range:'', operator:'', qty:'', warning:'', store:''}
       };
@@ -24103,6 +24918,18 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       (guidance?'<div class="studio-goal ra-'+getReviewBandClass(product)+'"><strong>'+escapeReviewText(describeReviewTargetAdjustment(product))+'</strong><small>Rentang target '+adjustmentTargetRange(product)+'</small></div>':'')+
       (showShortcuts && guidance && product.band==='ABOVE'?'<div class="ra-bar">'+adjustmentButton('N+ Final terbesar','shortcut:largest')+adjustmentButton('Low Sales','shortcut:LOW')+'</div>':
         showShortcuts && guidance && product.band==='BELOW'?'<div class="ra-bar">'+adjustmentButton('High Sales','shortcut:HIGH')+adjustmentButton('Toko non-WH','shortcut:eligible')+'</div>':'');
+  }
+
+  function adjustmentSelectedProductDetails(summary, ui){
+    const products=[...ui.products].map(plu=>summary.byPlu[plu]).filter(Boolean);
+    if(products.length===1)return adjustmentProductDetail(products[0]);
+    if(!products.length)return '';
+    return '<div class="studio-selected-products"><div class="studio-selected-products-head"><h3>'+
+      formatNumber(products.length)+' produk dipilih</h3><span>Ringkasan setiap produk</span></div>'+
+      '<div class="studio-selected-products-grid">'+products.map(product=>
+        '<article class="studio-selected-product-card ra-'+getReviewBandClass(product)+
+        (ui.activeProduct===product.plu?' is-active':'')+'">'+adjustmentProductDetail(product,false)+'</article>'
+      ).join('')+'</div></div>';
   }
 
   async function adjustmentOpenProduct(container, plu){
@@ -24244,8 +25071,9 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       (guidance?'<th scope="col">Tindakan</th>':'')+
       '<th scope="col">Validasi tertunda</th><th scope="col">Status validasi</th><th scope="col">Review</th>';
     const body = products.slice(ui.productPage*adjustmentPageSizes.product, (ui.productPage+1)*adjustmentPageSizes.product)
-      .map(product=>'<tr class="ra-product-'+getReviewBandClass(product)+(ui.activeProduct===product.plu?' studio-active-product':'')+'"><td>'+adjustmentCheck('product',product.plu,ui.products.has(product.plu),'Pilih PLU '+product.plu).replace('type="checkbox"','type="checkbox"'+(ui.loading?' disabled':''))+
+      .map(product=>'<tr class="ra-product-'+getReviewBandClass(product)+(ui.activeProduct===product.plu?' studio-active-product':'')+'"><td>'+adjustmentCheck('product',product.plu,ui.products.has(product.plu),'Pilih PLU '+product.plu)+
         '</td><td>'+escapeReviewText(product.plu)+'</td><td>'+escapeReviewText(product.product)+
+        (ui.loadingProducts.has(product.plu)?'<small class="studio-muted" role="status">Memuat data toko…</small>':'')+
         '</td><td class="ra-num">'+adjustmentFormat(product.target)+'</td><td class="ra-num">'+
         formatNumber(product.currentTotal)+'</td><td class="ra-num">'+formatSignedReviewQuantity(product.gap)+
         '</td><td class="ra-num ra-'+getReviewBandClass(product)+'">'+formatReviewPercentage(product.deviation)+
@@ -24255,8 +25083,8 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
         '</td><td><span class="ra-review-status ra-'+(product.reviewState==='REVIEWED'?'reviewed':product.reviewState==='PENDING'?'warning':'neutral')+'">'+
         escapeReviewText(product.reviewState)+'</span></td><td>'+
         '<button type="button" class="app-btn btn-outline-app" data-review-action="openProduct" data-value="'+escapeReviewText(product.plu)+'">Review →</button></td></tr>').join('');
-    return '<div class="ra-bar">'+adjustmentButton('Pilih semua produk hasil filter','allProducts',ui.loading || !products.length)+
-      adjustmentButton('Kosongkan pilihan produk','clearProducts',ui.loading || !ui.products.size)+
+    return '<div class="ra-bar">'+adjustmentButton('Pilih semua produk hasil filter','allProducts',!products.length)+
+      adjustmentButton('Kosongkan pilihan produk','clearProducts',!ui.products.size)+
       '<span>'+formatNumber(products.length)+' produk cocok · '+formatNumber(ui.products.size)+' dipilih'+([...ui.products].filter(p=>!products.some(x=>x.plu===p)).length?' · '+formatNumber([...ui.products].filter(p=>!products.some(x=>x.plu===p)).length)+' di luar filter':'')+'</span></div>'+
       adjustmentTable(headers,body,'Tidak ada produk yang cocok.','products')+pager;
   }
@@ -24324,12 +25152,13 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
         return '<tr'+(row.isWhAllocation?' class="studio-wh"':'')+'><td>'+adjustmentCheck('record',index,ui.selected.has(id),'Pilih '+row.plu+' / '+adjustmentStoreColumns[3][2](row))+
           '</td>'+cells+'<td>'+adjustmentStoreWarnings(row,product)+'</td></tr>';
       }).join('');
-    return adjustmentTable(headers,body,ui.loading?'Memuat detail produk…':
+    return adjustmentTable(headers,body,
       ui.products.size?'Tidak ada record yang cocok.':'Pilih produk pada Product Overview untuk menampilkan store.','stores')+pager;
   }
 
   function adjustmentClearRecords(ui, keepViewport=false){
     ui.selected.clear();
+    ui.selectAllMatches=false;
     ui.anchor = null;
     if(keepViewport)return;
     ui.matching = null;
@@ -24556,11 +25385,9 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
     container.querySelector('.ra-product-detail').hidden = !ui.products.size;
     const summary = buildReviewWorkbenchSummary();
     const detail=container.querySelector('.ra-product-detail');
-    const active = ui.products.size===1?[...ui.products][0]:null;
-    const detailHtml = active
-      ? adjustmentProductDetail(summary.byPlu[active])+(ui.products.size>1?'<p class="studio-muted">Detail produk aktif saja. Data toko dan adjustment mengikuti '+formatNumber(ui.products.size)+' produk terpilih serta filter aktif.</p>':'')
-      : ui.products.size>1 ? '<h3>'+formatNumber(ui.products.size)+' produk dipilih</h3><p class="studio-muted">Data toko menampilkan seluruh produk terpilih secara vertikal (satu baris = satu produk × satu toko). Matrix membandingkannya secara horizontal. Pilih baris toko untuk adjustment; preview tetap dihitung per produk.</p>'+
-        (ui.activeProduct&&ui.products.has(ui.activeProduct)?'<details class="studio-active-detail"><summary>Detail produk aktif: '+escapeReviewText(summary.byPlu[ui.activeProduct]?.product||ui.activeProduct)+'</summary>'+adjustmentProductDetail(summary.byPlu[ui.activeProduct],false)+'</details>':'') : '';
+    const detailHtml = (ui.products.size>1
+      ? '<p class="studio-muted">Data toko dan adjustment mengikuti seluruh produk terpilih. Pilih baris toko untuk adjustment; preview dihitung per produk.</p>'
+      : '')+adjustmentSelectedProductDetails(summary,ui);
     if(detail.studioMarkup!==detailHtml){detail.innerHTML=detailHtml;detail.studioMarkup=detailHtml;}
     const counts = summary.counts;
     const countLabels = [['Total produk',counts.total,'neutral'],['Di atas target',counts.above,'above'],
@@ -24570,7 +25397,7 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       counts.above || counts.below?'Klik Review untuk fokus pada satu produk, atau centang beberapa produk untuk adjustment bersama.':
       counts.missing?'Periksa produk dengan Target OGM yang belum tersedia atau tidak valid.':
       'Semua produk berada dalam toleransi. Lanjutkan review atau accept warning.';
-    const busy = ui.loading || state.saveInProgress || state.reviewAcceptBusyV78;
+    const busy = state.saveInProgress || state.reviewAcceptBusyV78;
     {
       container.querySelector('.ra-summary').innerHTML = '<div class="ra-bar ra-top"><h2>Ringkasan review</h2>'+
         '</div>'+
@@ -24601,7 +25428,17 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
     if(mode==='matrix') return;
     const matching = adjustmentMatchingRows(summary,ui);
     if(ui.lastMatching!==matching){
-      if(ui.selected.size){
+      if(ui.selectAllMatches){
+        const visible = new Set(matching.matches);
+        for(const [id,index] of ui.selected){
+          if(!visible.has(index) || getReviewRowKey(state.rows[index],index)!==id){
+            ui.selected.delete(id);
+          }
+        }
+        matching.matches.forEach(function(index){
+          ui.selected.set(getReviewRowKey(state.rows[index],index),index);
+        });
+      }else if(ui.selected.size){
         const beforeSelection=ui.selected.size;
         const visible = new Set(matching.matches);
         for(const [id,index] of ui.selected){
@@ -24638,7 +25475,16 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
     const previousTable = storeResults.querySelector('.ra-table-wrap');
     const previousTop = previousTable?.scrollTop || 0;
     const previousLeft = previousTable?.scrollLeft || 0;
-    storeResults.innerHTML = adjustmentStoreTable(summary,ui,matching.matches);
+    const loadingProducts=[...ui.products].filter(plu=>ui.loadingProducts.has(plu));
+    const loadingNames=loadingProducts.slice(0,3).map(plu=>summary.byPlu[plu]?.product||plu);
+    const extraLoading=loadingProducts.length-loadingNames.length;
+    const loadingNote=loadingProducts.length
+      ? '<p class="studio-muted" role="status">Memuat data toko untuk '+
+        loadingNames.map(escapeReviewText).join(', ')+
+        (extraLoading>0?' dan '+formatNumber(extraLoading)+' produk lainnya':'')+
+        '. Pilihan sudah aktif; baris toko akan muncul setelah data diterima.</p>'
+      : '';
+    storeResults.innerHTML = loadingNote+adjustmentStoreTable(summary,ui,matching.matches);
     if(ui.renderedPage===ui.storePage && ui.renderedMatching===matching){
       const nextTable = storeResults.querySelector('.ra-table-wrap');
       nextTable.scrollTop = previousTop;
@@ -24652,25 +25498,34 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
   function adjustmentRenderActions(container, ui, matchingCount, pendingProducts){
     const workspace = adjustmentWorkspaceState();
     const selected = ui.selected;
+    const historical=window.reviewSharedV1_.activeHistoricalLazy(state);
+    const matrixReady = !historical ||
+      !!(window.historicalMatrixV98_&&window.historicalMatrixV98_.ready());
+    const matrixProgress = window.historicalMatrixV98_ &&
+      typeof window.historicalMatrixV98_.progress === 'function'
+      ? window.historicalMatrixV98_.progress()
+      : {loaded:0,total:0};
     let eligible = false, pending = false;
     for(const index of selected.values()){
       if(!state.rows[index].isWhAllocation) eligible = true;
       if(!isReviewRowResolvedV91_(state.rows[index])) pending = true;
       if(eligible && pending) break;
     }
-    const busy = ui.loading || state.saveInProgress || state.reviewAcceptBusyV78;
+    const busy = state.saveInProgress || state.reviewAcceptBusyV78;
+    const loadingCount=[...ui.products].filter(plu=>ui.loadingProducts.has(plu)).length;
     container.querySelector('.ra-actions').innerHTML =
       adjustmentButton('Pilih semua record hasil filter','allRecords',busy || !matchingCount)+
       adjustmentButton('Kosongkan pilihan toko','clearRecords',!selected.size)+
       adjustmentButton('Reset filter toko','reset',busy)+
       '<span role="status">'+(ui.eligibleOnly?'Record eligible saja · ':'')+formatNumber(matchingCount)+' record cocok · '+
       '<strong>'+formatNumber(selected.size)+' record terpilih</strong> · '+formatNumber(ui.products.size)+' produk'+
-      (ui.loading?' · Memuat produk…':'')+'</span>'+
+      (loadingCount?' · Memuat data toko untuk '+formatNumber(loadingCount)+' produk…':'')+
+      (!matrixReady?' · Data historis belum lengkap ('+formatNumber(matrixProgress.loaded)+' / '+formatNumber(matrixProgress.total)+' produk). Pilihan semua record hanya mencakup data yang sudah dimuat; Accept seluruh project menunggu data lengkap.':'')+'</span>'+
       adjustmentButton('Sesuaikan N+ ('+formatNumber(selected.size)+')','bulk',busy || !eligible,true)+(ui.selectionNotice?'<small class="studio-selection-note" role="status">'+escapeReviewText(ui.selectionNotice)+'</small>':'');
     container.querySelector('.ra-footer').innerHTML =
       (!workspace.recent?adjustmentButton('Batalkan perubahan terakhir','undo',busy || !workspace.undo || !adjustmentSnapshotValid(workspace.undo.snapshot,workspace)):'')+
-      adjustmentButton('Terima validasi terpilih tanpa ubah N+','accept',busy || !pending)+
-      adjustmentButton('Terima sisa validasi seluruh project','acceptAll',busy || !pendingProducts);
+      adjustmentButton('Terima validasi terpilih tanpa ubah N+','accept',busy || !pending || !matrixReady)+
+      adjustmentButton('Terima sisa validasi seluruh project','acceptAll',busy || !pendingProducts || !matrixReady);
   }
 
   function adjustmentModalPreview(container, ui, message){
@@ -24719,52 +25574,79 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
   }
 
   async function adjustmentSelectProducts(container, ui, products, checked){
-    if(ui.loading) return;
     const lazy = window.reviewSharedV1_.activeHistoricalLazy(state);
     products=[...new Set(products.map(plu=>String(plu||'').trim()).filter(Boolean))];
     const beforeProducts=new Set(ui.products);
     ui.matching=null; ui.anchor=null; ui.storePage=0;
-    if(checked && lazy && products.some(plu=>!lazy.loadedPlus[plu])){
-      ui.loading = true;
-      adjustmentRender(container,ui);
+    if(checked) products.forEach(plu=>ui.products.add(plu));
+    else products.forEach(plu=>{
+      ui.products.delete(plu);
+      for(const [id,index] of ui.selected){
+        if(String(state.rows[index]?.plu).trim()===plu)ui.selected.delete(id);
+      }
+    });
+    const scopeChanged=beforeProducts.size!==ui.products.size||[...beforeProducts].some(p=>!ui.products.has(p));
+    if(scopeChanged || !ui.products.has(ui.filters.scope)) ui.filters.scope = '';
+    if(scopeChanged){ui.matrixExtra=null;ui.jump=null;
+      const oldPlu=document.getElementById('filterPlu');if(oldPlu)oldPlu.value='';
     }
-    try{
-      if(checked && lazy && products.length>1){
-        await window.historicalMatrixV98_.ensureProducts(products);
-        if(adjustmentWorkspaceState()!==ui) return;
-      }
-      for(const plu of products){
-        if(adjustmentWorkspaceState()!==ui) return;
-        if(checked && lazy && !lazy.loadedPlus[plu]){
-          await window.historicalLoadV88_.ensureProduct(plu);
-          if(adjustmentWorkspaceState()!==ui) return;
-        }
-        if(checked) ui.products.add(plu);
-        else {ui.products.delete(plu); for(const [id,index] of ui.selected){if(String(state.rows[index]?.plu).trim()===plu)ui.selected.delete(id);} }
+    if(!ui.products.has(ui.activeProduct)) ui.activeProduct=ui.products.size===1?[...ui.products][0]:null;
+    ui.matching = null;
+    const needsLoad=checked&&lazy?products.filter(plu=>!lazy.loadedPlus[plu]):[];
+    needsLoad.forEach(plu=>ui.loadingProducts.add(plu));
+    if(adjustmentWorkspaceState()===ui){
+      adjustmentRender(container,ui);
+      if(ui.matrix) window.applyFilters();
+    }
+    if(!needsLoad.length) return;
+    if(!window.historicalMatrixV98_){
+      needsLoad.forEach(plu=>{ui.loadingProducts.delete(plu);ui.products.delete(plu);});
+      showStatus('Pemuatan produk historis belum tersedia. Muat ulang project lalu coba lagi.','danger');
+      if(adjustmentWorkspaceState()===ui)adjustmentRender(container,ui);
+      return;
+    }
 
-      }
-    }catch(error){
-      if(adjustmentWorkspaceState()===ui){
-        if(lazy) products.filter(plu=>lazy.loadedPlus[plu]).forEach(plu=>ui.products.add(plu));
-        showStatus('Pemuatan produk terhenti. Produk yang berhasil dimuat tetap terpilih. '+error.message,'warning');
-      }
-    }finally{
-      ui.loading = false;
-      const scopeChanged=beforeProducts.size!==ui.products.size||[...beforeProducts].some(p=>!ui.products.has(p));
-      if(scopeChanged || !ui.products.has(ui.filters.scope)) ui.filters.scope = '';
-      if(scopeChanged){ui.matrixExtra=null;ui.jump=null;
-        const oldPlu=document.getElementById('filterPlu');if(oldPlu)oldPlu.value='';
-      }
-      if(!ui.products.has(ui.activeProduct)) ui.activeProduct=ui.products.size===1?[...ui.products][0]:null;
-      ui.matching = null;
-      if(adjustmentWorkspaceState()===ui){
+    const projectId=String(lazy.projectId||'');
+    const current=()=>adjustmentWorkspaceState()===ui&&
+      window.reviewSharedV1_.activeHistoricalLazy(state)===lazy&&
+      String(state.currentProjectId||'')===projectId;
+    let renderScheduled=false;
+    const scheduleRender=()=>{
+      if(renderScheduled)return;
+      renderScheduled=true;
+      setTimeout(()=>{
+        renderScheduled=false;
+        if(!current())return;
+        ui.matching=null;
         adjustmentRender(container,ui);
-        if(ui.matrix) window.applyFilters();
-        if(products.length===1){
-          const checkboxes = container.querySelectorAll('[data-review-action="product"]');
-          [...checkboxes].find(checkbox=>checkbox.dataset.value===products[0])?.focus({preventScroll:true});
-        }
-      }
+        if(ui.matrix)window.applyFilters();
+      },0);
+    };
+    const loads=needsLoad.map((plu,index)=>
+      window.historicalMatrixV98_.ensureProducts([plu],index===0&&needsLoad.length>8)
+        .then(()=>{
+          ui.loadingProducts.delete(plu);
+          scheduleRender();
+          return {plu,success:true};
+        },error=>{
+          ui.loadingProducts.delete(plu);
+          ui.products.delete(plu);
+          scheduleRender();
+          return {plu,success:false,error};
+        })
+    );
+    const results=await Promise.all(loads);
+    if(!current())return;
+    const failures=results.filter(result=>!result.success&&!lazy.loadedPlus[result.plu]);
+    if(failures.length){
+      const failedPlus=failures.map(result=>result.plu).join(', ');
+      const reason=failures[0].error&&failures[0].error.message||'Gagal memuat data.';
+      showStatus('Gagal memuat '+failures.length+' produk ('+failedPlus+'). Produk yang berhasil dimuat tetap dipilih. '+reason,'danger');
+    }
+    if(failures.length&& !ui.products.has(ui.filters.scope))ui.filters.scope='';
+    if(products.length===1){
+      const checkboxes=container.querySelectorAll('[data-review-action="product"]');
+      [...checkboxes].find(checkbox=>checkbox.dataset.value===products[0])?.focus({preventScroll:true});
     }
   }
 
@@ -24845,9 +25727,13 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       let range = [index];
       if(action==='allRecords'){
         range = matches;
+        ui.selectAllMatches=true;
       }else if(event.shiftKey && ui.anchor!=null){
         const from = matches.indexOf(ui.anchor), to = matches.indexOf(index);
         if(from>=0 && to>=0) range = matches.slice(Math.min(from,to),Math.max(from,to)+1);
+        ui.selectAllMatches=false;
+      }else{
+        ui.selectAllMatches=false;
       }
       for(const i of range){
         const id = getReviewRowKey(state.rows[i],i);
@@ -24859,6 +25745,7 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       adjustmentClearRecords(ui,true);
     }else if(action==='reset'){
       for(const key of Object.keys(ui.filters)) ui.filters[key] = '';
+      ui.selectAllMatches=false;
       ui.eligibleOnly = false;
       ui.matching=null;ui.storePage=0;ui.anchor=null;ui.selectionNotice='';
     }else if(action==='guide'){
@@ -25215,7 +26102,7 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
     }
     async function preview(container,result,job){
 
-      const dialog=document.createElement('dialog');dialog.className='ra-dialog';document.body.appendChild(dialog);const ui=adjustmentWorkspaceState(),snapshot=job.snapshot,sig=job.signature;
+      const dialog=document.createElement('dialog');dialog.className='ra-dialog excel-review-preview-dialog';dialog.setAttribute('aria-label','Periksa hasil review Excel');document.body.appendChild(dialog);const ui=adjustmentWorkspaceState(),snapshot=job.snapshot,sig=job.signature;
       const esc=escapeReviewText;
       let mode='',page=0;
       const summary=buildReviewWorkbenchSummary(), baseImpacts=new Map(), allImpacts=new Map();
@@ -25242,9 +26129,41 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
         const useExcel=mode==='excel',impacts=useExcel?allImpacts:baseImpacts;
         const excluded=useExcel?allExcluded:baseExcluded;
         const count=result.changes.length+(useExcel?result.conflicts.length:0);
-        dialog.innerHTML='<h3>Periksa hasil review Excel</h3><p>'+formatNumber(count)+' record berubah · '+formatNumber(impacts.size)+' produk · '+result.kept+' perubahan web dipertahankan.</p>'+ (excluded?'<p>Perhatian: '+excluded+' record dengan pengecualian buyer/tag/kategori. Perubahan mengikuti mekanisme override existing.</p>':'')+
-        (result.conflicts.length?'<p><strong>'+result.conflicts.length+' konflik perubahan</strong> — nilai web dan Excel sama-sama berubah sejak download.</p><label>Keputusan konflik <select data-choice><option value="">Pilih keputusan</option><option value="web">Pertahankan web untuk seluruh konflik</option><option value="excel">Gunakan Excel untuk seluruh konflik</option></select></label><div style="max-height:140px;overflow:auto"><table><thead><tr><th>Store / PLU</th><th>Export</th><th>Web</th><th>Excel</th></tr></thead><tbody>'+result.conflicts.slice(page*50,(page+1)*50).map(c=>'<tr><td>'+esc(c.x.b+' / '+c.x.s+' / '+c.x.p)+'</td><td>'+c.base+'</td><td>'+c.previous+'</td><td>'+c.next+'</td></tr>').join('')+'</tbody></table></div><p><button type="button" data-prev '+(!page?'disabled':'')+'>Sebelumnya</button> '+(page+1)+' / '+Math.ceil(result.conflicts.length/50)+' <button type="button" data-next '+((page+1)*50>=result.conflicts.length?'disabled':'')+'>Berikutnya</button></p>':'')+
-        '<div style="max-height:260px;overflow:auto"><table><thead><tr><th>Produk</th><th>Target</th><th>Web</th><th>Proyeksi</th><th>Deviasi</th></tr></thead><tbody>'+[...impacts.values()].map(z=>{const p=z.product,total=p.currentTotal+z.delta;return '<tr><td>'+esc(p.plu+' '+p.product)+'</td><td>'+esc(adjustmentFormat(p.target))+'</td><td>'+formatNumber(p.currentTotal)+'</td><td>'+formatNumber(total)+'</td><td>'+esc(p.target>0?formatReviewPercentage((total-p.target)/p.target):'—')+'</td></tr>';}).join('')+'</tbody></table></div><p>Setelah diterapkan, periksa validasi dan simpan project seperti biasa.</p><div class="ra-bar"><button type="button" class="app-btn btn-outline-app" data-cancel>Batal</button><button type="button" class="app-btn btn-primary-app" data-apply '+(!count||result.conflicts.length&&!mode?'disabled':'')+'>Terapkan hasil Excel</button></div>';
+        const conflictPages=Math.max(1,Math.ceil(result.conflicts.length/50));
+        const conflictTable=result.conflicts.length
+          ? '<section class="excel-preview-section excel-preview-conflict">'+
+            '<div class="excel-preview-section-head"><strong>Konflik perubahan</strong><span>'+formatNumber(result.conflicts.length)+' data memerlukan keputusan</span></div>'+
+            '<div class="excel-preview-body-inner" style="padding:12px">'+
+            '<label style="display:grid;gap:6px;font-size:11px;font-weight:800;color:#475569">Keputusan konflik'+
+            '<select data-choice><option value="">Pilih keputusan untuk seluruh konflik</option><option value="web"'+(mode==='web'?' selected':'')+'>Pertahankan nilai web</option><option value="excel"'+(mode==='excel'?' selected':'')+'>Gunakan nilai Excel</option></select></label>'+
+            '</div><div class="excel-preview-table-wrap"><table><thead><tr><th>Store / PLU</th><th>Nilai export</th><th>Nilai web</th><th>Nilai Excel</th></tr></thead><tbody>'+
+            result.conflicts.slice(page*50,(page+1)*50).map(c=>'<tr><td>'+esc(c.x.b+' / '+c.x.s+' / '+c.x.p)+'</td><td class="ra-num">'+formatNumber(c.base)+'</td><td class="ra-num">'+formatNumber(c.previous)+'</td><td class="ra-num">'+formatNumber(c.next)+'</td></tr>').join('')+
+            '</tbody></table></div><div class="excel-preview-pagination"><button type="button" class="app-btn btn-outline-app" data-prev '+(!page?'disabled':'')+'>Sebelumnya</button><span>'+formatNumber(page+1)+' / '+formatNumber(conflictPages)+'</span><button type="button" class="app-btn btn-outline-app" data-next '+((page+1)*50>=result.conflicts.length?'disabled':'')+'>Berikutnya</button></div>'+
+            '</section>'
+          : '';
+        const projectionRows=[...impacts.values()].map(z=>{
+          const p=z.product,total=p.currentTotal+z.delta;
+          const deviation=p.target>0?(total-p.target)/p.target:null;
+          return '<tr><td><strong>'+esc(p.plu)+'</strong><br><span style="color:#64748b">'+esc(p.product||'-')+'</span></td>'+
+            '<td class="ra-num">'+esc(adjustmentFormat(p.target))+'</td><td class="ra-num">'+formatNumber(p.currentTotal)+'</td>'+
+            '<td class="ra-num"><strong>'+formatNumber(total)+'</strong></td>'+
+            '<td class="ra-num">'+esc(deviation===null?'—':formatReviewPercentage(deviation))+'</td></tr>';
+        }).join('');
+        dialog.innerHTML=
+          '<div class="excel-preview-head"><div class="excel-preview-title"><span class="excel-preview-icon"><i class="bi bi-file-earmark-excel"></i></span><div><h3>Periksa hasil Review Excel</h3><p>Pastikan perubahan dan konflik sebelum diterapkan</p></div></div><button type="button" class="excel-preview-close" data-close aria-label="Tutup" title="Tutup">×</button></div>'+
+          '<div class="excel-preview-body">'+
+          '<div class="excel-preview-metrics">'+
+          '<div class="excel-preview-metric primary"><span>Record berubah</span><strong>'+formatNumber(count)+'</strong></div>'+
+          '<div class="excel-preview-metric"><span>Produk terdampak</span><strong>'+formatNumber(impacts.size)+'</strong></div>'+
+          '<div class="excel-preview-metric '+(result.conflicts.length?'warning':'')+'"><span>Perubahan web dipertahankan</span><strong>'+formatNumber(result.kept)+'</strong></div>'+
+          '</div>'+
+          (excluded?'<div class="excel-preview-notice"><i class="bi bi-exclamation-triangle-fill"></i><span><strong>'+formatNumber(excluded)+' record memiliki pengecualian.</strong> Perubahan tetap mengikuti mekanisme override buyer, TAG, atau kategori yang aktif.</span></div>':'')+
+          conflictTable+
+          '<section class="excel-preview-section"><div class="excel-preview-section-head"><strong>Dampak per produk</strong><span>'+formatNumber(impacts.size)+' produk diproyeksikan</span></div>'+
+          '<div class="excel-preview-table-wrap"><table><thead><tr><th>Produk</th><th>Target</th><th>Web</th><th>Proyeksi</th><th>Deviasi</th></tr></thead><tbody>'+projectionRows+'</tbody></table></div></section>'+
+          '</div>'+
+          '<div class="excel-preview-footer"><button type="button" class="app-btn btn-outline-app" data-cancel>Batal</button><button type="button" class="app-btn btn-primary-app" data-apply '+(!count||result.conflicts.length&&!mode?'disabled':'')+'>Terapkan hasil Excel</button></div>';
+        dialog.querySelector('[data-close]').onclick=()=>dialog.close();
         const prev=dialog.querySelector('[data-prev]'),next=dialog.querySelector('[data-next]');
         if(prev)prev.onclick=()=>{page--;draw();};
         if(next)next.onclick=()=>{page++;draw();};
@@ -25298,14 +26217,19 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       const lazy=window.reviewSharedV1_.activeHistoricalLazy(state);
       if(!lazy)return;
       const products=(lazy.products||[]).map(product=>str(product.plu)).filter(Boolean);
-      for(let start=0;start<products.length;start+=8){
-        check(job);
-        if(hydration?.lazy===lazy)await hydration.promise;
-        check(job);
-        const batch=products.slice(start,start+8).filter(plu=>!lazy.loadedPlus[plu]);
-        if(!batch.length)continue;
-        progress(job,'Memuat data historis',formatNumber(Object.keys(lazy.loadedPlus).length)+' / '+formatNumber(products.length)+' produk');
-        const pending={lazy,promise:window.historicalMatrixV98_.ensureProducts(batch,start+8<products.length)};
+      check(job);
+      if(hydration?.lazy===lazy)await hydration.promise;
+      check(job);
+      if(!window.historicalMatrixV98_.ready()){
+        progress(job,'Memuat data historis',
+          formatNumber(window.historicalMatrixV98_.progress().loaded)+' / '+
+          formatNumber(products.length)+' produk');
+        const pending={lazy,promise:window.historicalMatrixV98_.ensureProducts(products,true,function(){
+          check(job);
+          const current=window.historicalMatrixV98_.progress();
+          progress(job,'Memuat data historis',
+            formatNumber(current.loaded)+' / '+formatNumber(products.length)+' produk');
+        })};
         hydration=pending;
         try{await pending.promise;}finally{if(hydration===pending)hydration=null;}
       }
@@ -26187,7 +27111,8 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
         '<div class="sp65-copy">' +
           '<div id="sp65Message" class="sp65-message">' +
             'Menyiapkan Save...</div>' +
-          '<div id="sp65Detail" class="sp65-detail"></div></div></div>' +
+          '<div id="sp65Detail" class="sp65-detail"></div>' +
+          '<div id="sp65Action" class="sp65-action"></div></div></div>' +
       '<div class="sp65-track">' +
         '<div id="sp65Fill" class="sp65-fill"></div></div>' +
       '<div id="sp65Steps" class="sp65-steps">' +
@@ -26287,6 +27212,7 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
     var stageElement = document.getElementById('sp65Stage');
     var detail = document.getElementById('sp65Detail');
     var debug = document.getElementById('sp65Debug');
+    var action = document.getElementById('sp65Action');
     var failedPercent = Math.max(
       4,
       Number(saveProgressLastV65_ && saveProgressLastV65_.percent) || 0
@@ -26303,6 +27229,14 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
     if (message){
       message.textContent = progress.message ||
         (status === 'FAILED' ? 'Save gagal.' : 'Sedang menyimpan...');
+    }
+    if(action){
+      action.innerHTML = '';
+      if(status === 'COMPLETED' && progress.projectSpreadsheetUrl){
+        action.innerHTML =
+          '<a href="' + escapeHtml(String(progress.projectSpreadsheetUrl)) +
+          '" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Buka spreadsheet project</a>';
+      }
     }
     if (stageElement){
       stageElement.textContent = (progress.stageLabel ||
@@ -26700,9 +27634,9 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
     };
   }
 
-  var SAVE_LOCK_RETRY_LIMIT_V82_ = 15 * 1000;
+  var SAVE_LOCK_RETRY_LIMIT_V82_ = 60 * 1000;
   var SAVE_LOCK_RETRY_INTERVAL_V82_ = 5 * 1000;
-  var SAVE_LOCK_MAX_RETRIES_V82_ = 3;
+  var SAVE_LOCK_MAX_RETRIES_V82_ = 12;
 
   function waitForSaveLockRetryV82_(){
     return new Promise(function(resolve){
@@ -26720,7 +27654,7 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
 
       var elapsed=Date.now()-started;
       if(attempt>=SAVE_LOCK_MAX_RETRIES_V82_||elapsed>=SAVE_LOCK_RETRY_LIMIT_V82_){
-        throw new Error(message+' Aplikasi sudah mencoba ulang 3 kali selama maksimal 15 detik agar halaman tidak menunggu terlalu lama. State browser tetap tersedia; pastikan tidak ada Save aktif di tab lain, lalu coba lagi setelah sesi lama selesai atau kedaluwarsa.');
+        throw new Error(message+' Aplikasi sudah mencoba ulang selama maksimal 60 detik. State browser tetap tersedia; pastikan tidak ada Save aktif di tab lain, lalu coba lagi setelah sesi lama selesai atau kedaluwarsa.');
       }
 
       attempt++;
@@ -26740,6 +27674,37 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
         implementationVersion:'NPLUS_SIMPLE_V82'
       });
       await waitForSaveLockRetryV82_();
+    }
+  }
+
+  function isSaveRpcTimeoutV82_(error){
+    var message=String(error&&error.message||error||'').toLowerCase();
+    return /timed out|timeout|deadline|service spreadsheets|unavailable|temporarily/i.test(message);
+  }
+
+  async function retrySaveRpcV82_(name,args,lastStage,lastLabel){
+    var attempts=0;
+    while(true){
+      try{
+        return await callServer(name,args);
+      }catch(error){
+        attempts++;
+        if(!isSaveRpcTimeoutV82_(error)||attempts>=3){
+          throw error;
+        }
+        renderSaveProgressV65_({
+          status:'RUNNING',
+          stage:lastStage,
+          stageLabel:lastLabel,
+          percent: lastStage==='UPLOAD_BASELINE'?78:92,
+          message:'Respons server terputus karena timeout. Mengulangi pemeriksaan/penulisan ('+
+            attempts+' dari 2)...',
+          processed:(state.saveProgressProcessedV82_||0),
+          total:(state.saveProgressTotalV82_||1),
+          implementationVersion:'NPLUS_SIMPLE_V82'
+        });
+        await yieldSaveV66_();
+      }
     }
   }
 
@@ -26920,9 +27885,11 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
         });
         await yieldSaveV66_();
         var rpcStarted = Date.now();
-        var part = await callServer(
+        var part = await retrySaveRpcV82_(
           'appendProjectSimpleSaveV70',
-          [projectId, saveToken, offset, payload]
+          [projectId, saveToken, offset, payload],
+          'UPLOAD_BASELINE',
+          lastLabel
         );
         var batchTiming = {offset:offset, count:end-offset, prepareMs:prepareMs,
           rpcMs:Date.now()-rpcStarted,
@@ -27002,9 +27969,11 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
         total: total,
         implementationVersion: begin.implementationVersion || implementationVersion
       });
-      var result = await callServer(
+      var result = await retrySaveRpcV82_(
         'finishProjectSimpleSaveV70',
-        [projectId, saveToken, targets, overrides, summary, CURRENT_USER_NAME]
+        [projectId, saveToken, targets, overrides, summary, CURRENT_USER_NAME],
+        'PROJECT_REGISTRY_UPDATE',
+        lastLabel
       );
       if (!result || !result.success){
         throw new Error(
@@ -27047,9 +28016,8 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
         message: (result.storageKind === 'PROJECT_FILE'
           ? 'Project tersimpan di file project terpisah: '
           : 'Project tersimpan di satu sheet: ') +
-          String(result.sheetName || projectId) +
-          (result.projectSpreadsheetUrl
-            ? ' • Link: ' + String(result.projectSpreadsheetUrl) : '') + '.',
+          String(result.sheetName || projectId) + '.',
+        projectSpreadsheetUrl: result.projectSpreadsheetUrl || '',
         processed: result.count || total,
         total: total,
         implementationVersion:
@@ -27102,7 +28070,7 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
         'Gagal di tahap "' + lastLabel + '": ' + message,
         null
       );
-      if (saveToken){
+      if (saveToken && !isSaveRpcTimeoutV82_(error)){
         try{
           google.script.run
             .withFailureHandler(function(){})
@@ -27441,6 +28409,19 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       return;
     }
 
+    if(window.historicalMatrixV98_&&!window.historicalMatrixV98_.ready()){
+      var loadingProject=lazy.projectId;
+      try{
+        showStatus('Memuat seluruh data historis sebelum Accept remaining...','info');
+        await window.historicalMatrixV98_.ensureAll();
+      }catch(loadError){
+        showStatus('Accept remaining dibatalkan karena data historis belum lengkap: '+(loadError.message||String(loadError)),'danger');
+        return;
+      }
+      if(window.reviewSharedV1_.activeHistoricalLazy(state)!==lazy||
+        String(state.currentProjectId||'')!==String(loadingProject||''))return;
+    }
+
     var summary=window.productReviewBoardV57_.buildSummary();
     var pendingProducts=Number(summary&&summary.counts&&summary.counts.pending)||0;
     if(!pendingProducts){
@@ -27527,6 +28508,7 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
     if(state.reviewAcceptBusyV78){showStatus('Tunggu proses accept review selesai sebelum membuka project.','warning');return;}
     var originalHtml=triggerButton?(triggerButton.dataset.originalText||triggerButton.innerHTML||'Continue Review'):'Continue Review';
     state.projectResumeInProgressV63=projectId;
+    var projectOpenLoadTokenV101=window.dashboardDataLoadingV100_.begin('global');
     if(triggerButton){triggerButton.disabled=true;triggerButton.dataset.originalText=originalHtml;triggerButton.innerHTML='<span class="loader"></span> Memuat project...';}
     var previousRows=state.rows,started=Date.now();
     try{
@@ -27571,6 +28553,7 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       console.error('[HIST LOAD V88]',error);
     }finally{
       state.projectResumeInProgressV63='';
+      window.dashboardDataLoadingV100_.end(projectOpenLoadTokenV101);
       if(triggerButton){triggerButton.disabled=false;triggerButton.innerHTML=triggerButton.dataset.originalText||originalHtml;}
       refreshProjectsList();
       if(window.sessionWorkflowV55_&&window.sessionWorkflowV55_.afterProjectResume)window.sessionWorkflowV55_.afterProjectResume(previousRows,projectId);
@@ -27629,7 +28612,8 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       result.finalized=rows.filter(function(r){return norm93_(r.status)==='FINALIZED';}).length;
       result.reviewed=rows.filter(function(r){return typeof isReviewedAcceptedV38_==='function'?isReviewedAcceptedV38_(r):false;}).length;
       result.progress=result.totalRecords?Math.max(0,Math.min(100,((result.totalRecords-result.pending)/result.totalRecords)*100)):0;
-    }else if(window.productReviewBoardV57_&&typeof window.productReviewBoardV57_.buildSummary==='function'){
+    }else if((!lazy||(window.historicalMatrixV98_&&window.historicalMatrixV98_.ready()))&&
+      window.productReviewBoardV57_&&typeof window.productReviewBoardV57_.buildSummary==='function'){
       try{
         var s=window.productReviewBoardV57_.buildSummary(),products=s.products||[];
         var pending=products.reduce(function(sum,p){return sum+(Number(p.pendingCount)||0);},0);
@@ -27638,6 +28622,8 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
         if(!result.totalRecords)result.totalRecords=Number(lazy.totalRecords)||0;
         result.progress=result.totalRecords?Math.max(0,Math.min(100,((result.totalRecords-result.pending)/result.totalRecords)*100)):Number(meta.reviewProgress)||0;
       }catch(ignore){}
+    }else if(lazy&&!result.plu){
+      result.plu=(lazy.products||[]).length;
     }
     return result;
   }
@@ -27906,9 +28892,54 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
     });
   }
 
+  // V100 perf: Refresh only the visible Matrix after each successful batch.
+  function renderHistoricalMatrixProgressV100_(lazy,error){
+    if(activeLazyV98_()!==lazy)return;
+    var panel=document.getElementById('studioMatrixPanel');
+    if(panel&&panel.hidden)return;
+    if(!error){
+      if(typeof window.buildBranchSelector==='function')window.buildBranchSelector();
+      if(typeof window.buildFilters==='function')window.buildFilters();
+      if(typeof window.applyFilters==='function')window.applyFilters();
+    }
+    var container=document.getElementById('matrixTableContainer');
+    if(!container)return;
+    var oldBanner=container.querySelector('.v100-matrix-progress');
+    if(oldBanner)oldBanner.remove();
+    var progress=window.historicalMatrixV98_.progress();
+    var banner=document.createElement('div');
+    banner.className='v98-matrix-loading';
+    banner.classList.add('v100-matrix-progress');
+    banner.setAttribute('role','status');
+    banner.style.cssText='min-height:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;margin:6px 0;background:#eef6ff;border:1px solid #cfe2ff;border-radius:8px;';
+    var message=document.createElement('span');
+    message.textContent=error
+      ? 'Sebagian data Matrix termuat ('+formatNumber(progress.loaded)+' dari '+formatNumber(progress.total)+' produk). Gagal memuat batch: '+String(error.message||error)
+      : (progress.loaded<progress.total
+        ? 'Memuat '+formatNumber(progress.loaded)+' dari '+formatNumber(progress.total)+' produk...'
+        : 'Matrix siap: '+formatNumber(progress.total)+' produk termuat.');
+    banner.appendChild(message);
+    if(error){
+      var retry=document.createElement('button');
+      retry.type='button';
+      retry.className='app-btn btn-outline-app';
+      retry.textContent='Coba lagi';
+      retry.addEventListener('click',function(){
+        lazy.matrixAutoLoadV100_=true;
+        window.historicalMatrixV98_.ensureAll().catch(function(retryError){
+          showStatus('Matrix masih gagal dimuat: '+(retryError.message||String(retryError)),'danger');
+        });
+      });
+      banner.appendChild(retry);
+    }
+    container.prepend(banner);
+  }
+
   async function loadHistoricalProductsV98_(lazy,batch,cacheForLater){
     if(activeLazyV98_()!==lazy) throw new Error('Project aktif berubah saat data review dimuat.');
-    var projectId=String(lazy.projectId||''), timer;
+    var loadToken=window.dashboardDataLoadingV100_.begin('review');
+    try{
+    var projectId=String(lazy.projectId||''), timer, serverStarted=Date.now();
     var result;
     try{
       result=await Promise.race([
@@ -27920,24 +28951,220 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
     }finally{
       clearTimeout(timer);
     }
+    var serverWaitMs=Date.now()-serverStarted;
     if(activeLazyV98_()!==lazy) throw new Error('Project aktif berubah saat data review dimuat.');
     if(!result||!result.success) throw new Error(result&&result.message||'Gagal memuat data review.');
-    addHistoricalRecordsV98_(result.records||[],lazy);
+    var mappingStarted=Date.now();
+    var records=result.records||[];
+    var missingRecords=batch.filter(function(plu){
+      var product=(lazy.products||[]).find(function(item){
+        return String(item&&item.plu||'').trim()===plu;
+      });
+      var expectedCount=Number(product&&product.recordCount);
+      if(!product||!Number.isFinite(expectedCount)||expectedCount<=0)return false;
+      return !records.some(function(record){return String(record&&record.plu||'').trim()===plu;});
+    });
+    if(missingRecords.length&&window.historicalLoadV88_&&
+      typeof window.historicalLoadV88_.ensureProduct==='function'){
+      missingRecords.forEach(function(plu){delete lazy.loadedPlus[plu];});
+      await Promise.all(missingRecords.map(async function(plu){
+        var before=(state.rows||[]).filter(function(row){
+          return String(row&&row.plu||'').trim()===plu;
+        }).length;
+        var product=(lazy.products||[]).find(function(item){
+          return String(item&&item.plu||'').trim()===plu;
+        });
+        await window.historicalLoadV88_.ensureProduct(plu);
+        if(activeLazyV98_()!==lazy)throw new Error('Project aktif berubah saat detail produk dimuat.');
+        var after=(state.rows||[]).filter(function(row){
+          return String(row&&row.plu||'').trim()===plu;
+        }).length;
+        if(after<=before)throw new Error('Data Matrix kosong untuk PLU '+plu+
+          ' meskipun metadata menunjukkan '+Number(product&&product.recordCount)+' record.');
+      }));
+    }
+    addHistoricalRecordsV98_(records,lazy);
+    var mappingMs=Date.now()-mappingStarted;
     batch.forEach(function(plu){lazy.loadedPlus[plu]=true;});
     if(window.productReviewBoardV57_) window.productReviewBoardV57_.invalidate();
+    console.info('[HIST MATRIX V98]',{
+      projectId:projectId,
+      products:batch.length,
+      serverWaitMs:serverWaitMs,
+      mappingMs:mappingMs,
+      records:Number(result.count)||0,
+      matrixCacheHit:!!result.matrixCacheHit,
+      timingMs:result.timingMs||null
+    });
+    window.dashboardDataLoadingV100_.end(loadToken);
+    loadToken=null;
+    renderHistoricalMatrixProgressV100_(lazy,null);
     return result;
+    }finally{
+      window.dashboardDataLoadingV100_.end(loadToken);
+    }
   }
 
+  // V100 perf: Deduplicate PLUs and keep Apps Script concurrency at three batches.
+  var matrixBatchSizeV100_=8;
+  var matrixConcurrencyV100_=3;
+  var matrixQueueV100_=[];
+  var matrixInflightV100_=Object.create(null);
+  var matrixActiveBatchesV100_=0;
+  var matrixLoadTokenV101_=null;
+  var matrixPumpScheduledV100_=false;
+  var matrixLazySequenceV100_=0;
   var matrixPromiseV98_=null;
-  window.historicalMatrixV98_={
-    ensureProducts:async function(plus,keepColumnCache=false){
-      var lazy=activeLazyV98_();
-      if(!lazy)return;
-      var missing=plus.filter(function(plu){return !lazy.loadedPlus[plu];}), batchSize=8;
-      for(var start=0;start<missing.length;start+=batchSize){
-        var batch=missing.slice(start,start+batchSize).filter(function(plu){return !lazy.loadedPlus[plu];});
-        if(batch.length)await loadHistoricalProductsV98_(lazy,batch,keepColumnCache||start+batchSize<missing.length);
+
+  function matrixLazyKeyV100_(lazy){
+    if(!lazy.matrixLoadKeyV100_)lazy.matrixLoadKeyV100_='HIST_MATRIX_'+(++matrixLazySequenceV100_);
+    return lazy.matrixLoadKeyV100_;
+  }
+
+  function scheduleMatrixPumpV100_(){
+    if(matrixPumpScheduledV100_)return;
+    matrixPumpScheduledV100_=true;
+    setTimeout(function(){
+      matrixPumpScheduledV100_=false;
+      pumpMatrixQueueV100_();
+    },0);
+  }
+
+  function takeMatrixBatchV100_(lazy){
+    var batch=[];
+    for(var i=0;i<matrixQueueV100_.length&&batch.length<matrixBatchSizeV100_;){
+      if(matrixQueueV100_[i].lazy===lazy)batch.push(matrixQueueV100_.splice(i,1)[0]);
+      else i++;
+    }
+    return batch;
+  }
+
+  function finishMatrixBatchV100_(batch,result,error){
+    batch.forEach(function(item){
+      delete matrixInflightV100_[item.key];
+      if(error)item.reject(error);
+      else item.resolve(result);
+    });
+  }
+
+  async function runMatrixBatchV100_(batch,cacheForLater,warmAttempt){
+    var lazy=batch[0].lazy, projectId=String(lazy.projectId||'');
+    matrixActiveBatchesV100_++;
+    if(!matrixLoadTokenV101_)matrixLoadTokenV101_=window.dashboardDataLoadingV100_.begin('global');
+    if(warmAttempt)lazy.matrixWarmInProgressV100_=true;
+    var result=null,error=null;
+    try{
+      var plus=batch.map(function(item){return item.plu;});
+      for(var attempt=0;attempt<2;attempt++){
+        try{
+          result=await loadHistoricalProductsV98_(lazy,plus,cacheForLater);
+          break;
+        }catch(loadError){
+          error=loadError;
+          if(attempt===1||activeLazyV98_()!==lazy||
+            /Project aktif berubah/.test(String(loadError&&loadError.message||loadError)))break;
+        }
       }
+      if(error&&!result){
+        throw new Error('Batch PLU '+plus.join(', ')+' gagal setelah 2 percobaan: '+
+          (error.message||String(error)));
+      }
+      error=null;
+      if(warmAttempt)lazy.matrixCacheWarmV100_=true;
+      var callbackSet=[];
+      batch.forEach(function(item){
+        (item.onProgressCallbacks||[]).forEach(function(callback){
+          if(callbackSet.indexOf(callback)<0)callbackSet.push(callback);
+        });
+      });
+      callbackSet.forEach(function(callback){
+        try{callback();}catch(progressError){console.warn('[HIST MATRIX V98] Progress callback:',progressError);}
+      });
+      finishMatrixBatchV100_(batch,result,null);
+    }catch(batchError){
+      error=batchError;
+      finishMatrixBatchV100_(batch,null,batchError);
+    }finally{
+      if(warmAttempt)lazy.matrixWarmInProgressV100_=false;
+      matrixActiveBatchesV100_--;
+      if(matrixActiveBatchesV100_===0&&!matrixQueueV100_.length&&matrixLoadTokenV101_){
+        window.dashboardDataLoadingV100_.end(matrixLoadTokenV101_);matrixLoadTokenV101_=null;
+      }
+      if(error&&activeLazyV98_()===lazy){
+        showStatus('Gagal memuat batch Matrix ('+batch.map(function(item){return item.plu;}).join(', ')+'): '+
+          (error.message||String(error)),'danger');
+        renderHistoricalMatrixProgressV100_(lazy,error);
+      }
+      scheduleMatrixPumpV100_();
+    }
+    return projectId;
+  }
+
+  function pumpMatrixQueueV100_(){
+    while(matrixActiveBatchesV100_<matrixConcurrencyV100_&&matrixQueueV100_.length){
+      var first=matrixQueueV100_[0],lazy=first.lazy;
+      if(activeLazyV98_()!==lazy){
+        var stale=takeMatrixBatchV100_(lazy);
+        finishMatrixBatchV100_(stale,null,new Error('Project aktif berubah saat data review dimuat.'));
+        continue;
+      }
+      var needsWarm=lazy.matrixWarmRequestedV100_&&!lazy.matrixCacheWarmV100_;
+      if(lazy.matrixWarmInProgressV100_)return;
+      if(needsWarm){
+        if(matrixActiveBatchesV100_>0)return;
+        runMatrixBatchV100_(takeMatrixBatchV100_(lazy),true,true);
+        return;
+      }
+      runMatrixBatchV100_(takeMatrixBatchV100_(lazy),false,false);
+    }
+  }
+
+  function ensureProductsV100_(plus,keepColumnCache,onProgress){
+    var lazy=activeLazyV98_();
+    if(!lazy)return Promise.resolve([]);
+    var unique=[],seen=Object.create(null);
+    (Array.isArray(plus)?plus:[]).forEach(function(value){
+      var plu=String(value||'').trim();
+      if(plu&&!seen[plu]&&!lazy.loadedPlus[plu]){seen[plu]=true;unique.push(plu);}
+    });
+    if(keepColumnCache||unique.length>matrixBatchSizeV100_){
+      lazy.matrixWarmRequestedV100_=true;
+    }
+    if(typeof onProgress==='function')lazy.matrixProgressCallbackV100_=onProgress;
+    var waits=[];
+    unique.forEach(function(plu){
+      var key=matrixLazyKeyV100_(lazy)+'|'+plu;
+      if(matrixInflightV100_[key]){
+        if(typeof onProgress==='function'){
+          matrixInflightV100_[key].onProgressCallbacks.push(onProgress);
+        }
+        waits.push(matrixInflightV100_[key].promise);
+        return;
+      }
+      var resolve,reject;
+      var promise=new Promise(function(done,fail){resolve=done;reject=fail;});
+      var item={key:key,lazy:lazy,plu:plu,promise:promise,resolve:resolve,reject:reject,
+        onProgressCallbacks:typeof onProgress==='function'?[onProgress]:[]};
+      matrixInflightV100_[key]=item;
+      matrixQueueV100_.push(item);
+      waits.push(promise);
+    });
+    if(waits.length)scheduleMatrixPumpV100_();
+    return Promise.all(waits).then(function(results){
+      var uniqueResults=[];
+      results.forEach(function(result){
+        if(result&&uniqueResults.indexOf(result)<0)uniqueResults.push(result);
+      });
+      return uniqueResults;
+    });
+  }
+
+  window.historicalMatrixV98_={
+    renderProgress:function(lazy,error){
+      renderHistoricalMatrixProgressV100_(lazy,error);
+    },
+    ensureProducts:function(plus,keepColumnCache=false,onProgress){
+      return ensureProductsV100_(plus,keepColumnCache,onProgress);
     },
     ready:function(){
       var lazy=activeLazyV98_();
@@ -27956,37 +29183,61 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       var lazy=activeLazyV98_();
       if(!lazy||this.ready())return Promise.resolve(true);
       if(matrixPromiseV98_)return matrixPromiseV98_;
-      var self=this, projectId=String(lazy.projectId||''), batchSize=8;
-      matrixPromiseV98_=(async function(){
+      var self=this, projectId=String(lazy.projectId||''), currentPromise;
+      lazy.matrixWarmRequestedV100_=true;
+      currentPromise=(async function(){
         try{
           var missing=(lazy.products||[]).map(function(p){return String(p.plu||'');}).filter(function(plu){return plu&&!lazy.loadedPlus[plu];});
-          for(var start=0;start<missing.length;start+=batchSize){
-            if(!activeLazyV98_()||String(state.currentProjectId||'')!==projectId)throw new Error('Project aktif berubah saat Matrix dimuat.');
-            var batch=missing.slice(start,start+batchSize),progress=self.progress();
+          if(missing.length){
+            var progress=self.progress();
             showStatus('Menyiapkan Matrix: '+formatNumber(progress.loaded)+' / '+formatNumber(progress.total)+' produk...','info');
-            var result=await loadHistoricalProductsV98_(lazy,batch,start+batchSize<missing.length);
-            console.info('[HIST MATRIX V98]',{
-              projectId:projectId,
-              products:batch.length,
-              records:Number(result.count)||0,
-              cacheHit:!!result.matrixCacheHit,
-              timingMs:Number(result.timingMs)||0
+            var results=await ensureProductsV100_(missing,true,function(){
+              if(activeLazyV98_()!==lazy||String(state.currentProjectId||'')!==projectId){
+                throw new Error('Project aktif berubah saat Matrix dimuat.');
+              }
+              var current=self.progress();
+              showStatus('Menyiapkan Matrix: '+formatNumber(current.loaded)+' / '+formatNumber(current.total)+' produk...','info');
             });
-            var c=document.getElementById('matrixTableContainer'),p=self.progress();
-            if(c)c.innerHTML='<div class="v98-matrix-loading"><span class="loader"></span><div><strong>Menyiapkan Data Review Matrix...</strong><span>Memuat '+formatNumber(p.loaded)+' dari '+formatNumber(p.total)+' produk.</span></div></div>';
-            await new Promise(function(resolve){setTimeout(resolve,0);});
+            if(!activeLazyV98_()||String(state.currentProjectId||'')!==projectId)throw new Error('Project aktif berubah saat Matrix dimuat.');
+            results.forEach(function(result){
+              console.info('[HIST MATRIX V98]',{
+                projectId:projectId,
+                products:(result.plus||[]).length,
+                records:Number(result.count)||0,
+                cacheHit:!!result.matrixCacheHit,
+                timingMs:Number(result.timingMs&&result.timingMs.totalMs)||0
+              });
+            });
           }
           if(typeof buildBranchSelector==='function')buildBranchSelector();
-          if(typeof buildFilters==='function')buildFilters();
+          if(typeof window.buildFilters==='function')window.buildFilters();
           showStatus('Data Review Matrix siap: seluruh '+formatNumber(self.progress().total)+' produk sudah dimuat.','success');
+          renderHistoricalMatrixProgressV100_(lazy,null);
           return true;
+        } catch(error) {
+          if(activeLazyV98_()===lazy){
+            showStatus('Pemuatan Matrix belum lengkap. Data yang berhasil dimuat tetap tersedia. '+(error.message||String(error)),'danger');
+            renderHistoricalMatrixProgressV100_(lazy,error);
+          }
+          throw error;
         } finally {
-          matrixPromiseV98_=null;
+          if(matrixPromiseV98_===currentPromise)matrixPromiseV98_=null;
         }
       })();
-      return matrixPromiseV98_;
+      matrixPromiseV98_=currentPromise;
+      return currentPromise;
     },
-    reset:function(){matrixPromiseV98_=null;}
+    reset:function(){
+      var queued=matrixQueueV100_.splice(0);
+      queued.forEach(function(item){
+        delete matrixInflightV100_[item.key];
+        item.reject(new Error('Project aktif berubah saat data review dimuat.'));
+      });
+      matrixPromiseV98_=null;
+      if(matrixActiveBatchesV100_===0&&matrixLoadTokenV101_){
+        window.dashboardDataLoadingV100_.end(matrixLoadTokenV101_);matrixLoadTokenV101_=null;
+      }
+    }
   };
 
 })();
@@ -27996,6 +29247,7 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
 (function(){
   'use strict';
   var MAX_CLIENT_BYTES=20*1024*1024;
+  var MAX_URL_BODY=5000;
   var SERVER_TIMEOUT_MS=120000;
   var MONTHS=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
   var VARIABLES=[
@@ -28003,7 +29255,7 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
     ['settingPeriodNas','Periode setting Nasional'],['settingPeriodTitip','Periode setting Titip'],
     ['totalPlu','Jumlah PLU'],['totalToko','Jumlah toko'],['fileCount','Jumlah file'],['fileList','Daftar file']
   ];
-  var busy=false,built=false,dirty=false,defaults=null,lastField=null,lastPrepared=null;
+  var busy=false,built=false,dirty=false,recipientsDirty=false,defaults=null,recipientDefaults=null,lastField=null,lastPrepared=null;
 
   function el(id){return document.getElementById(id);}
   function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -28073,6 +29325,29 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
     });
     return unknown.length?'Variabel template tidak dikenal: '+unknown.join(', '):'';
   }
+  function emailRecipients(){
+    var to=[],cc=[],seen=Object.create(null),invalid=[];
+    function collect(value,target,label){
+      String(value||'').split(/[,\n;]+/).forEach(function(part){
+        var email=part.trim();
+        if(!email)return;
+        if(!/^[^\s@,;<>]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)){
+          invalid.push(label+': '+email);
+          return;
+        }
+        var key=email.toLowerCase();
+        if(seen[key])return;
+        seen[key]=true;
+        target.push(email);
+      });
+    }
+    collect(el('emailTo').value,to,'To');
+    collect(el('emailCc').value,cc,'CC');
+    if(invalid.length)return{error:'Alamat email tidak valid ('+invalid.slice(0,5).join(', ')+').'};
+    if(!to.length)return{error:'Kolom To minimal harus memiliki satu alamat email.'};
+    if(to.length>200||cc.length>200)return{error:'Maksimal 200 alamat email untuk To dan 200 untuk CC.'};
+    return{to:to,cc:cc};
+  }
   function dataReady(){
     var meta=state.currentProjectMeta||{};
     if(!state.currentProjectId)return{ok:false,message:'Belum ada project aktif. Buka project terlebih dahulu.'};
@@ -28128,13 +29403,23 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
     if(send)send.title='';
   }
   async function loadTemplate(force){
-    if(dirty&&!force)return;
+    if((dirty||recipientsDirty)&&!force)return;
     setTplStatus('Memuat template...','');
     try{
       var tpl=await callServer('getEmailTemplate',[]);
       if(!tpl||!tpl.success)throw new Error(tpl&&tpl.message||'Template email tidak dapat dimuat.');
       defaults=tpl.defaults||null;
       el('emailTplSubject').value=tpl.subject;el('emailTplBody').value=tpl.body;
+      if(tpl.recipients&&Array.isArray(tpl.recipients.to)&&Array.isArray(tpl.recipients.cc)){
+        recipientDefaults={to:tpl.recipients.to.join('\n'),cc:tpl.recipients.cc.join('\n')};
+        if(force||!recipientsDirty){
+          el('emailTo').value=recipientDefaults.to;
+          el('emailCc').value=recipientDefaults.cc;
+          recipientsDirty=false;
+        }
+        el('emailRecipientsStatus').textContent='Default dimuat: '+tpl.recipients.to.length+
+          ' To, '+tpl.recipients.cc.length+' CC. Penerima hanya digunakan untuk draft ini.';
+      }
       dirty=false;
       setTplStatus(tpl.isCustom?'Template kustom (berlaku untuk semua user).':'Memakai template default.','');
     }catch(error){setTplStatus('Gagal memuat template: '+(error&&error.message||error),'error');}
@@ -28173,6 +29458,19 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
     ['emailTplSubject','emailTplBody'].forEach(function(id){
       el(id).addEventListener('focus',function(){lastField=el(id);});
       el(id).addEventListener('input',function(){dirty=true;scheduleRefresh();});
+    });
+    ['emailTo','emailCc'].forEach(function(id){
+      el(id).addEventListener('input',function(){
+        recipientsDirty=true;
+        el('emailRecipientsStatus').textContent='Penerima diedit untuk draft ini saja; perubahan tidak disimpan sebagai template.';
+      });
+    });
+    el('btnResetEmailRecipients').addEventListener('click',function(){
+      if(!recipientDefaults)return;
+      el('emailTo').value=recipientDefaults.to;
+      el('emailCc').value=recipientDefaults.cc;
+      recipientsDirty=false;
+      el('emailRecipientsStatus').textContent='Penerima default dipulihkan.';
     });
     el('btnSaveEmailTpl').addEventListener('click',saveTemplate);
     el('btnResetEmailTpl').addEventListener('click',function(){
@@ -28215,12 +29513,14 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
   async function runFallback(){
     if(!lastPrepared)return;
     var p=lastPrepared,win=null;
-    var url='https://mail.google.com/mail/?view=cm&fs=1&su='+encodeURIComponent(p.subject)+'&body='+encodeURIComponent(p.body.length>MAX_URL_BODY?p.body.slice(0,MAX_URL_BODY)+'...':p.body);
+    var url='https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(p.to)+
+      '&cc='+encodeURIComponent(p.cc)+'&su='+encodeURIComponent(p.subject)+
+      '&body='+encodeURIComponent(p.body.length>MAX_URL_BODY?p.body.slice(0,MAX_URL_BODY)+'...':p.body);
     try{win=window.open(url,'_blank');}catch(ignore){}
     try{
       await window.ensureXlsxLoadedV1_();
       for(var i=0;i<p.attachments.length;i++){XLSX.writeFile(p.attachments[i].workbook,p.attachments[i].name,{compression:true});await pause(300);}
-      setStatus('warning',p.attachments.length+' file sudah di-download. Draft Gmail dengan subject/isi sudah dibuka; lampirkan file secara manual lalu isi penerima dan kirim.'+(win?'':' <a href="'+esc(url)+'" target="_blank" rel="noopener">Buka Gmail compose</a>'));
+      setStatus('warning',p.attachments.length+' file sudah di-download. Gmail compose sudah berisi To/CC, subject, dan isi; lampirkan file secara manual lalu periksa sebelum mengirim.'+(win?'':' <a href="'+esc(url)+'" target="_blank" rel="noopener">Buka Gmail compose</a>'));
     }catch(error){setStatus('error','Download file gagal: '+esc(error&&error.message||error));}
   }
   async function sendEmailDraft(){
@@ -28229,6 +29529,8 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
     if(!ready.ok){setStatus('warning',esc(ready.message));return;}
     var subjectText=el('emailTplSubject').value,bodyText=el('emailTplBody').value,problem=templateProblem(subjectText,bodyText);
     if(problem){setStatus('error',esc(problem));return;}
+    var recipients=emailRecipients();
+    if(recipients.error){setStatus('error',esc(recipients.error));return;}
     var rows=state.rows||[],meta=state.currentProjectMeta||{},button=el('btnSendEmailPage'),original=button.innerHTML;
     busy=true;button.disabled=true;button.setAttribute('aria-busy','true');button.innerHTML='<span class="loader"></span> Menyiapkan draft...';
     var win=null;
@@ -28248,7 +29550,8 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       var buildSec=((Date.now()-buildStart)/1000).toFixed(1);
       var values=templateValues(meta,rows,attachments);
       var subject=render(subjectText,values).trim(),body=render(bodyText,values);
-      lastPrepared={subject:subject,body:body,attachments:attachments};
+      lastPrepared={subject:subject,body:body,attachments:attachments,
+        to:recipients.to.join(','),cc:recipients.cc.join(',')};
       var total=attachments.reduce(function(sum,a){return sum+Math.floor(a.base64.length*3/4);},0);
       if(total>MAX_CLIENT_BYTES){
         showFallbackButton('Total lampiran '+(total/1048576).toFixed(1)+' MB, terlalu besar untuk draft otomatis (batas aman 20 MB).');
@@ -28258,7 +29561,8 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       var sendStart=Date.now();
       var files=attachments.map(function(file){return{name:file.name,base64:file.base64};});
       var resp=await withTimeout(
-        callServer('createFinalEmailDraft',[state.currentProjectId,subject,body,files]),
+        callServer('createFinalEmailDraft',[state.currentProjectId,subject,body,files,
+          recipients.to.join('\n'),recipients.cc.join('\n')]),
         SERVER_TIMEOUT_MS,
         'Apps Script tidak merespons dalam '+(SERVER_TIMEOUT_MS/1000)+' detik.'
       );
@@ -28269,9 +29573,13 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
       var mailbox=String(resp.mailbox||'akun Google Anda');
       var draftUrl=resp.draftUrl;
       var link='<a href="'+esc(draftUrl)+'" target="_blank" rel="noopener">Buka draft di Gmail</a>';
-      setStatus('success','Draft dibuat di <b>'+esc(mailbox)+'</b> dengan '+resp.attachmentCount+' lampiran. Penerima masih kosong dan email belum dikirim.'+timing+' '+link);
+      var recipientCount=resp.recipientCount||{to:recipients.to.length,cc:recipients.cc.length};
+      setStatus('success','Draft dibuat di <b>'+esc(mailbox)+'</b> dengan '+resp.attachmentCount+
+        ' lampiran dan '+recipientCount.to+' To / '+recipientCount.cc+
+        ' CC. Email belum dikirim; periksa penerima sebelum mengirim.'+timing+' '+link);
       var opened=await openDraftTab(win,draftUrl);
-      if(!opened)setStatus('success','Draft dibuat di <b>'+esc(mailbox)+'</b> dengan '+resp.attachmentCount+' lampiran. Tab otomatis tidak berpindah, klik: '+link);
+      if(!opened)setStatus('success','Draft dibuat di <b>'+esc(mailbox)+'</b> dengan '+resp.attachmentCount+
+        ' lampiran dan penerima sudah diisi. Tab otomatis tidak berpindah, klik: '+link);
     }catch(error){
       if(lastPrepared)showFallbackButton('Draft otomatis gagal: '+(error&&error.message||error));
       else setStatus('error','Gagal menyiapkan email: '+esc(error&&error.message||error));
@@ -28294,5 +29602,69 @@ function excelReviewTemplateEngine_(XLSX, JSZip){
 })();
 </script>
 
+<script id="reviewUxV100Script">
+/* Review Data UX v100 — behaviour helpers (presentation only; reuses existing actions) */
+(function(){
+  'use strict';
+  if(window.__reviewUxV100)return; window.__reviewUxV100=true;
+
+  /* 1. KPI cards act as quick filters by re-using the existing guide buttons / band filter. */
+  function kpiTarget(card){
+    var cls=card.className||'';
+    if(/\bra-above\b/.test(cls))return {action:'guide:ABOVE'};
+    if(/\bra-below\b/.test(cls))return {action:'guide:BELOW'};
+    if(/\bra-reviewed\b/.test(cls)||/Review validasi/i.test(card.textContent))return {action:'guide:WARNING'};
+    if(/\bra-within\b/.test(cls))return {band:'WITHIN'};
+    return {band:''};
+  }
+  function activateKpi(card){
+    var ws=card.closest('.ra-workspace');if(!ws)return;
+    var t=kpiTarget(card);
+    if(t.action){
+      var btn=ws.querySelector('[data-review-action="'+t.action+'"]');
+      if(btn&&!btn.disabled)btn.click();
+      return;
+    }
+    var sel=ws.querySelector('[data-review-filter="band"]');
+    if(!sel)return;
+    sel.value=t.band;
+    sel.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  document.addEventListener('click',function(e){
+    var card=e.target.closest&&e.target.closest('#view-review .ra-summary .ra-metrics>div');
+    if(card)activateKpi(card);
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.key!=='Enter'&&e.key!==' ')return;
+    var card=e.target.closest&&e.target.closest('#view-review .ra-summary .ra-metrics>div');
+    if(card){e.preventDefault();activateKpi(card);}
+  });
+
+  /* 2. Make KPI cards keyboard-reachable and explain them (re-applied after every re-render). */
+  function decorate(root){
+    var cards=(root||document).querySelectorAll('#view-review .ra-summary .ra-metrics>div:not([data-rx])');
+    for(var i=0;i<cards.length;i++){
+      var c=cards[i];c.setAttribute('data-rx','1');c.setAttribute('role','button');c.setAttribute('tabindex','0');
+      c.title='Klik untuk memfilter daftar produk';
+    }
+    var h4=(root||document).querySelectorAll('#view-review .ra-dialog h4');
+    for(var j=0;j<h4.length;j++){
+      var t=h4[j].textContent;
+      if(/^\s*3\.\s+/.test(t))h4[j].textContent=t.replace(/^\s*3\.\s+/,'');
+    }
+  }
+  var scheduled=false;
+  function schedule(){
+    if(scheduled)return;scheduled=true;
+    requestAnimationFrame(function(){scheduled=false;try{decorate();}catch(e){}});
+  }
+  function start(){
+    var host=document.getElementById('view-review')||document.body;
+    new MutationObserver(schedule).observe(host,{childList:true,subtree:true});
+    schedule();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>
 </body>
 </html>

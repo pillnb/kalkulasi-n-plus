@@ -54,7 +54,11 @@ assert.equal(manifest.webapp.executeAs,'USER_ACCESSING');
 assert.equal(manifest.webapp.access,'ANYONE');
 assert.ok(manifest.oauthScopes.includes('https://www.googleapis.com/auth/gmail.compose'));
 assert.match(html,/callServer\('createFinalEmailDraft'/);
-assert.match(html,/Penerima masih kosong dan email belum dikirim/);
+assert.match(html,/id="emailTo"/);
+assert.match(html,/id="emailCc"/);
+assert.match(html,/Penerima default digunakan untuk draft/);
+assert.match(html,/&cc=/);
+assert.match(html,/periksa penerima sebelum mengirim/);
 assert.doesNotMatch(html,/accounts\.google\.com\/gsi\/client|gmail\.googleapis\.com|EMAIL_DRAFT_OAUTH_CLIENT_ID/);
 assert.doesNotMatch(html,/\bMailApp\.sendEmail\b|\bGmailApp\.sendEmail\b/);
 
@@ -63,7 +67,7 @@ vm.createContext(backend);
 const code = fs.readFileSync('Code.js','utf8');
 vm.runInContext(code,backend);
 let capturedDraft;
-backend.getDb_ = ()=>({});
+backend.getDb_ = ()=>({getSheetByName:()=>null});
 backend.findProjectRow_ = ()=>({data:{projectStage:'IN_PROGRESS',status:'IN_PROGRESS'}});
 backend.Utilities = {
   base64Decode:value=>Array.from(Buffer.from(value,'base64')),
@@ -77,21 +81,41 @@ backend.GmailApp = {
 };
 backend.Session = {getActiveUser:()=>({getEmail:()=> 'user@example.com'})};
 backend.friendlyError_ = (where,error)=>({success:false,message:error.message});
+const recipientDefaults = backend.emailRecipientDefaultsV2_();
+assert.equal(recipientDefaults.to.length,42);
+assert.equal(recipientDefaults.cc.length,125);
+assert.ok(recipientDefaults.to.includes('willibrordus.pf.dhanurendra@btg.mu.co.id'));
+assert.ok(recipientDefaults.cc.includes('rhyzal.d.agungmunandar@mu.co.id'));
+assert.ok(!recipientDefaults.cc.includes('raemra.rh.girsang@mu.co.id'),
+  'TO recipients are not repeated in CC');
+assert.throws(()=>backend.normalizeEmailRecipientsV2_('bad-address','TO',true),/Alamat email tidak valid/);
+const template = backend.getEmailTemplate();
+assert.equal(template.recipients.to.length,42);
+assert.equal(template.recipients.cc.length,125);
 const draftResult = backend.createFinalEmailDraft('P-EMAIL','Subject','Body',
   files.map(file=>({name:file.name,base64:file.base64})));
 assert.equal(draftResult.success,true);
 assert.equal(draftResult.attachmentCount,4);
 assert.equal(draftResult.mailbox,'user@example.com');
-assert.equal(capturedDraft.recipient,'','draft recipient remains empty');
+assert.equal(capturedDraft.recipient.split(',').length,42);
+assert.equal(capturedDraft.options.cc.split(',').length,125);
+assert.equal(draftResult.recipientCount.to,42);
+assert.equal(draftResult.recipientCount.cc,125);
 assert.equal(capturedDraft.options.attachments.length,4);
 assert.match(draftResult.draftUrl,/authuser=user%40example\.com#drafts\?compose=/);
 backend.findProjectRow_ = ()=>({data:{projectStage:'IN_PROGRESS'}});
 const inProgressResult = backend.createFinalEmailDraft('P-EMAIL','Subject','Body',
   files.map(file=>({name:file.name,base64:file.base64})));
 assert.equal(inProgressResult.success,true,'draft creation is allowed for non-final projects');
+const customRecipients = backend.createFinalEmailDraft('P-EMAIL','Subject','Body',
+  files.map(file=>({name:file.name,base64:file.base64})),
+  'custom.to@example.com','custom.cc@example.com');
+assert.equal(customRecipients.success,true);
+assert.equal(capturedDraft.recipient,'custom.to@example.com');
+assert.equal(capturedDraft.options.cc,'custom.cc@example.com');
 backend.findProjectRow_ = ()=>null;
 assert.match(backend.createFinalEmailDraft('P-EMAIL','Subject','Body',
   files.map(file=>({name:file.name,base64:file.base64}))).message,/tidak ditemukan/);
-assert.match(code,/GmailApp\.createDraft\('', subject\.trim\(\), body\.trim\(\)/);
+assert.match(code,/GmailApp\.createDraft\(toRecipients\.join\(','\), subject\.trim\(\), body\.trim\(\), options\)/);
 
-console.log('PASS: four N+ Final attachments, empty-category workbooks, Apps Script user execution, non-final project drafts, and native Gmail draft creation.');
+console.log('PASS: four N+ Final attachments, editable default To/CC recipients, address validation/deduplication, user execution, and draft-only Gmail creation.');

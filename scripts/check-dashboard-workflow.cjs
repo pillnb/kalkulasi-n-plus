@@ -20,6 +20,7 @@ async function main(){
     const events=[],context={console:{error(){}},document:{getElementById:()=>null},
       state:{rows:[],currentProjectId:'P',currentProjectMeta:{promoType:'PROMO'}},
       callServer:async()=>({}),fetchFinalCalculationProgressV2_:async()=>null,
+      dashboardDataLoadingV100_:{begin:()=>({}),end(){},active:()=>[],markup:()=>''},
       callCalculationEndpointV48_:async()=>succeeds?{success:true,records:[{branch:'B',branchCode:'B',plu:'100'}]}:{success:false,message:'Expected failure'},
       clearWorkingState(){context.state.rows=[];},mapServerRecordToClientRow:r=>r,
       mapCalculationResponseRowsV49_:(result,mapRecord)=>(result.records||[]).map(mapRecord),
@@ -36,7 +37,7 @@ async function main(){
   }
   const app=loadFrontend(source.replace('  function period28(r){',
     '  window.testMatrixRowsV76_=reviewMatrixStoreRowsHtmlV45_;\n  function period28(r){'));
-  app.document.body={classList:{toggle(){}}};
+  app.document.body={classList:{toggle(){}},setAttribute(){},removeAttribute(){}};
   app.setTimeout=setTimeout;app.clearTimeout=clearTimeout;
   const state=vm.runInContext('state',app);
   const originalConsolidate=app.runConsolidation,originalDownload=app.downloadStageExcelV13_;

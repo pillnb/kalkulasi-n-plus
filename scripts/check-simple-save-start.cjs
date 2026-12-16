@@ -11,7 +11,7 @@ const functions = new Map();
 (function visit(node) {
   if (!node || typeof node !== 'object') return;
   if (node.type === 'FunctionDeclaration' &&
-      /^(beginSimpleSaveWithRetryV82_|num60_|norm60_|rowId60_|stage60_|yieldSaveV66_|createSimpleCollectorV70_|createSharedContextV82_|encodeSharedContextV82_|compactWorkflowV82_|compressSimpleSavePayloadV81_|collectSimpleRowV70_|summarySimpleV70_|saveProjectSimpleV70_)$/.test(node.id.name)) {
+      /^(beginSimpleSaveWithRetryV82_|isSaveRpcTimeoutV82_|retrySaveRpcV82_|num60_|norm60_|rowId60_|stage60_|yieldSaveV66_|createSimpleCollectorV70_|createSharedContextV82_|encodeSharedContextV82_|compactWorkflowV82_|compressSimpleSavePayloadV81_|collectSimpleRowV70_|summarySimpleV70_|saveProjectSimpleV70_)$/.test(node.id.name)) {
     functions.set(node.id.name, source.slice(...node.range));
   }
   Object.values(node).forEach(value => Array.isArray(value) ? value.forEach(visit) : visit(value));
@@ -102,7 +102,7 @@ async function main() {
   };
   load(context, ['num60_', 'norm60_', 'rowId60_', 'stage60_', 'yieldSaveV66_',
     'createSimpleCollectorV70_', 'createSharedContextV82_', 'encodeSharedContextV82_', 'compactWorkflowV82_', 'compressSimpleSavePayloadV81_', 'collectSimpleRowV70_',
-    'summarySimpleV70_', 'beginSimpleSaveWithRetryV82_', 'saveProjectSimpleV70_']);
+    'summarySimpleV70_', 'beginSimpleSaveWithRetryV82_', 'isSaveRpcTimeoutV82_', 'retrySaveRpcV82_', 'saveProjectSimpleV70_']);
   await deadline(Promise.all([context.saveProjectSimpleV70_(), context.saveProjectSimpleV70_()]),
     15000, '102,372-record Save did not complete');
   assert.equal(failures.length, 0);

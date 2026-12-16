@@ -1490,6 +1490,37 @@ function generateProjectId_(ss) {
 // PROJECT CRUD
 // =========================================================
 
+function validatePromoPeriodV100_(promoType, periodStart, periodEnd) {
+  var promo = normV2_(promoType);
+  var start = parsePromoStartV2_(periodStart);
+  var end = parsePromoStartV2_(periodEnd);
+  if (!promo || !start || !end || end < start) return { valid: true, warning: '', durationDays: 0 };
+
+  var durationDays = Math.floor((end.getTime() - start.getTime()) / 86400000) + 1;
+  var expected = '';
+  var valid = true;
+  if (promo === 'TTM') {
+    expected = '2 pekan (14 hari)';
+    valid = durationDays === 14;
+  } else if (promo === 'RPM' || promo === 'HAP' || promo === 'PHPIN') {
+    expected = '1 pekan (7 hari)';
+    valid = durationDays === 7;
+  } else if (promo === 'JSM') {
+    expected = '3 sampai 5 hari';
+    valid = durationDays >= 3 && durationDays <= 5;
+  } else {
+    return { valid: true, warning: '', durationDays: durationDays };
+  }
+
+  return {
+    valid: valid,
+    durationDays: durationDays,
+    expected: expected,
+    warning: valid ? '' : 'Peringatan periode promo: ' + promo + ' seharusnya ' + expected +
+      ', tetapi periode dipilih ' + durationDays + ' hari.'
+  };
+}
+
 function createProject(promoName, periodStart, periodEnd, userName, promoType, requestId) {
   try {
     if (!promoName || !String(promoName).trim()) {
@@ -1501,6 +1532,10 @@ function createProject(promoName, periodStart, periodEnd, userName, promoType, r
     if (!periodStart || !periodEnd) {
       return { success: false, message: 'Period Start dan Period End wajib diisi.' };
     }
+    if (String(periodEnd) < String(periodStart)) {
+      return { success: false, message: 'Period End tidak boleh lebih awal dari Period Start.' };
+    }
+    var promoPeriodValidation = validatePromoPeriodV100_(promoType, periodStart, periodEnd);
     requestId = String(requestId || '').trim();
     if (requestId && !/^[A-Za-z0-9_-]{16,128}$/.test(requestId)) {
       return {success:false, message:'Create Request ID tidak valid.'};
@@ -1519,7 +1554,13 @@ function createProject(promoName, periodStart, periodEnd, userName, promoType, r
         ensureSheetWithHeaders_(ss, existing.data.projectId, RECORD_HEADERS);
         ensureProjectCreatedAuditV79_(ss, existing.data, user, requestId);
         if (pendingKey) properties.deleteProperty(pendingKey);
-        return {success:true, project:existing.data, reused:true};
+          return {
+            success:true,
+            project:existing.data,
+            reused:true,
+            periodWarning:promoPeriodValidation.warning,
+            periodValidation:promoPeriodValidation
+          };
       }
 
       var projectId = pendingKey
@@ -1568,7 +1609,12 @@ function createProject(promoName, periodStart, periodEnd, userName, promoType, r
         });
       }
       if (pendingKey) properties.deleteProperty(pendingKey);
-      return { success: true, project: row };
+      return {
+        success: true,
+        project: row,
+        periodWarning:promoPeriodValidation.warning,
+        periodValidation:promoPeriodValidation
+      };
     });
   } catch (err) {
     return friendlyError_('createProject', err);
@@ -5123,6 +5169,124 @@ var EMAIL_TEMPLATE_VARIABLES_ = ['promoName', 'promoType', 'periodStart', 'perio
 var EMAIL_DRAFT_MAX_ATTACHMENTS_ = 4;
 var EMAIL_DRAFT_MAX_BYTES_ = 20 * 1024 * 1024;
 var EMAIL_DRAFT_MIME_TYPE_ = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+var EMAIL_DEFAULT_TO_V2_ = [
+  'willibrordus.pf.dhanurendra@btg.mu.co.id', 'rinda.safitri@mu.co.id',
+  'soemarno.soemarno@mu.co.id', 'pad_staff.mdo@mu.co.id',
+  'Sri.delvi@mu.co.id', 'mkt_staff.bks@bks.mu.co.id',
+  'pad_staff.mdo@mdo.mu.co.id', 'alya.a.kaloa@mu.co.id',
+  'katagori.mdo@mdo.mu.co.id', 'pad_staff@mdo.mu.co.id',
+  'mkt_staff.plu@plu.mu.co.id', 'katagori.mdn@mdn.mu.co.id',
+  'abdul.rahman@mu.co.id', 'pratama.a.nugroho@mu.co.id',
+  'yusuf.w.hidayat@mu.co.id', 'muh.fa.hanafid@mu.co.id',
+  'muhammad.k.syafan@mu.co.id', 'reghi.ginanjar@abn.mu.co.id',
+  'indra.s.gunawan@mu.co.id', 'febri.kurniawan@mu.co.id',
+  'erwin.wijaya@mu.co.id', 'mohammad.noor@mu.co.id',
+  'rudi.a.lubis@mu.co.id', 'abd.rahman@mu.co.id',
+  'retno.n.yulia@mu.co.id', 'randy.e.putra@btg.mu.co.id',
+  'reynard.j.sumarandak@mu.co.id', 'sultani.sultani@mu.co.id',
+  'aktry.s.husni@plu.mu.co.id', 'esy.susanti@mu.co.id',
+  'frismala.hidayah@mu.co.id', 'mkt_staff.mks@mks.mu.co.id',
+  'raemra.rh.girsang@mu.co.id', 'rudy.irwansyah@mu.co.id',
+  'mkt_staff.mdn@mdn.mu.co.id', 'irwan.irwan@mu.co.id',
+  'mkt01_staff.btg@btg.mu.co.id', 'bachry.baharuddin@mu.co.id',
+  'irwan@mu.co.id', 'irwan.7445@mu.co.id',
+  'pad_staff.mdn@mdn.mu.co.id', 'reddy.sintara@mu.co.id'
+];
+var EMAIL_DEFAULT_CC_V2_ = [
+  'mu_mkt_cat_mgr_ho@mu.co.id', 'mu_snd_ho@mu.co.id',
+  'danang.a.romadhoni@mu.co.id', 'rida.firmansyah@mu.co.id',
+  'erik.s.manurung@mu.co.id', 'mari.mari@mu.co.id',
+  'deny.aryanto@mu.co.id', 'adya.nugraha@mu.co.id',
+  'aditya.ramadhan@mu.co.id', 'mfazri@mu.co.id',
+  'hsarwono@mu.co.id', 'rini.dianawati@mu.co.id',
+  'emawarti@mu.co.id', 'pharjanto@mu.co.id',
+  'bogi.hermawan@mu.co.id', 'sanapto@mu.co.id',
+  'syaiful.alim@mu.co.id', 'rini.hestrinalia@mu.co.id',
+  'indra.hermawan@mu.co.id', 'anda.n.raditiyo@mu.co.id',
+  'adhe.nugroho@mu.co.id', 'ngesti.p.rahayu@mu.co.id',
+  'mustafa.i.maulana@mu.co.id', 'aliskha.zuhra@mu.co.id',
+  'christina.wati@mu.co.id', 'mu_md_manager_ho@mu.co.id',
+  'mu_md_ho@mu.co.id', 'mu_md_branch_all@mu.co.id',
+  'mu_md_support_ho@mu.co.id', 'mu_mkt_planogram_ho@mu.co.id',
+  'admindc_bkl.mdn@mdn.mu.co.id', 'admindc_receiving.abn@abn.mu.co.id',
+  'admindc_receiving.bks@bks.mu.co.id', 'admindc_receiving.kdr@kdr.mu.co.id',
+  'admindc_receiving.mdo@mdo.mu.co.id', 'admindc_receiving.plu@plu.mu.co.id',
+  'admindc_receiving.smd@smd.mu.co.id', 'admindc_receiving.btg@btg.mu.co.id',
+  'erfan.novianto@btg.mu.co.id',
+  'admindc_receiving.mdn@mdn.mu.co.id', 'admindc_receiving.yga@yga.mu.co.id',
+  'admindc_receiving.mks@mks.mu.co.id', 'admindc.sby@sby.mu.co.id',
+  'mu_area_manager_bks@mu.co.id', 'mu_area_manager_mdn@mu.co.id',
+  'mu_area_manager_btg@mu.co.id', 'mu_area_manager_sby@mu.co.id',
+  'mu_area_manager_byl@mu.co.id', 'mu_area_manager_smd@mu.co.id',
+  'mu_area_manager_mdo@mu.co.id', 'mu_area_manager_plu@mu.co.id',
+  'mu_area_manager_mks@mu.co.id', 'mu_area_manager_kdr@mu.co.id',
+  'mu_area_manager_abn@mu.co.id', 'idin.johidin@mu.co.id',
+  'm.romli@mu.co.id', 'anton.widiyanto@mu.co.id',
+  'anton.widyanto@mu.co.id', 'sukarwanto.sukarwanto@mu.co.id',
+  'dhanie.i.yunianto@sby.mu.co.id', 'subchan.wijaya@mu.co.id',
+  'ersaf.fitrian@plu.mu.co.id', 'hilman.m.tanjung@plu.mu.co.id',
+  'budi.suhelmi@mks.mu.co.id', 'mu_dc_manager_all@mu.co.id',
+  'mu_mkt_promotion_ho@mu.co.id', 'mu_mkt_promo_branch@mu.co.id',
+  'mu_mkt_promo_coord_branch@mu.co.id', 'dhanie.i.yunianto@mu.co.id',
+  'marasonang.siregar@mdn.mu.co.id', 'wahyu.somantri@mu.co.id',
+  'firdaus.fajri@btg.mu.co.id', 'maulana.affan@mu.co.id',
+  'willy.alex.saputra@mu.co.id',
+  'eki.haryono@mdo.mu.co.id', 'irma.rahmadewi@smd.mu.co.id',
+  'rustamin.rustamin@mu.co.id', 'nuryanto.nuryanto@mu.co.id',
+  'joni.arifin@mu.co.id', 'nicholas.m.sandag@mdo.mu.co.id',
+  'andri.prasetiyo@mu.co.id', 'hendra.sucipto@mu.co.id',
+  'md_support.ho@mu.co.id', 'angga.erlangga@mu.co.id',
+  'fiqri.f.tiras@mu.co.id', 'muhammad.farhan@mu.co.id',
+  'mu_katagori_ho@mu.co.id', 'arya.suastana@mu.co.id',
+  'admindc_receiving.btg@mu.co.id', 'firdaus.firdaus@mu.co.id',
+  'aziz.huzaji@mu.co.id', 'admindc.bks@mu.co.id',
+  'rara.g.sari@mu.co.id', 'admin_stock_claim.yga@mu.co.id',
+  'officer_rec_dc.yga@mu.co.id', 'erfan.novianto@mu.co.id',
+  'admindc.sby@mu.co.id', 'rizal.a.saputro@mu.co.id',
+  'Admindc_receiving.abn@mu.co.id', 'Abdul.kodir@mu.co.id',
+  'dila.y.abdullah@mu.co.id', 'admin_po.kdr@mu.co.id',
+  'admindc_receiving.kdr@mu.co.id', 'dwi.ratwoko@mu.co.id',
+  'admin_po.mks@mu.co.id', 'muhammad.kf.nasution@mu.co.id',
+  'norisma.sajow@mu.co.id', 'maryani.a.mokodongan@mu.co.id',
+  'admin_po.mdo@mu.co.id', 'admindc_receiving.mdo@mu.co.id',
+  'desy.i.sadurante@mu.co.id', 'admindc_receiving.mdn@mu.co.id',
+  'admin_po.plu@mu.co.id', 'admindc_receiving.plu@mu.co.id',
+  'eki.haryono@mu.co.id', 'Muhammad.sadri@mu.co.id',
+  'Admindc_receiving.smd@mu.co.id', 'vivi.n.wijayanti@mu.co.id',
+  'bambang.j.purnomo@mu.co.id', 'admin_cdc.sby@mu.co.id',
+  'rhyzal.d.agungmunandar@mu.co.id', 'fitri.f.dewi@mu.co.id',
+  'aldy.kurniawan@mu.co.id', 'erwan.setyawan@mu.co.id',
+  'rizaldy.a.muzakky@mu.co.id'
+];
+
+function normalizeEmailRecipientsV2_(value, label, required, reserved) {
+  if (typeof value !== 'string' || value.length > 15000) {
+    throw new Error(label + ' harus berupa teks maksimal 15.000 karakter.');
+  }
+  var seen = reserved || Object.create(null), recipients = [];
+  value.split(/[,\n;]+/).forEach(function(part) {
+    var email = String(part || '').trim();
+    if (!email) return;
+    if (!/^[^\s@,;<>]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) {
+      throw new Error('Alamat email tidak valid pada kolom ' + label + ': ' + email);
+    }
+    var key = email.toLowerCase();
+    if (seen[key]) return;
+    seen[key] = true;
+    recipients.push(email);
+  });
+  if (required && !recipients.length) throw new Error(label + ' minimal harus memiliki satu alamat email.');
+  if (recipients.length > 200) throw new Error(label + ' maksimal memiliki 200 penerima.');
+  return recipients;
+}
+
+function emailRecipientDefaultsV2_() {
+  var to = normalizeEmailRecipientsV2_(EMAIL_DEFAULT_TO_V2_.join('\n'), 'TO', true);
+  var reserved = Object.create(null);
+  to.forEach(function(email) { reserved[email.toLowerCase()] = true; });
+  var cc = normalizeEmailRecipientsV2_(EMAIL_DEFAULT_CC_V2_.join('\n'), 'CC', false, reserved);
+  return {to:to, cc:cc};
+}
 
 function emailTemplateDefaults_() {
   return {
@@ -5185,7 +5349,8 @@ function getEmailTemplate() {
       body: saved ? saved.body : defaults.body,
       isCustom: !!saved,
       defaults: defaults,
-      variables: EMAIL_TEMPLATE_VARIABLES_
+      variables: EMAIL_TEMPLATE_VARIABLES_,
+      recipients:emailRecipientDefaultsV2_()
     };
   } catch (err) {
     return friendlyError_('getEmailTemplate', err);
@@ -5216,7 +5381,7 @@ function saveEmailTemplate(subject, body) {
   }
 }
 
-function createFinalEmailDraft(projectId, subject, body, files) {
+function createFinalEmailDraft(projectId, subject, body, files, to, cc) {
   try {
     projectId = String(projectId || '').trim();
     if (!projectId || projectId.length > 200) return { success: false, message: 'Project tidak valid.' };
@@ -5225,6 +5390,17 @@ function createFinalEmailDraft(projectId, subject, body, files) {
     if (!Array.isArray(files) || files.length !== EMAIL_DRAFT_MAX_ATTACHMENTS_) {
       return { success: false, message: 'Draft harus memiliki empat file Excel: Nasional High, Middle, Low, dan Titip.' };
     }
+    var defaults = emailRecipientDefaultsV2_();
+    var toRecipients = normalizeEmailRecipientsV2_(
+      to === undefined || to === null ? defaults.to.join('\n') : to,
+      'TO', true
+    );
+    var reservedRecipients = Object.create(null);
+    toRecipients.forEach(function(email) { reservedRecipients[email.toLowerCase()] = true; });
+    var ccRecipients = normalizeEmailRecipientsV2_(
+      cc === undefined || cc === null ? defaults.cc.join('\n') : cc,
+      'CC', false, reservedRecipients
+    );
 
     var ss = getDb_();
     var found = findProjectRow_(ss, projectId);
@@ -5251,7 +5427,9 @@ function createFinalEmailDraft(projectId, subject, body, files) {
       attachments.push(Utilities.newBlob(bytes, EMAIL_DRAFT_MIME_TYPE_, name));
     });
 
-    var draft = GmailApp.createDraft('', subject.trim(), body.trim(), { attachments: attachments });
+    var options = {attachments:attachments};
+    if (ccRecipients.length) options.cc = ccRecipients.join(',');
+    var draft = GmailApp.createDraft(toRecipients.join(','), subject.trim(), body.trim(), options);
     var mailbox = Session.getActiveUser().getEmail() || '';
     var messageId = draft.getMessageId();
     var draftUrl = 'https://mail.google.com/mail/' +
@@ -5261,6 +5439,7 @@ function createFinalEmailDraft(projectId, subject, body, files) {
       success: true,
       mailbox: mailbox,
       attachmentCount: attachments.length,
+      recipientCount:{to:toRecipients.length,cc:ccRecipients.length},
       draftUrl: draftUrl
     };
   } catch (err) {
@@ -6298,6 +6477,8 @@ function simpleSndUpsertStateV96_(projectSheet, projectId, entries) {
   if (rows.length) sh.getRange(2, 1, rows.length, SIMPLE_SND_STATE_HEADERS_V96_.length).setValues(rows);
   var old = Math.max(0, sh.getLastRow() - 1);
   if (old > rows.length) sh.getRange(rows.length + 2, 1, old - rows.length, SIMPLE_SND_STATE_HEADERS_V96_.length).clearContent();
+  // V100 perf: Rotate the shared cache revision after durable SND writes.
+  historicalV98AdvanceSndRevisionV100_(projectId, projectSheet);
   return entries.length;
 }
 
@@ -7884,6 +8065,7 @@ var SIMPLE_V70_COLUMNS_ = 12;
 var SIMPLE_V70_LEGACY_COLUMNS_ = 6;
 var SIMPLE_V70_CHUNK_SIZE_ = 10000; // Bounded transport; V82 shares repeated context values.
 var SIMPLE_V70_SESSION_IDLE_TIMEOUT_MS_ = 10 * 60 * 1000;
+var SIMPLE_V70_ZERO_PROGRESS_IDLE_TIMEOUT_MS_ = 45 * 1000;
 var SIMPLE_V70_SESSION_PREFIX_ = 'NPLUS_SIMPLE_SAVE_V70_';
 var SIMPLE_V70_ACTIVE_PREFIX_ = 'NPLUS_SIMPLE_ACTIVE_V70_';
 
@@ -7892,6 +8074,9 @@ function simpleV70SessionKey_(token) {
 }
 function simpleV70ActiveKey_(projectId) {
   return SIMPLE_V70_ACTIVE_PREFIX_ + String(projectId || '');
+}
+function simpleV70CompletedKey_(token) {
+  return 'NPLUS_SIMPLE_COMPLETED_V82_' + String(token || '');
 }
 function simpleV70ExternalRefKey_(projectId) {
   return 'NPLUS_SIMPLE_FILE_V72_' + String(projectId || '');
@@ -8317,16 +8502,39 @@ function beginProjectSimpleSaveV70(projectId, totalRecords, userName) {
           previousSession.updatedAt || previousSession.createdAt
         ).getTime();
         var idleFor = Date.now() - previousActivity;
-        if (Number.isFinite(previousActivity) && idleFor < SIMPLE_V70_SESSION_IDLE_TIMEOUT_MS_) {
+        var writtenUntil = Number(previousSession.writtenUntil || 0);
+        var zeroProgressExpired = writtenUntil === 0 &&
+          Number.isFinite(previousActivity) &&
+          idleFor >= SIMPLE_V70_ZERO_PROGRESS_IDLE_TIMEOUT_MS_;
+        var stagingMissing = false;
+        if (writtenUntil === 0 && previousSession.sheetName) {
+          try {
+            var previousBook = simpleV70SessionBook_(ss, previousSession);
+            var previousSheet = previousBook.getSheetByName(previousSession.sheetName);
+            stagingMissing = !previousSheet ||
+              (previousSession.sheetId !== undefined && previousSession.sheetId !== null &&
+                previousSheet.getSheetId() !== previousSession.sheetId);
+          } catch (stagingCheckError) {
+            stagingMissing = true;
+          }
+        }
+        var expired = Number.isFinite(previousActivity) &&
+          (writtenUntil === 0
+            ? (zeroProgressExpired || stagingMissing)
+            : idleFor >= SIMPLE_V70_SESSION_IDLE_TIMEOUT_MS_);
+        if (!expired) {
           var lastProgress = Number(previousSession.writtenUntil || 0);
           var previousTotal = Number(previousSession.totalRecords || 0);
           var progressMessage = previousTotal > 0
             ? ' Progress terakhir ' + lastProgress + ' / ' + previousTotal + ' record.'
             : '';
+          var waitMessage = writtenUntil === 0
+            ? ' Tunggu paling lama 45 detik tanpa aktivitas Save; sesi belum ada progress akan dibersihkan otomatis.'
+            : ' Tunggu 10 menit tanpa aktivitas Save lalu coba lagi; sesi yang tertinggal akan dibersihkan otomatis.';
           throw new Error(
             'Save project ini masih aktif atau baru terputus di sesi lain.' +
             progressMessage +
-            ' Tunggu 10 menit tanpa aktivitas Save lalu coba lagi; sesi yang tertinggal akan dibersihkan otomatis.'
+            waitMessage
           );
         }
         staleToken = previous;
@@ -8344,7 +8552,7 @@ function beginProjectSimpleSaveV70(projectId, totalRecords, userName) {
         expectedExternalId:externalRef ? externalRef.spreadsheetId : '',
         expectedSheetId:current ? current.getSheetId() : null,
         expectedDriveId:oldRef ? String(oldRef.folderId || '') : '',
-        writtenUntil:0, createdAt:now, updatedAt:now, user:getCurrentUser_(userName)
+        writtenUntil:0, chunkHashes:{}, createdAt:now, updatedAt:now, user:getCurrentUser_(userName)
       };
       writeSimpleV70Session_(token, reserved);
       props.setProperty(simpleV70ActiveKey_(projectId), token);
@@ -8424,8 +8632,29 @@ function appendProjectSimpleSaveV70(projectId, saveToken, offset, baselineRows) 
     }
     var session = readSimpleV70Session_(saveToken);
     if (!session || String(session.projectId) !== String(projectId)) return {success:false, message:'Sesi Save tidak ditemukan.'};
-    if (offset !== Number(session.writtenUntil || 0)) return {success:false, message:'Urutan chunk Save tidak sesuai.'};
     if (offset + baselineRows.length > Number(session.totalRecords || 0)) return {success:false, message:'Chunk melebihi jumlah baseline.'};
+    var writtenUntil = Number(session.writtenUntil || 0);
+    var chunkHash = '';
+    try {
+      var digest = Utilities.computeDigest(
+        Utilities.DigestAlgorithm.SHA_256,
+        JSON.stringify(baselineRows),
+        Utilities.Charset.UTF_8
+      );
+      chunkHash = Utilities.base64Encode(digest);
+    } catch (hashError) {
+      chunkHash = String(JSON.stringify(baselineRows).length);
+    }
+    if (offset < writtenUntil) {
+      var hashes = session.chunkHashes || {};
+      if (String(hashes[offset] || '') !== chunkHash) {
+        return {success:false, message:'Urutan chunk Save tidak sesuai atau payload chunk berbeda.'};
+      }
+      return {success:true, saved:baselineRows.length, writtenUntil:writtenUntil,
+        totalRecords:session.totalRecords, timings:{idempotentMs:Date.now()-started},
+        implementationVersion:SIMPLE_V70_VERSION_};
+    }
+    if (offset !== writtenUntil) return {success:false, message:'Urutan chunk Save tidak sesuai.'};
 
     var openedAt = Date.now();
     var ss = session.externalSpreadsheetId ? null : getDb_(true);
@@ -8465,6 +8694,8 @@ function appendProjectSimpleSaveV70(projectId, saveToken, offset, baselineRows) 
     timings.writeMs = Date.now() - writtenAt;
 
     session.writtenUntil = offset + out.length;
+    session.chunkHashes = session.chunkHashes || {};
+    session.chunkHashes[offset] = chunkHash;
     session.updatedAt = nowIso_();
     writeSimpleV70Session_(saveToken, session);
     timings.totalMs = Date.now() - started;
@@ -8554,6 +8785,15 @@ function finishProjectSimpleSaveV70(projectId, saveToken, targetRows, overrideRo
   var committed = false;
   try {
     var props = PropertiesService.getScriptProperties();
+    var completedRaw = props.getProperty(simpleV70CompletedKey_(saveToken));
+    if (completedRaw) {
+      try {
+        var completed = JSON.parse(completedRaw);
+        if (completed && String(completed.projectId) === String(projectId)) {
+          return Object.assign({success:true, recovered:true}, completed);
+        }
+      } catch (completedParseError) {}
+    }
     var session = readSimpleV70Session_(saveToken);
     if (!session || String(session.projectId) !== String(projectId) || !session.sheetName) throw new Error('Sesi Save tidak ditemukan atau memakai versi lama.');
     if (String(props.getProperty(simpleV70ActiveKey_(projectId)) || '') !== String(saveToken)) throw new Error('Sesi Save sudah tidak aktif.');
@@ -8685,6 +8925,17 @@ function finishProjectSimpleSaveV70(projectId, saveToken, targetRows, overrideRo
       catch (err) { warnings.push('Data tersimpan; backup lama belum dijadwalkan untuk cleanup.'); }
       try { if (oldRef) deleteProjectLiteV64Ref_(projectId); }
       catch (err) { warnings.push('Pointer Drive lama belum terhapus.'); }
+      var completedResult = {projectId:String(projectId), count:Number(session.totalRecords),
+        targetCount:targets.length, overrideCount:overrides.length,
+        sheetName:String(projectId), lastUpdated:now,
+        project:result && result.updated ? jsonSafeForClient_(result.updated) : {},
+        implementationVersion:SIMPLE_V70_VERSION_, cleanupToken:cleanupToken, warnings:warnings,
+        projectSpreadsheetUrl:result && result.updated ? (result.updated.projectSpreadsheetUrl || '') : '',
+        storagePolicy:'PROJECT_FILE_FALLBACK_V79',
+        storageKind:session.externalSpreadsheetId ? 'PROJECT_FILE' : 'DATABASE_SHEET'};
+      try {
+        props.setProperty(simpleV70CompletedKey_(saveToken), JSON.stringify(completedResult));
+      } catch (completionWriteError) {}
       deleteSimpleV70Session_(projectId, saveToken);
       return {updated:updated, cleanupToken:cleanupToken, warnings:warnings};
     });
@@ -8728,6 +8979,7 @@ function cleanupSimpleSaveJobV71_(projectId, cleanupToken) {
       DriveApp.getFolderById(id).setTrashed(true);
     });
     props.deleteProperty(key);
+    props.deleteProperty(simpleV70CompletedKey_(cleanupToken));
     return {success:true};
   } catch (err) { return friendlyError_('cleanupSimpleSaveJobV71_', err); }
 }
@@ -10533,6 +10785,171 @@ function historicalV98MatrixCachePrefix_(projectId, manifest) {
   return 'NPLUS_MATRIX_V98_' + Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '');
 }
 
+// V100 perf: Cache user-scoped derived maps by immutable snapshot identity.
+function historicalV98SnapshotCacheKeyV100_(projectId, manifest, suffix) {
+  return historicalV98MatrixCachePrefix_(projectId, manifest) + '_' + suffix;
+}
+
+function historicalV98ReadJsonCacheV100_(cache, key, validate) {
+  var markerText = cache.get(key + '_M');
+  if (!markerText) return null;
+  var marker;
+  try { marker = JSON.parse(markerText); }
+  catch (err) {
+    Logger.log('Historical Matrix derived cache marker invalid; reading project sheet: ' + err.message);
+    return null;
+  }
+  var count = Number(marker && marker.count);
+  if (marker.version !== 1 || !Number.isInteger(count) || count < 1 ||
+      count > HISTORICAL_MATRIX_CACHE_MAX_CHUNKS_V98_) return null;
+  var keys = [];
+  for (var i = 0; i < count; i++) keys.push(key + '_' + i);
+  var chunks = cache.getAll(keys), encoded = '';
+  for (var j = 0; j < keys.length; j++) {
+    if (!chunks || typeof chunks[keys[j]] !== 'string') return null;
+    encoded += chunks[keys[j]];
+  }
+  try {
+    var compressed = Utilities.base64Decode(encoded);
+    var json = Utilities.ungzip(Utilities.newBlob(compressed, 'application/gzip')).getDataAsString('UTF-8');
+    var value = JSON.parse(json);
+    return !validate || validate(value) ? value : null;
+  } catch (err) {
+    Logger.log('Historical Matrix derived cache content invalid; reading project sheet: ' + err.message);
+    return null;
+  }
+}
+
+function historicalV98WriteJsonCacheV100_(cache, key, value) {
+  try {
+    var json = JSON.stringify(value);
+    if (json.length > HISTORICAL_MATRIX_CACHE_MAX_SOURCE_CHARS_V98_) return false;
+    var compressed = Utilities.gzip(Utilities.newBlob(json, 'application/json')).getBytes();
+    var encoded = Utilities.base64Encode(compressed);
+    var count = Math.ceil(encoded.length / HISTORICAL_MATRIX_CACHE_CHUNK_SIZE_V98_);
+    if (count < 1 || count > HISTORICAL_MATRIX_CACHE_MAX_CHUNKS_V98_) return false;
+    var entries = {};
+    for (var i = 0; i < count; i++) {
+      entries[key + '_' + i] = encoded.slice(
+        i * HISTORICAL_MATRIX_CACHE_CHUNK_SIZE_V98_,
+        (i + 1) * HISTORICAL_MATRIX_CACHE_CHUNK_SIZE_V98_
+      );
+    }
+    cache.putAll(entries, HIST_LOAD_V88_TTL_SECONDS_);
+    cache.put(key + '_M', JSON.stringify({version:1,count:count}), HIST_LOAD_V88_TTL_SECONDS_);
+    return true;
+  } catch (err) {
+    Logger.log('Historical Matrix derived cache write failed; continuing without cache: ' + err.message);
+    return false;
+  }
+}
+
+function historicalV98RemoveJsonCacheV100_(cache, key) {
+  try {
+    var markerText = cache.get(key + '_M'), marker = markerText ? JSON.parse(markerText) : null;
+    var count = Number(marker && marker.count), keys = [key + '_M'];
+    if (Number.isInteger(count) && count > 0 &&
+        count <= HISTORICAL_MATRIX_CACHE_MAX_CHUNKS_V98_) {
+      for (var i = 0; i < count; i++) keys.push(key + '_' + i);
+    }
+    if (typeof cache.removeAll === 'function') cache.removeAll(keys);
+    else keys.forEach(function(cacheKey) { cache.remove(cacheKey); });
+  } catch (err) {
+    Logger.log('Historical Matrix cache invalidation failed: ' + err.message);
+  }
+}
+
+function historicalV98SndRevisionPropertyKeyV100_(projectId) {
+  var digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    String(projectId || '')
+  );
+  return 'NPLUS_MATRIX_V100_SND_REV_' +
+    Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '');
+}
+
+function historicalV98SndRevisionV100_(projectId) {
+  try {
+    return PropertiesService.getScriptProperties().getProperty(
+      historicalV98SndRevisionPropertyKeyV100_(projectId)
+    ) || '0';
+  } catch (err) {
+    Logger.log('Historical Matrix SND cache revision unavailable: ' + err.message);
+    return null;
+  }
+}
+
+function historicalV98SndCacheKeyV100_(projectId, manifest, revision) {
+  var digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    String(revision || '0')
+  );
+  return historicalV98SnapshotCacheKeyV100_(projectId, manifest, 'SND') + '_' +
+    Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '');
+}
+
+function historicalV98AdvanceSndRevisionV100_(projectId, projectSheet) {
+  var propertyKey = historicalV98SndRevisionPropertyKeyV100_(projectId);
+  try {
+    var properties = PropertiesService.getScriptProperties();
+    var previous = properties.getProperty(propertyKey) || '0';
+    var next = typeof Utilities.getUuid === 'function'
+      ? Utilities.getUuid()
+      : String(Date.now()) + '_' + String(Math.random()).slice(2);
+    properties.setProperty(propertyKey, next);
+    try {
+      historicalV98RemoveJsonCacheV100_(
+        CacheService.getUserCache(),
+        historicalV98SndCacheKeyV100_(projectId, simpleV70Manifest_(projectSheet), previous)
+      );
+    } catch (ignoreOldUserCache) {}
+    return next;
+  } catch (err) {
+    Logger.log('Historical Matrix SND cache revision update failed: ' + err.message);
+    return null;
+  }
+}
+
+function historicalV98TargetMetaV100_(projectId, manifest, sh) {
+  var key = historicalV98SnapshotCacheKeyV100_(projectId, manifest, 'TARGET');
+  try {
+    var cache = CacheService.getUserCache();
+    var cached = historicalV98ReadJsonCacheV100_(cache, key, function(value) {
+      return value && Array.isArray(value.rows) && value.byBranchPlu &&
+        typeof value.byBranchPlu === 'object' && value.byPlu &&
+        typeof value.byPlu === 'object';
+    });
+    if (cached) return {value:cached, cacheHit:true};
+    var value = readProjectSimpleTargetMetaV70_(sh, manifest);
+    historicalV98WriteJsonCacheV100_(cache, key, value);
+    return {value:value, cacheHit:false};
+  } catch (err) {
+    Logger.log('Historical Matrix target metadata cache unavailable; reading project sheet: ' + err.message);
+    return {value:readProjectSimpleTargetMetaV70_(sh, manifest), cacheHit:false};
+  }
+}
+
+function historicalV98SndMapV100_(projectId, manifest, sh) {
+  var revision = historicalV98SndRevisionV100_(projectId);
+  if (revision === null) {
+    return {value:simpleSndStateMapV96_(sh, projectId), cacheHit:false};
+  }
+  var key = historicalV98SndCacheKeyV100_(projectId, manifest, revision);
+  try {
+    var cache = CacheService.getUserCache();
+    var cached = historicalV98ReadJsonCacheV100_(cache, key, function(value) {
+      return value && typeof value === 'object' && !Array.isArray(value);
+    });
+    if (cached) return {value:cached, cacheHit:true};
+    var value = simpleSndStateMapV96_(sh, projectId);
+    historicalV98WriteJsonCacheV100_(cache, key, value);
+    return {value:value, cacheHit:false};
+  } catch (err) {
+    Logger.log('Historical Matrix SND cache unavailable; reading project sheet: ' + err.message);
+    return {value:simpleSndStateMapV96_(sh, projectId), cacheHit:false};
+  }
+}
+
 function historicalV98ReadMatrixColumnsCache_(cache, prefix, total) {
   var markerText = cache.get(prefix + '_M');
   if (!markerText) return null;
@@ -10627,7 +11044,11 @@ function historicalV98MatrixColumns_(projectId, manifest, sh, total, cacheForLat
 }
 
 function loadProjectHistoricalProductsV98(projectId, plus, cacheColumnsForLaterBatches) {
-  var started = Date.now();
+  var started = Date.now(), timingMs = {
+    openMs:0, metaMs:0, sndMapMs:0, columnsMs:0, recordsMs:0,
+    matrixCacheHit:false, targetMetaCacheHit:false, sndMapCacheHit:false,
+    columnsCacheHit:false
+  };
   try {
     projectId = String(projectId || '').trim();
     plus = Array.isArray(plus) ? plus.map(function(v){ return String(v || '').trim(); }).filter(Boolean) : [];
@@ -10636,7 +11057,9 @@ function loadProjectHistoricalProductsV98(projectId, plus, cacheColumnsForLaterB
     if (!projectId || !unique.length) return {success:false, message:'Project ID dan PLU wajib diisi.'};
     if (unique.length > 8) unique = unique.slice(0, 8);
 
+    var openStarted = Date.now();
     var bundle = historicalV88GetProjectSheet_(projectId);
+    timingMs.openMs = Date.now() - openStarted;
     var manifest = bundle.manifest, sh = bundle.sh;
     if (['NPLUS_SIMPLE_V78','NPLUS_SIMPLE_V82'].indexOf(String(manifest.version)) < 0) {
       return {success:false, message:'Project ini belum mendukung pemuatan Matrix bertahap.'};
@@ -10644,15 +11067,29 @@ function loadProjectHistoricalProductsV98(projectId, plus, cacheColumnsForLaterB
 
     var total = Number(manifest.totalRecords) || 0;
     var storedColumns = Math.min(sh.getLastColumn(), SIMPLE_V70_COLUMNS_);
-    var targetMeta = readProjectSimpleTargetMetaV70_(sh, manifest);
-    var sndStateMap = simpleSndStateMapV96_(sh, projectId);
+    var metaStarted = Date.now();
+    var targetMetaResult = historicalV98TargetMetaV100_(projectId, manifest, sh);
+    var targetMeta = targetMetaResult.value;
+    timingMs.metaMs = Date.now() - metaStarted;
+    timingMs.targetMetaCacheHit = targetMetaResult.cacheHit;
+
+    var sndStarted = Date.now();
+    var sndMapResult = historicalV98SndMapV100_(projectId, manifest, sh);
+    var sndStateMap = sndMapResult.value;
+    timingMs.sndMapMs = Date.now() - sndStarted;
+    timingMs.sndMapCacheHit = sndMapResult.cacheHit;
+
     var wanted = {};
     unique.forEach(function(plu){ wanted[plu] = true; });
 
     // Cache these two immutable snapshot columns per user between Matrix batches.
     // UserCache avoids sharing project data across different accessing users.
+    var columnsStarted = Date.now();
     var matrixColumns = historicalV98MatrixColumns_(projectId, manifest, sh, total, cacheColumnsForLaterBatches === true);
+    timingMs.columnsMs = Date.now() - columnsStarted;
+    timingMs.columnsCacheHit = matrixColumns.cacheHit;
     var pluValues = matrixColumns.pluValues;
+    var recordsStarted = Date.now();
     var rangesByPlu = {};
     unique.forEach(function(plu){ rangesByPlu[plu] = []; });
     var currentByPlu = {};
@@ -10696,15 +11133,20 @@ function loadProjectHistoricalProductsV98(projectId, plus, cacheColumnsForLaterB
       });
     }
 
-    return jsonSafeForClient_({
+    timingMs.recordsMs = Date.now() - recordsStarted;
+    timingMs.matrixCacheHit = timingMs.targetMetaCacheHit &&
+      timingMs.sndMapCacheHit && timingMs.columnsCacheHit;
+    timingMs.totalMs = Date.now() - started;
+    var response = {
       success:true,
       plus:unique,
       records:records,
       count:records.length,
       totalRecords:total,
-      matrixCacheHit:matrixColumns.cacheHit,
-      timingMs:Date.now()-started
-    });
+      matrixCacheHit:timingMs.matrixCacheHit,
+      timingMs:timingMs
+    };
+    return jsonSafeForClient_(response);
   } catch (err) {
     return friendlyError_('loadProjectHistoricalProductsV98', err);
   }

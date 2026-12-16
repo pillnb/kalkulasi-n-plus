@@ -8,7 +8,7 @@ const ast = espree.parse(source, {ecmaVersion:'latest', range:true});
 const expectedId = '1NUE5I30y2wZO2wQA_9Kc89bAFPsBZl_GvCwc9IEIIj0';
 const declaration = ast.body.find(n => n.type === 'VariableDeclaration' &&
   n.declarations.some(d => d.id.name === 'DATABASE_SPREADSHEET_ID'));
-const names = ['getDb_', 'getDatabaseInfo', 'createProject'];
+const names = ['getDb_', 'getDatabaseInfo', 'validatePromoPeriodV100_', 'createProject'];
 const functions = names.map(name => ast.body.find(n =>
   n.type === 'FunctionDeclaration' && n.id.name === name));
 
@@ -40,6 +40,11 @@ for (const activeId of [null, 'WRONG_ACTIVE_CONTAINER', expectedId]) {
     withLock_:fn => fn(), SHEET_PROJECTS:'PROJECTS', RECORD_HEADERS:['RecordID'],
     FORMULA_VERSION:'F', RULE_VERSION:'R', generateProjectId_:() => 'PROJECT_123',
     getCurrentUser_:() => 'tester', nowIso_:() => '2026-10-19', normV2_:String,
+    parsePromoStartV2_:value => {
+      if (!value) return null;
+      const date = new Date(String(value) + 'T00:00:00Z');
+      return Number.isNaN(date.getTime()) ? null : date;
+    },
     ensureProjectsSchema_:ss => assert.equal(ss, db),
     buildProjectRowForActualHeadersV2_:(sh, row) => row,
     ensureSheetWithHeaders_:(ss, name) => {assert.equal(ss, db); created.push(name);},

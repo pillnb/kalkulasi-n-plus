@@ -14,7 +14,7 @@ function declaration(name) {
 const constants = [declaration('PROJECTS_HEADERS'), declaration('PROJECT_FIELD_KEYS'),
   declaration('AUDIT_HEADERS'), declaration('RECORD_HEADERS')];
 const functionNames = [
-  'createProject', 'findProjectByCreateRequestV79_', 'ensureProjectCreatedAuditV79_',
+  'validatePromoPeriodV100_', 'createProject', 'findProjectByCreateRequestV79_', 'ensureProjectCreatedAuditV79_',
   'writeAuditRow_', 'auditEntryToRow_', 'headerIndexMap_', 'projectRowToObject_',
   'buildProjectRowForActualHeadersV2_', 'projectFieldKeyByHeaderV2_', 'findProjectRow_'
 ];
@@ -127,12 +127,25 @@ const context = {
   getCurrentUser_:() => 'tester',
   nowIso_:() => '2026-10-20T00:00:00.000Z',
   normV2_:value => String(value || '').trim().toUpperCase(),
+  parsePromoStartV2_:value => {
+    if (!value) return null;
+    const date = new Date(String(value) + (String(value).length === 10 ? 'T00:00:00Z' : ''));
+    return Number.isNaN(date.getTime()) ? null : date;
+  },
   friendlyError_:(name, err) => ({success:false, message:`${name}: ${err.message}`}),
   failNextAuditWrite:false,
   failNextProjectSheetCreate:false
 };
 vm.createContext(context);
 vm.runInContext(constants.concat(functions).map(node => source.slice(...node.range)).join('\n'), context);
+
+assert.equal(context.validatePromoPeriodV100_('TTM','2026-10-20','2026-11-02').valid,true);
+assert.equal(context.validatePromoPeriodV100_('TTM','2026-10-20','2026-10-26').valid,false);
+assert.equal(context.validatePromoPeriodV100_('RPM','2026-10-20','2026-10-26').valid,true);
+assert.equal(context.validatePromoPeriodV100_('HAP','2026-10-20','2026-10-25').valid,false);
+assert.equal(context.validatePromoPeriodV100_('PHPIN','2026-10-20','2026-10-26').valid,true);
+assert.equal(context.validatePromoPeriodV100_('JSM','2026-10-20','2026-10-22').valid,true);
+assert.equal(context.validatePromoPeriodV100_('JSM','2026-10-20','2026-10-26').valid,false);
 
 const requestId = 'request_20261020_abc123456';
 context.failNextAuditWrite = true;
@@ -198,6 +211,7 @@ const uiNodes = [];
   if (node.type === 'FunctionDeclaration' &&
       ['readPendingCreateProjectV79_', 'persistPendingCreateProjectV79_',
         'createProjectRequestIdV79_', 'showNewProjectValidation',
+        'validatePromoPeriodV100_', 'refreshNewProjectPeriodWarningV100_',
         'submitNewProject'].includes(node.id.name)) {
     uiNodes.push(node);
   }
@@ -239,6 +253,10 @@ const uiContext = {
 };
 vm.createContext(uiContext);
 vm.runInContext(uiNodes.map(node => uiSource.slice(...node.range)).join('\n'), uiContext);
+assert.equal(uiContext.validatePromoPeriodV100_('TTM','2026-10-20','2026-11-02').valid,true);
+assert.equal(uiContext.validatePromoPeriodV100_('TTM','2026-10-20','2026-10-26').valid,false);
+assert.equal(uiContext.validatePromoPeriodV100_('RPM','2026-10-20','2026-10-26').valid,true);
+assert.equal(uiContext.validatePromoPeriodV100_('JSM','2026-10-20','2026-10-24').valid,true);
 uiContext.submitNewProject();
 uiContext.submitNewProject();
 assert.equal(calls.length,2);

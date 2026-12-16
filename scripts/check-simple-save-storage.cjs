@@ -96,6 +96,7 @@ const context = {
   SIMPLE_V70_LEGACY_VERSION_:'NPLUS_SIMPLE_V70',
   SIMPLE_V70_COLUMNS_:12, SIMPLE_V70_LEGACY_COLUMNS_:6, SIMPLE_V70_CHUNK_SIZE_:10000,
   SIMPLE_V70_SESSION_IDLE_TIMEOUT_MS_:10*60*1000,
+  SIMPLE_V70_ZERO_PROGRESS_IDLE_TIMEOUT_MS_:45*1000,
   SIMPLE_SND_STATE_HEADERS_V96_:['RecordID','PreSndNPlusFinal','NPlusAfterSND','SndAction','SndMatchStatus','IsWhAllocation','UpdatedAt','UpdatedBy'],
   SIMPLE_V70_SESSION_PREFIX_:'session_', SIMPLE_V70_ACTIVE_PREFIX_:'active_',
   FORMULA_VERSION_V2:'F', RULE_VERSION_V2:'R', DATABASE_SPREADSHEET_ID:'DATABASE',
@@ -272,6 +273,16 @@ expired.updatedAt=new Date(Date.now()-11*60*1000).toISOString();context.writeSim
 const nextToken=begin('P',2);assert.equal(sheets.has(expired.sheetName),false);
 assert.equal(props.getProperty('active_P'),nextToken);
 context.abortProjectSimpleSaveV70('P',nextToken);
+
+// A zero-progress session abandoned for more than 45 seconds is reclaimed immediately.
+token=begin('P',2);
+const abandoned=context.readSimpleV70Session_(token);
+abandoned.updatedAt=new Date(Date.now()-46*1000).toISOString();
+context.writeSimpleV70Session_(token,abandoned);
+const recoveredToken=begin('P',2);
+assert.equal(sheets.has(abandoned.sheetName),false);
+assert.equal(props.getProperty('active_P'),recoveredToken);
+context.abortProjectSimpleSaveV70('P',recoveredToken);
 
 // A recent session remains protected from concurrent Save attempts.
 token=begin('P',2);

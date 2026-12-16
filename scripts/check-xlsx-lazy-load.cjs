@@ -87,11 +87,18 @@ async function main() {
     'async function readFileAsync(file) {\n    await window.ensureXlsxLoadedV1_();',
     'async function readSndFeedbackFile_(file) {\n    await window.ensureXlsxLoadedV1_();',
     'async function parseSndWorkbookV32_(file, requestedArea){\n    await window.ensureXlsxLoadedV1_();',
-    'stageExporters.downloadStandard = async function(stage){\n    stage=String(stage||\'\').toUpperCase();\n    if(!state.currentProjectId){showStatus(\'Belum ada project aktif.\',\'warning\');return;}\n    await window.ensureXlsxLoadedV1_();',
     'await window.ensureXlsxLoadedV1_();\n      var plan=window.emailAttachmentPlanV17_'
   ]) {
     assert.ok(html.includes(signature), 'An Excel upload/export path does not ensure SheetJS is loaded');
   }
+  const exportStart = html.indexOf('stageExporters.downloadStandard = async function(stage){');
+  assert.notEqual(exportStart, -1, 'Standard export handler is missing');
+  const exportHandler = html.slice(exportStart, exportStart + 1800);
+  assert.ok(exportHandler.indexOf('await window.historicalMatrixV98_.ensureAll()') <
+    exportHandler.indexOf('await window.ensureXlsxLoadedV1_()'),
+  'Historical data must be complete before the standard export starts');
+  assert.ok(exportHandler.includes('await window.ensureXlsxLoadedV1_()'),
+    'Standard export must ensure SheetJS is loaded after historical data is ready');
 
   console.log('SheetJS loads on demand, concurrent callers share the load, and failed loads can retry.');
 }

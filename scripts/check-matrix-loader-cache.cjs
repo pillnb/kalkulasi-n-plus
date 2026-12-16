@@ -20,8 +20,16 @@ const cache = {
   },
   putAll(entries) {
     Object.entries(entries).forEach(([key, value]) => cacheValues.set(key, value));
+  },
+  remove(key) {
+    cacheValues.delete(key);
+  },
+  removeAll(keys) {
+    keys.forEach(key => cacheValues.delete(key));
   }
 };
+const scriptProperties = new Map();
+let uuid = 0;
 
 function blob(bytes, contentType) {
   const buffer = Buffer.isBuffer(bytes) || Array.isArray(bytes)
@@ -37,12 +45,19 @@ function blob(bytes, contentType) {
 const context = {
   Logger: { log() {} },
   CacheService: { getUserCache: () => cache },
+  PropertiesService: {
+    getScriptProperties: () => ({
+      getProperty: key => scriptProperties.get(key) || null,
+      setProperty: (key, value) => scriptProperties.set(key, value)
+    })
+  },
   Utilities: {
     DigestAlgorithm: { SHA_256: 'sha256' },
     computeDigest: (_, value) => Array.from(require('node:crypto').createHash('sha256').update(value).digest()),
     base64Encode: bytes => Buffer.from(bytes).toString('base64'),
     base64EncodeWebSafe: bytes => Buffer.from(bytes).toString('base64url'),
     base64Decode: value => Array.from(Buffer.from(value, 'base64')),
+    getUuid: () => `revision-${++uuid}`,
     newBlob: blob,
     gzip: value => blob(zlib.gzipSync(Buffer.from(value.getBytes()))),
     ungzip: value => blob(zlib.gunzipSync(Buffer.from(value.getBytes())))
@@ -101,7 +116,49 @@ const uncached = context.historicalV98MatrixColumns_('P-SMALL', manifest, {
 assert.equal(uncached.cacheHit, false);
 assert.equal(smallProjectReads, 2);
 
+let targetReads = 0;
+const targetMeta = { rows:[], byBranchPlu:{}, byPlu:{} };
+context.readProjectSimpleTargetMetaV70_ = () => {
+  targetReads++;
+  return targetMeta;
+};
+const targetMiss = context.historicalV98TargetMetaV100_('P-DERIVED', manifest, {});
+const targetHit = context.historicalV98TargetMetaV100_('P-DERIVED', manifest, {});
+assert.equal(targetMiss.cacheHit, false);
+assert.equal(targetHit.cacheHit, true);
+assert.equal(targetReads, 1, 'target metadata should be reused from the per-user cache');
+const targetKey = context.historicalV98SnapshotCacheKeyV100_('P-DERIVED', manifest, 'TARGET');
+cacheValues.set(targetKey + '_M', '{corrupt');
+assert.equal(context.historicalV98TargetMetaV100_('P-DERIVED', manifest, {}).cacheHit, false);
+assert.equal(targetReads, 2, 'corrupt cache data should fall back to spreadsheet-derived metadata');
+const legacyManifest = { ...manifest, version:'NPLUS_SIMPLE_V78' };
+assert.equal(context.historicalV98TargetMetaV100_('P-DERIVED', legacyManifest, {}).cacheHit, false,
+  'V78 and V82 snapshots must not share derived metadata cache entries');
+assert.equal(targetReads, 3);
+
+let sndReads = 0;
+context.simpleSndStateMapV96_ = () => ({ record:++sndReads });
+context.simpleV70Manifest_ = () => manifest;
+const sndMiss = context.historicalV98SndMapV100_('P-DERIVED', manifest, {});
+const sndHit = context.historicalV98SndMapV100_('P-DERIVED', manifest, {});
+assert.equal(sndMiss.cacheHit, false);
+assert.equal(sndHit.cacheHit, true);
+assert.equal(sndReads, 1);
+context.historicalV98AdvanceSndRevisionV100_('P-DERIVED', {});
+const sndAfterUpdate = context.historicalV98SndMapV100_('P-DERIVED', manifest, {});
+assert.equal(sndAfterUpdate.cacheHit, false, 'SND writes must change the cache revision');
+assert.equal(sndReads, 2);
+
+context.PropertiesService.getScriptProperties = () => { throw new Error('Unavailable'); };
+const sndFallback = context.historicalV98SndMapV100_('P-DERIVED', manifest, {});
+assert.equal(sndFallback.cacheHit, false);
+assert.equal(sndReads, 3, 'unavailable revision metadata must bypass cached SND state');
+
 const html = fs.readFileSync('Index.html', 'utf8');
-assert.match(html, /batchSize=8/);
-assert.match(html, /start\+batchSize<missing\.length/);
-console.log('PASS: Matrix PLU/context columns are cached per user and snapshot only across multiple batches; changed snapshots reload; batches use the server-supported maximum.');
+const server = fs.readFileSync('Code.js', 'utf8');
+assert.match(html, /var matrixBatchSizeV100_=8/);
+assert.match(html, /var matrixConcurrencyV100_=3/);
+assert.match(html, /onProgressCallbacks/);
+assert.match(html, /matrixWarmRequestedV100_/);
+assert.match(server, /NPLUS_SIMPLE_V78','NPLUS_SIMPLE_V82/);
+console.log('PASS: Matrix columns and derived maps use per-user snapshot caching; corrupted cache falls back; SND revision invalidates; batch size and concurrency are bounded.');

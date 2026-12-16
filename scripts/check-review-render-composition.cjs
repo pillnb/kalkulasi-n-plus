@@ -15,7 +15,7 @@ assert.match(productSection, /renderLegacyProductReview_\(\);[\s\S]*updateReview
 assert.match(productSection, /if\(!window\.productReviewWorkbenchV58_\)window\.renderLegacyProductReview_\(\)/,
   'The modern Product Review must not build legacy cards only to replace them');
 
-const matrixRenderStart = html.indexOf('function renderMatrixV28_(){');
+const matrixRenderStart = html.indexOf('function renderMatrixV28_(');
 const matrixRenderEnd = html.indexOf('\n  }\n\n  window.setReviewMatrixModeV28_', matrixRenderStart);
 const matrixRender = html.slice(matrixRenderStart, matrixRenderEnd);
 assert.match(matrixRender, /master&&master\.loaded[\s\S]*productReviewWorkbenchV58_\.render\(\)/,
